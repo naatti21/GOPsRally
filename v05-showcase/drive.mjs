@@ -31,7 +31,7 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
     const a=rows[(i+n-5)%n], b=rows[(i+5)%n];
     road.grade=(b.height-a.height)/Math.max(1,Math.hypot(b.x-a.x,b.z-a.z));
   }
-  stepTurnPP(state,input,dt,road,classic?1:body.grip);
+  stepTurnPP(state,input,dt,road,classic?1:body.grip,!classic);
   stepContact(surface,state,body,dt);
   state.lapTime+=dt;
   const after=surface.sample(state.x,state.z,scratch);

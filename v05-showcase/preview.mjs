@@ -5,7 +5,11 @@ import { SPEED_SCALE } from "./turnpp.mjs";
 import { createRenderer } from "./renderer.mjs";
 
 import {circuit} from "./circuit.mjs";
-import {createRace,recoverRace,stepRace,readBest,saveBest,RACE_LAPS,RECOVERY_SECONDS} from "./race.mjs";
+import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
+  addToBoard,cleanName,RACE_LAPS,RECOVERY_SECONDS,BOARD_SIZE} from "./race.mjs";
+import {encodeReplay,decodeReplay,verifyReplay,createPlayer} from "./replay.mjs";
+
+export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v05-showcase/";
 
 const racing=document.documentElement.hasAttribute("data-circuit");
 const $=id=>document.getElementById(id);
@@ -28,12 +32,141 @@ function start(renderer) {
     $("classic").setAttribute("aria-pressed",String(classic));
     $("contact").setAttribute("aria-pressed",String(!classic));
     $("instruction").textContent=classic?"Constant steering authority, even over the crest.":"Tyres regain grip gradually after landing.";
+    commitEntry();
     best=readBest(store,classic);
+    renderBoard();
     lastHud=-Infinity;
   };
   let race = racing ? createRace(surface,best,classic) : null;
   let drive = race?.drive ?? createDrive(surface);
-  const results=$("results");
+  const entry=$("entry"), nick=$("nick");
+  let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
+  const nickKey="gops.showcase.nick";
+  try { nick.value=cleanName(localStorage.getItem(nickKey)); } catch { /* No storage. */ }
+  nick.addEventListener("input",()=>{const v=cleanName(nick.value);if(v!==nick.value)nick.value=v;});
+  function renderBoard(){
+    const board=readBoard(store,classic);
+    $("board-title").textContent="TOP 10 · "+(classic?"TURN++":"CONTACT");
+    const rows=Array.from({length:BOARD_SIZE},(_,i)=>{
+      const li=document.createElement("li"), rank=document.createElement("b"), name=document.createElement("span"), time=document.createElement("time");
+      const row=board[i];
+      rank.textContent=String(i+1);
+      name.textContent=row?row.name:"---";
+      time.textContent=row?clock(row.time):"--:--.--";
+      if(!row)li.className="empty";
+      else if(i===highlight&&pending===null)li.className="mine";
+      li.append(rank,name,time);
+      if(row?.code){
+        const play=document.createElement("button");
+        play.type="button";play.textContent="▶";
+        play.setAttribute("aria-label",`Watch ${row.name}'s replay`);
+        play.addEventListener("click",()=>watchCode(row.code,row.name));
+        li.append(play);
+      }
+      return li;
+    });
+    $("board").replaceChildren(...rows);
+  }
+  function showShare(code){
+    $("share").hidden=!code;
+    if(!code)return;
+    // Links always open the public GitHub Pages build, wherever this copy runs
+    // (a private preview or a local server cannot be opened by friends).
+    const link=PUBLIC_URL+"#"+code;
+    $("share-code").value="GOPs Rally replay: "+link;
+    $("share-code").dataset.code=code;
+  }
+  // Saves the run waiting for a nickname. On page exit it saves at once
+  // without a code, since packing the replay is asynchronous.
+  function commitEntry(leaving=false){
+    if(!pending)return;
+    const run=pending;pending=null;entry.hidden=true;
+    const shown=screen;
+    const name=cleanName(nick.value).trim()||"???";
+    try { localStorage.setItem(nickKey,name); } catch { /* No storage. */ }
+    if(leaving){addToBoard(store,run.classic,name,run.time);return;}
+    encodeReplay({classic:run.classic,name,bestTicks:run.ticks,tape:run.tape}).then(code=>{
+      const rank=addToBoard(store,run.classic,name,run.time,Date.now(),code).rank;
+      // A later run may already be on screen: then only the list changes.
+      if(shown!==screen){renderBoard();return;}
+      highlight=rank;renderBoard();showShare(code);
+    }).catch(()=>{highlight=addToBoard(store,run.classic,name,run.time).rank;renderBoard();});
+  }
+  window.addEventListener("pagehide",()=>commitEntry(true));
+  entry.addEventListener("submit",event=>{
+    event.preventDefault();
+    commitEntry();
+    nick.blur();startButton.focus({preventScroll:true});
+  });
+  $("share-copy").addEventListener("click",async()=>{
+    const box=$("share-code");
+    try { await navigator.clipboard.writeText(box.value); $("share-copy").textContent="Copied"; }
+    catch { box.focus();box.select();$("share-copy").textContent="Select and copy"; }
+    setTimeout(()=>{$("share-copy").textContent="Copy code";},2000);
+  });
+  $("share-watch").addEventListener("click",()=>watchCode($("share-code").dataset.code,cleanName(nick.value).trim()||"You"));
+  async function importCode(){
+    const status=$("import-status");
+    status.className="";status.textContent="Checking… the run is re-driven at full speed.";
+    try {
+      const replay=await decodeReplay($("import-code").value);
+      await new Promise(resolve=>setTimeout(resolve,20));
+      const result=verifyReplay(surface,replay);
+      if(!result.ok)throw Error(result.reason);
+      const code=(/[zr][A-Za-z0-9_-]{12,}\s*$/.exec($("import-code").value.trim())||[""])[0].trim();
+      const added=addToBoard(store,replay.classic,replay.name,result.ticks*DT,Date.now(),code);
+      classic=replay.classic;
+      $("classic").setAttribute("aria-pressed",String(classic));
+      $("contact").setAttribute("aria-pressed",String(!classic));
+      best=readBest(store,classic);
+      highlight=added.rank;renderBoard();
+      status.className="good";
+      status.textContent=added.duplicate?`${replay.name}'s run is already on the list.`
+        :added.rank>=0?`Checked: ${replay.name} · ${clock(result.ticks*DT)} (lap ${result.lap}) · #${added.rank+1}`
+        :`Checked: ${replay.name} · ${clock(result.ticks*DT)}, not fast enough for the Top 10.`;
+      $("import-code").value="";
+    } catch (error) {
+      status.className="bad";status.textContent="Not added: "+error.message+".";
+    }
+  }
+  $("import-check").addEventListener("click",importCode);
+  // A shared link carries the code in the fragment, which never reaches a server.
+  function codeFromLink(){
+    if(!/^#[zr][A-Za-z0-9_-]{12,}$/.test(location.hash))return;
+    $("import-code").value=location.hash.slice(1);$("import").open=true;
+    $("import-status").className="";
+    $("import-status").textContent="A friend's run is ready. Tap Check and add.";
+  }
+  codeFromLink();
+  window.addEventListener("hashchange",codeFromLink);
+  async function watchCode(code,name){
+    if(!code)return;
+    let replay;
+    try { replay=await decodeReplay(code); } catch { return; }
+    commitEntry();clearTimeout(endTimer);
+    watching=createPlayer(surface,replay);
+    race=watching.race;drive=race.drive;renderer.dust.step(drive.state,drive.body,0);
+    running=true;paused=false;countdown=0;accumulator=0;lastLap=0;
+    $("replay-label").textContent="REPLAY · "+name+" · "+(replay.classic?"TURN++":"CONTACT");
+    $("replay-bar").hidden=false;
+    document.documentElement.classList.add("watching");
+    logo.classList.add("hidden");clearInput();
+  }
+  function stopWatching(){
+    if(!watching)return;
+    watching=null;running=false;
+    $("replay-bar").hidden=true;
+    document.documentElement.classList.remove("watching");
+    race=createRace(surface,best,classic);drive=race.drive;
+    setPanel("Gravel Ridge","Up to 5 laps · best lap counts · 2.2 km · Auto throttle","START RACE");
+    title.replaceChildren("Gravel ",Object.assign(document.createElement("em"),{textContent:"Ridge"}));
+    logo.classList.remove("hidden");
+  }
+  for(const button of $("replay-bar").querySelectorAll("[data-speed]"))button.addEventListener("click",()=>{
+    speed=Number(button.dataset.speed);
+    for(const other of $("replay-bar").querySelectorAll("[data-speed]"))other.setAttribute("aria-pressed",String(other===button));
+  });
+  $("replay-stop").addEventListener("click",stopWatching);
   const title=$("panel-title"), copy=$("panel-copy"), restart=$("restart");
   let lastLap=0, goUntil=0, lapNoticeUntil=0;
   let manualSimulation=false;
@@ -78,15 +211,16 @@ function start(renderer) {
       button.setPointerCapture(event.pointerId);
       syncInput();
     });
-    // Steering and braking keep independent pointer ownership. The seam
-    // releases steering, and a slide can countersteer without a new tap.
+    // Steering and braking keep independent pointer ownership. The brake
+    // column releases steering, and a slide can countersteer without a new tap.
     button.addEventListener("pointermove",event=>{
       if(button.id==="brake"||!fingers.has(event.pointerId))return;
+      // Brake sits between the steering buttons, so its column is the seam.
       const left=$("left").getBoundingClientRect(),right=$("right").getBoundingClientRect();
-      const mid=(left.right+right.left)/2;
+      const seam=$("brake").getBoundingClientRect();
       const x=event.clientX,y=event.clientY;
-      const outside=y<left.top-28||y>left.bottom+28||x>right.right+12;
-      const next=outside?"":x<mid-5?"left":x>mid+5?"right":"";
+      const outside=y<left.top-28||y>left.bottom+28||x<left.left-12||x>right.right+12;
+      const next=outside?"":x<seam.left?"left":x>seam.right?"right":"";
       if(next!==fingers.get(event.pointerId)){fingers.set(event.pointerId,next);syncInput();}
     });
     for(const name of ["pointerup","pointercancel","lostpointercapture"]) {
@@ -94,6 +228,8 @@ function start(renderer) {
     }
   }
   window.addEventListener("keydown",event=>{
+    if (event.target.closest?.("input,textarea")) return;
+    if (watching&&event.code==="Escape") {stopWatching();return;}
     if (keys.has(event.code)) {event.preventDefault();held.add(event.code);syncInput();}
     else if (event.code==="Escape"&&!event.repeat) togglePause();
   });
@@ -108,12 +244,17 @@ function start(renderer) {
     copy.textContent=detail;
     startButton.textContent=button;
     restart.hidden=!showRestart;
+    $("end").hidden=!showRestart||!race.laps.length;
     $("modes").hidden=showRestart;
     $("instruction").hidden=showRestart||Boolean(race.finished);
     $("control-hint").hidden=$("instruction").hidden;
-    results.hidden=!race.finished;
+    // Short landscape screens show the board only after a run.
+    $("board-wrap").classList.toggle("on-menu",!race.finished);
+    $("board-wrap").hidden=showRestart;$("import").hidden=showRestart;
+    renderBoard();
   }
   function startRace(){
+    commitEntry();screen++;highlight=-1;showShare(null);
     race=createRace(surface,best,classic);drive=race.drive;renderer.dust.step(drive.state,drive.body,0);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
@@ -121,26 +262,34 @@ function start(renderer) {
     logo.classList.add("hidden");clearInput();
   }
   function completeRace(){
-    running=false;
-    const total=race.laps.reduce((sum,seconds)=>sum+seconds,0);
-    results.replaceChildren(...race.laps.map((seconds,index)=>{
-      const cell=document.createElement("div"), label=document.createElement("dt"), value=document.createElement("dd");
-      label.textContent="Lap "+(index+1);value.textContent=clock(seconds);
-      cell.append(label,value);
-      return cell;
-    }));
-    setPanel("Race complete",`Total ${clock(total)} · Best lap ${clock(best)}`,"RACE AGAIN");
+    running=false;paused=false;screen++;showShare(null);
+    logo.classList.remove("hidden");clearInput();
+    const lap=bestLap(race);
+    if(!lap){
+      pending=null;entry.hidden=true;highlight=-1;
+      setPanel("Time's up","The 15 minute session ended before a lap was completed.","RACE AGAIN");
+      startButton.focus({preventScroll:true});
+      return;
+    }
+    const time=lap.seconds, board=readBoard(store,race.classic), rank=boardRank(board,time);
+    pending={time,ticks:lap.ticks,classic:race.classic,tape:tapeUntil(race.tape,lap.end)};
+    highlight=rank;
+    entry.hidden=false;
+    $("entry-label").textContent=rank>=0?`#${rank+1} in the Top 10! Your nickname`:"Your nickname for the replay code";
+    const laps=race.laps.length>1?" · "+race.laps.map(clock).join(" · "):"";
+    setPanel(time<=best?"New record!":"Session complete",`Best lap ${clock(time)} (lap ${lap.lap} of ${race.laps.length})${laps}`,"RACE AGAIN");
     logo.classList.remove("hidden");
-    startButton.focus({preventScroll:true});
     clearInput();
+    startButton.focus({preventScroll:true});
   }
   if(racing)restart.addEventListener("click",startRace);
+  if(racing)$("end").addEventListener("click",()=>{if(endRace(race))completeRace();});
   function togglePause(){
-    if(!running)return;
+    if(!running||watching)return;
     paused=!paused;logo.classList.toggle("hidden",!paused);
     $("countdown").classList.remove("show");
     if(racing&&paused){
-      setPanel("Race paused","Resume from here or restart from the grid.","RESUME RACE",true);
+      setPanel("Race paused",race.laps.length?"Resume, or end now and keep your best lap.":"Resume from here or restart from the grid.","RESUME RACE",true);
       startButton.focus({preventScroll:true});
     } else if(!racing) startButton.textContent=paused?"RESUME DRIVING":"START DRIVING";
     $("pause").textContent=racing?"PAUSE":paused?"▶":"Ⅱ";
@@ -154,7 +303,7 @@ function start(renderer) {
     logo.classList.add("hidden");
   });
   $("recover").addEventListener("click",()=>{
-    if(!running||paused||countdown>0)return;
+    if(!running||paused||countdown>0||watching)return;
     if(racing){
       recoverRace(surface,race);drive=race.drive;renderer.dust.step(drive.state,drive.body,0);
       $("toast").textContent=`Recovered · +${RECOVERY_SECONDS}s`;
@@ -183,7 +332,7 @@ function start(renderer) {
     lastHud=now;
     $("time").textContent=clock(racing?(race.finished?race.laps.at(-1):race.lapTicks*DT):state.lapTime);
     $("best").textContent=clock(racing?best:state.best);
-    $("lap").textContent=racing?`${Math.min(race.laps.length+1,RACE_LAPS)}/${RACE_LAPS}`:String(state.lap).padStart(2,"0");
+    $("lap").textContent=racing?`${Math.min(race.laps.length+(race.finished?0:1),RACE_LAPS)}/${RACE_LAPS}`:String(state.lap).padStart(2,"0");
     if(racing)$("toast").classList.toggle("show",running&&!paused&&now<lapNoticeUntil);
     $("speed").textContent=String(Math.round(state.speed*3.6*SPEED_SCALE));
     $("surface").textContent=state.material==="road"?"GRAVEL":state.material.toUpperCase();
@@ -191,7 +340,7 @@ function start(renderer) {
     const flying=body.airborne && body.tyreGap>.08;
     $("flight").hidden=!flying||paused||!running;
     if(flying)$("flight").textContent="AIR  "+body.airTime.toFixed(2)+" s   /   "+body.tyreGap.toFixed(1)+" m";
-    const message=racing ? race.missed?"Checkpoint missed · Recover":state.material==="grass"?"Off course · Recover":classic?"TURN++":"CONTACT"
+    const message=racing ? state.material==="grass"?"Off course · Recover":classic?"TURN++":"CONTACT"
       : state.material==="grass"?"OFF ROAD · RESET to recover":"TURN++ · ROADLAB";
     if($("message").textContent!==message)$("message").textContent=message;
     if(debug)telemetry.textContent=`Tyres ${body.contacts}/4 · body clearance ${body.bodyClearance?.toFixed(2)??"—"} m · vY ${body.vy.toFixed(2)} m/s · fixed compass · ${ms.toFixed(1)} ms`;
@@ -205,13 +354,11 @@ function start(renderer) {
       best=race.best;
       saveBest(store,best,classic);
     }
+    if(race.finished){completeRace();return;}
     if(race.laps.length!==lastLap){
       lastLap=race.laps.length;
-      if(race.finished)completeRace();
-      else{
-        $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
-        lapNoticeUntil=now+2400;
-      }
+      $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
+      lapNoticeUntil=now+2400;
     }
   }
 
@@ -219,7 +366,22 @@ function start(renderer) {
     const ms=Math.max(0,now-last);last=now;
     if(frame>0){intervals[(frame-1)%intervals.length]=ms;maxFrame=Math.max(maxFrame,ms);}
     frame++;
-    if(running&&!paused&&!manualSimulation){
+    if(watching?.ending){
+      // Hold the last frame briefly before returning to the menu.
+    } else if(watching){
+      accumulator+=Math.min(.1,ms/1000)*speed;
+      while(watching&&accumulator>=DT){
+        accumulator-=DT;
+        if(!watching.step()||watching.done()){watching.ending=true;endTimer=setTimeout(stopWatching,1200);break;}
+        drive=race.drive;
+        renderer.dust.step(drive.state,drive.body,DT);
+        if(race.laps.length!==lastLap){
+          lastLap=race.laps.length;
+          $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
+          lapNoticeUntil=now+2400;
+        }
+      }
+    } else if(running&&!paused&&!manualSimulation){
       if(countdown>0){
         countdown-=Math.min(.1,ms/1000);
         if(racing&&countdown<=0)goUntil=now+600;
@@ -240,6 +402,7 @@ function start(renderer) {
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+  if(racing){$("board-wrap").classList.add("on-menu");renderBoard();}
 
   if(qa)window.roadlabQA={
     reset(options){
@@ -256,7 +419,7 @@ function start(renderer) {
       lastHud=lastMap=-Infinity;
     },
     surface,
-    raceInfo(){return race && {laps:[...race.laps],next:race.next,finished:race.finished,missed:race.missed,lapTicks:race.lapTicks};},
+    raceInfo(){return race && {laps:[...race.laps],progress:race.progress,finished:race.finished,lapTicks:race.lapTicks};},
     snapshot(){return {state:{...drive.state},body:structuredClone(drive.body),camera:{...drive.camera},mode:"fixed",debug};},
     clearTiming(){frame=0;maxFrame=0;},
     timing(){

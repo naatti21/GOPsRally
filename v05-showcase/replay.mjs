@@ -41,8 +41,24 @@ function fromBase64Url(clean){
   const raw=atob(clean.replace(/-/g,"+").replace(/_/g,"/"));
   return Uint8Array.from(raw,c=>c.charCodeAt(0));
 }
-async function pipe(bytes,stream){
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+// Upper bounds for a valid code: MAX_RUNS runs of at most three varint bytes,
+// plus the header. Inflating stops as soon as the output passes MAX_BYTES,
+// so a small compressed "bomb" cannot fill the phone's memory.
+const MAX_BYTES=MAX_RUNS*3+256;
+const MAX_CODE_CHARS=Math.ceil(MAX_BYTES*4/3)+64;
+async function pipe(bytes,stream,limit=Infinity){
+  const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const parts=[];let total=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    total+=value.length;
+    if(total>limit){await reader.cancel();throw Error("Replay is too long");}
+    parts.push(value);
+  }
+  const out=new Uint8Array(total);let at=0;
+  for(const part of parts){out.set(part,at);at+=part.length;}
+  return out;
 }
 const canZip=typeof CompressionStream==="function"&&typeof DecompressionStream==="function";
 
@@ -54,16 +70,21 @@ export async function encodeReplay(replay){
 }
 
 export async function decodeReplay(code){
-  const match=/(?:^|[^A-Za-z0-9_-])?([zr])([A-Za-z0-9_-]{12,})\s*$/.exec(String(code??"").trim());
+  const text=String(code??"").trim();
+  if(text.length>MAX_CODE_CHARS+200)throw Error("Replay is too long");
+  const match=/(?:^|[^A-Za-z0-9_-])?([zr])([A-Za-z0-9_-]{12,})\s*$/.exec(text);
   if(!match)throw Error("Not a replay code");
   let bytes;
   try {
     bytes=fromBase64Url(match[2]);
     if(match[1]==="z"){
       if(!canZip)throw Error("This browser cannot open compressed codes");
-      bytes=await pipe(bytes,new DecompressionStream("deflate-raw"));
+      bytes=await pipe(bytes,new DecompressionStream("deflate-raw"),MAX_BYTES);
     }
-  } catch (error) { throw Error(error.message.startsWith("This browser")?error.message:"Not a replay code"); }
+  } catch (error) {
+    throw Error(/^(This browser|Replay is too long)/.test(error.message)?error.message:"Not a replay code");
+  }
+  if(bytes.length>MAX_BYTES)throw Error("Replay is too long");
   return unpackReplay(bytes);
 }
 

@@ -9,8 +9,8 @@ export const BOARD_SIZE=10;
 export const NAME_LENGTH=12;
 // Tape values: bits left=1, right=2, brake=4; RECOVER marks a recovery.
 export const RECOVER=8;
-// A session lasts at most 15 minutes of driving. Laps after that do not
-// count, so every saved run fits a replay code (replay.mjs MAX_TICKS).
+// A session lasts at most 15 minutes of driving, then it ends by itself
+// (timedOut), so every saved run fits a replay code (replay.mjs MAX_TICKS).
 export const SESSION_TICKS=15*60*120;
 // A lap counts when the car crosses the line having covered most of the
 // course. There are no hidden gates: grass already costs time, and only a
@@ -123,7 +123,10 @@ export function stepRace(surface,race,input,portrait=true) {
   race.lapTicks++;race.tick++;
   const {state}=drive;
   const at=surface.sample(state.x,state.z,drive.scratch);
-  if(at?.s==null)return;
+  if(at?.s==null){
+    if(race.tick>=SESSION_TICKS){race.finished=true;race.timedOut=true;}
+    return;
+  }
   const lap=surface.lap;
   let delta=at.s-race.lastS;
   if(delta>lap/2)delta-=lap;
@@ -143,4 +146,5 @@ export function stepRace(surface,race,input,portrait=true) {
     if(delta>0&&state.material==="road"&&drive.body.contacts>=3){race.safeS=at.s;race.safeProgress=race.progress;}
   }
   race.lastS=at.s;
+  if(race.tick>=SESSION_TICKS&&!race.finished){race.finished=true;race.timedOut=true;}
 }

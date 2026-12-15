@@ -40,7 +40,7 @@ function start(renderer) {
   let race = racing ? createRace(surface,best,classic) : null;
   let drive = race?.drive ?? createDrive(surface);
   const entry=$("entry"), nick=$("nick");
-  let pending=null, highlight=-1, watching=null, speed=1, endTimer=0;
+  let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
   const nickKey="gops.showcase.nick";
   try { nick.value=cleanName(localStorage.getItem(nickKey)); } catch { /* No storage. */ }
   nick.addEventListener("input",()=>{const v=cleanName(nick.value);if(v!==nick.value)nick.value=v;});
@@ -81,12 +81,15 @@ function start(renderer) {
   function commitEntry(leaving=false){
     if(!pending)return;
     const run=pending;pending=null;entry.hidden=true;
+    const shown=screen;
     const name=cleanName(nick.value).trim()||"???";
     try { localStorage.setItem(nickKey,name); } catch { /* No storage. */ }
     if(leaving){addToBoard(store,run.classic,name,run.time);return;}
     encodeReplay({classic:run.classic,name,bestTicks:run.ticks,tape:run.tape}).then(code=>{
-      highlight=addToBoard(store,run.classic,name,run.time,Date.now(),code).rank;
-      renderBoard();showShare(code);
+      const rank=addToBoard(store,run.classic,name,run.time,Date.now(),code).rank;
+      // A later run may already be on screen: then only the list changes.
+      if(shown!==screen){renderBoard();return;}
+      highlight=rank;renderBoard();showShare(code);
     }).catch(()=>{highlight=addToBoard(store,run.classic,name,run.time).rank;renderBoard();});
   }
   window.addEventListener("pagehide",()=>commitEntry(true));
@@ -251,7 +254,7 @@ function start(renderer) {
     renderBoard();
   }
   function startRace(){
-    commitEntry();highlight=-1;showShare(null);
+    commitEntry();screen++;highlight=-1;showShare(null);
     race=createRace(surface,best,classic);drive=race.drive;renderer.dust.step(drive.state,drive.body,0);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
@@ -259,8 +262,16 @@ function start(renderer) {
     logo.classList.add("hidden");clearInput();
   }
   function completeRace(){
-    running=false;paused=false;
-    const lap=bestLap(race), time=lap.seconds, board=readBoard(store,race.classic), rank=boardRank(board,time);
+    running=false;paused=false;screen++;showShare(null);
+    logo.classList.remove("hidden");clearInput();
+    const lap=bestLap(race);
+    if(!lap){
+      pending=null;entry.hidden=true;highlight=-1;
+      setPanel("Time's up","The 15 minute session ended before a lap was completed.","RACE AGAIN");
+      startButton.focus({preventScroll:true});
+      return;
+    }
+    const time=lap.seconds, board=readBoard(store,race.classic), rank=boardRank(board,time);
     pending={time,ticks:lap.ticks,classic:race.classic,tape:tapeUntil(race.tape,lap.end)};
     highlight=rank;
     entry.hidden=false;
@@ -343,13 +354,11 @@ function start(renderer) {
       best=race.best;
       saveBest(store,best,classic);
     }
+    if(race.finished){completeRace();return;}
     if(race.laps.length!==lastLap){
       lastLap=race.laps.length;
-      if(race.finished)completeRace();
-      else{
-        $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
-        lapNoticeUntil=now+2400;
-      }
+      $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
+      lapNoticeUntil=now+2400;
     }
   }
 

@@ -307,6 +307,15 @@ test("a slow session's late best lap still fits a replay code; laps past 15 min 
   late.tick=SESSION_TICKS-50;
   for(let i=0;i<20000&&late.progress<surface.lap;i++)stepRace(surface,late,raceButtons(surface,late.drive.state));
   assert.deepEqual(late.laps,[]);
+  assert.equal(late.finished,true);
+  assert.equal(late.timedOut,true);
+  assert.equal(bestLap(late),null);
+  // With a lap done, the time limit ends the session and keeps the lap.
+  const kept=createRace(surface);
+  for(let i=0;i<20000&&!kept.laps.length;i++)stepRace(surface,kept,raceButtons(surface,kept.drive.state));
+  kept.tick=SESSION_TICKS-1;
+  stepRace(surface,kept,{});
+  assert(kept.finished&&kept.timedOut&&bestLap(kept).ticks===kept.lapCounts[0]);
   console.log("slow session",{bestEnd:best.end,chars:code.length});
 });
 
@@ -330,6 +339,16 @@ test("tampered, cut, foreign and oversized replay codes are rejected",async()=>{
   const cheat=await decodeReplay(await encodeReplay({classic:true,name:"D",bestTicks:best.ticks,tape:edited}));
   assert.equal(verifyReplay(surface,cheat).ok,false);
   await assert.rejects(decodeReplay(await encodeReplay({classic:true,name:"E",bestTicks:1,tape:[[0,MAX_TICKS+1]]})),/too long/);
+  // A compressed bomb (16 MiB of zeros) is cut off while inflating.
+  const zeros=new Uint8Array(16*1024*1024);
+  const bombBytes=new Uint8Array(await new Response(new Blob([zeros]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+  let text="";for(const b of bombBytes)text+=String.fromCharCode(b);
+  const bomb="z"+btoa(text).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const before=process.memoryUsage().arrayBuffers, started=performance.now();
+  await assert.rejects(decodeReplay(bomb),/too long/);
+  assert(performance.now()-started<1000);
+  assert(process.memoryUsage().arrayBuffers-before<8*1024*1024);
+  await assert.rejects(decodeReplay("z"+"A".repeat(400000)),/too long/);
   // The same code is added once.
   const values=new Map(), storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
   assert.equal(addToBoard(storage,true,"A",best.seconds,1,code).rank,0);

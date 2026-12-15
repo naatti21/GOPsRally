@@ -11,8 +11,10 @@ export const COVERAGE=.8;
 // Forward movement per 1/120 s step above this is a jump between ribbon
 // parts, not driving, so it adds no coverage.
 const MAX_STEP=4;
-const bestKey=classic=>"gops.showcase.ridge.v1."+(classic?"turnpp":"contact");
-const boardKey=classic=>"gops.showcase.ridge.top10.v1."+(classic?"turnpp":"contact");
+// v2 is the one-lap course with the chicane, hairpin and second kicker.
+// Times from the v1 three-lap course are not comparable and stay unread.
+const bestKey=classic=>"gops.showcase.ridge.v2."+(classic?"turnpp":"contact");
+const boardKey=classic=>"gops.showcase.ridge.top10.v2."+(classic?"turnpp":"contact");
 
 export function readBest(storage,classic=false) {
   try {
@@ -57,13 +59,15 @@ export function addToBoard(storage,classic,name,seconds,at=Date.now()) {
 
 export function createRace(surface,best=null,classic=false) {
   const safeS=surface.finish+5;
-  return {classic,drive:createDrive(surface,{s:safeS}),safeS,lastS:safeS,progress:0,
+  return {classic,drive:createDrive(surface,{s:safeS}),safeS,safeProgress:0,lastS:safeS,progress:0,
     laps:[],lapTicks:0,best,finished:false};
 }
 
 export function recoverRace(surface,race) {
   race.drive=createDrive(surface,{s:race.safeS});
   race.lastS=race.safeS;
+  // Coverage rewinds with the car, so a recovered stretch cannot count twice.
+  race.progress=race.safeProgress;
   race.lapTicks+=Math.round(RECOVERY_SECONDS/DT);
 }
 
@@ -86,10 +90,10 @@ export function stepRace(surface,race,input,portrait=true) {
       const seconds=race.lapTicks*DT;
       race.laps.push(seconds);
       race.best=Math.min(race.best??Infinity,seconds);
-      race.lapTicks=0;race.progress=0;
+      race.lapTicks=0;race.progress=0;race.safeProgress=0;
       race.finished=race.laps.length>=RACE_LAPS;
     }
-    if(delta>0&&state.material==="road"&&drive.body.contacts>=3)race.safeS=at.s;
+    if(delta>0&&state.material==="road"&&drive.body.contacts>=3){race.safeS=at.s;race.safeProgress=race.progress;}
   }
   race.lastS=at.s;
 }

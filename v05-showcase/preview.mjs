@@ -279,7 +279,6 @@ function start(renderer) {
     renderer.render(drive.state,drive.body,drive.camera);
     hud(now,ms);
     requestAnimationFrame(tick);
-  if(racing){$("board-wrap").classList.add("on-menu");renderBoard();}
   }
   requestAnimationFrame(tick);
   if(racing){$("board-wrap").classList.add("on-menu");renderBoard();}

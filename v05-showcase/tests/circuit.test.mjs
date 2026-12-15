@@ -127,6 +127,23 @@ test("no gates: finish camping and reversing never count, a short grass cut stil
   }
   assert(grass>20,"the lap really left the road");
   assert(cut.finished);
+  // Driving on grass and recovering repeatedly never adds coverage.
+  const loop=createRace(surface);
+  for(let i=0;i<240;i++)stepRace(surface,loop,raceButtons(surface,loop.drive.state));
+  for(let round=0;round<3;round++){
+    let grassTicks=0;
+    for(let i=0;i<1500&&grassTicks<120;i++){
+      stepRace(surface,loop,{right:i%200<40});
+      if(loop.drive.state.material==="grass")grassTicks++;
+    }
+    assert.equal(grassTicks,120);
+    assert(loop.progress>loop.safeProgress+5,"grass driving added coverage before recover");
+    recoverRace(surface,loop);
+    assert.equal(loop.progress,loop.safeProgress);
+    // Coverage matches the real distance from the grid to the recovery point.
+    const real=(loop.safeS-(surface.finish+5)+surface.lap)%surface.lap;
+    assert(Math.abs(loop.progress-real)<3,"recover rewinds coverage");
+  }
   const duration=cut.lapTicks;
   recoverRace(surface,cut);
   assert.equal(cut.lapTicks,duration+360);
@@ -146,7 +163,9 @@ test("arcade top 10 keeps the ten fastest with initials, per mode",()=>{
   assert.equal(boardRank(board,48),0);
   assert.equal(addToBoard(storage,false,"zz",80).rank,-1);
   assert.deepEqual(readBoard(storage,true),[]);
-  values.set("gops.showcase.ridge.top10.v1.contact","{bad");
+  values.set("gops.showcase.ridge.v1.contact","50.03");
+  assert.equal(readBest(storage,false),null,"old course record is ignored");
+  values.set("gops.showcase.ridge.top10.v2.contact","{bad");
   assert.deepEqual(readBoard(storage,false),[]);
   const denied={getItem(){throw Error();},setItem(){throw Error();}};
   assert.deepEqual(readBoard(denied,false),[]);

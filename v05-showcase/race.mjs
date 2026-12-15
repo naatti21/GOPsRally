@@ -9,6 +9,9 @@ export const BOARD_SIZE=10;
 export const NAME_LENGTH=12;
 // Tape values: bits left=1, right=2, brake=4; RECOVER marks a recovery.
 export const RECOVER=8;
+// A session lasts at most 15 minutes of driving. Laps after that do not
+// count, so every saved run fits a replay code (replay.mjs MAX_TICKS).
+export const SESSION_TICKS=15*60*120;
 // A lap counts when the car crosses the line having covered most of the
 // course. There are no hidden gates: grass already costs time, and only a
 // cut far off the terrain ribbon loses coverage.
@@ -128,7 +131,7 @@ export function stepRace(surface,race,input,portrait=true) {
   if(Math.abs(delta)<=MAX_STEP){
     race.progress+=delta;
     const before=(race.lastS-surface.finish+lap)%lap, after=(at.s-surface.finish+lap)%lap;
-    if(delta>0&&after<before&&race.progress>=lap*COVERAGE){
+    if(delta>0&&after<before&&race.progress>=lap*COVERAGE&&race.tick<=SESSION_TICKS){
       const seconds=race.lapTicks*DT;
       race.lapCounts.push(race.lapTicks);
       race.lapEnds.push(race.tick);

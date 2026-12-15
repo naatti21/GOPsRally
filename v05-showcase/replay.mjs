@@ -2,12 +2,13 @@
 // The simulation is fixed-step and deterministic, so anyone can re-drive the
 // tape without rendering and get the same lap times. Nothing is trusted from
 // the code except the inputs; the name is display text.
-import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS} from "./race.mjs";
+import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS,SESSION_TICKS} from "./race.mjs";
 
 const VERSION=1;
-// About six minutes of driving at 120 Hz; also caps the work a code can cause.
-export const MAX_TICKS=45000;
-const MAX_RUNS=20000;
+// The longest session a lap can count in; also caps the work a code can
+// cause (about two seconds of re-driving on a phone).
+export const MAX_TICKS=SESSION_TICKS;
+const MAX_RUNS=60000;
 const encoder=new TextEncoder(), decoder=new TextDecoder();
 
 function pushVarint(out,n){

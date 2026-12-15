@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {circuit} from "../circuit.mjs";
 import {createDrive,stepDrive} from "../drive.mjs";
-import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,addToBoard,boardRank,cleanName,BOARD_SIZE,RACE_LAPS,NAME_LENGTH} from "../race.mjs";
+import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,addToBoard,boardRank,cleanName,BOARD_SIZE,RACE_LAPS,NAME_LENGTH,SESSION_TICKS} from "../race.mjs";
 import {encodeReplay,decodeReplay,verifyReplay,createPlayer,MAX_TICKS} from "../replay.mjs";
 import {createSurface,ROAD_HALF,SHOULDER} from "../surface.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
@@ -288,6 +288,26 @@ test("replay code round trip re-drives to the same best lap, fast",async()=>{
   assert.equal(steps,best.end);
   assert.deepEqual(player.race.lapCounts,result.laps);
   console.log("replay",{chars:code.length,verifyMs:Math.round(ms),bestLap:round(best.seconds)});
+});
+
+test("a slow session's late best lap still fits a replay code; laps past 15 min do not count",async()=>{
+  assert.equal(MAX_TICKS,SESSION_TICKS);
+  const race=createRace(surface,null,false);
+  // Four slow laps, then a normal one: the best lap ends past 6 minutes.
+  for(let i=0;i<SESSION_TICKS&&race.laps.length<5;i++)
+    stepRace(surface,race,raceButtons(surface,race.drive.state,race.laps.length<4?18:53));
+  const best=bestLap(race);
+  assert.equal(best.lap,5);
+  assert(best.end>45000,"best lap ends late in the session");
+  const code=await encodeReplay({classic:false,name:"Slow",bestTicks:best.ticks,tape:tapeUntil(race.tape,best.end)});
+  const result=verifyReplay(surface,await decodeReplay(code));
+  assert.equal(result.ok,true);
+  assert.equal(result.ticks,best.ticks);
+  const late=createRace(surface);
+  late.tick=SESSION_TICKS-50;
+  for(let i=0;i<20000&&late.progress<surface.lap;i++)stepRace(surface,late,raceButtons(surface,late.drive.state));
+  assert.deepEqual(late.laps,[]);
+  console.log("slow session",{bestEnd:best.end,chars:code.length});
 });
 
 test("tampered, cut, foreign and oversized replay codes are rejected",async()=>{

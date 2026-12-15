@@ -1,11 +1,18 @@
-import {ROAD_HALF} from "./surface.mjs";
 import {DT} from "./contact.mjs";
 import {createDrive,stepDrive} from "./drive.mjs";
 
-export const RACE_LAPS=3;
+export const RACE_LAPS=1;
 export const RECOVERY_SECONDS=3;
-const CHECKPOINTS=24;
+export const BOARD_SIZE=10;
+// A lap counts when the car crosses the line having covered most of the
+// course. There are no hidden gates: grass already costs time, and only a
+// cut far off the terrain ribbon loses coverage.
+export const COVERAGE=.8;
+// Forward movement per 1/120 s step above this is a jump between ribbon
+// parts, not driving, so it adds no coverage.
+const MAX_STEP=4;
 const bestKey=classic=>"gops.showcase.ridge.v1."+(classic?"turnpp":"contact");
+const boardKey=classic=>"gops.showcase.ridge.top10.v1."+(classic?"turnpp":"contact");
 
 export function readBest(storage,classic=false) {
   try {
@@ -18,51 +25,71 @@ export function saveBest(storage,seconds,classic=false) {
   try { storage.setItem(bestKey(classic),String(seconds)); } catch { /* Private mode or quota. */ }
 }
 
+export function cleanInitials(text) {
+  return String(text??"").toUpperCase().replace(/[^A-Z0-9ÅÄÖ]/g,"").slice(0,3);
+}
+
+export function readBoard(storage,classic=false) {
+  try {
+    const list=JSON.parse(storage.getItem(boardKey(classic))??"[]");
+    if(!Array.isArray(list))return [];
+    return list.filter(row=>row&&Number.isFinite(row.time)&&row.time>0)
+      .map(row=>({name:cleanInitials(row.name)||"???",time:row.time,at:Number(row.at)||0}))
+      .sort((a,b)=>a.time-b.time||a.at-b.at).slice(0,BOARD_SIZE);
+  } catch { return []; }
+}
+
+// Index the time would take on the board, or -1 when it does not qualify.
+export function boardRank(board,seconds) {
+  const index=board.findIndex(row=>seconds<row.time);
+  return index>=0?index:board.length<BOARD_SIZE?board.length:-1;
+}
+
+export function addToBoard(storage,classic,name,seconds,at=Date.now()) {
+  const board=readBoard(storage,classic);
+  const rank=boardRank(board,seconds);
+  if(rank<0)return {board,rank};
+  board.splice(rank,0,{name:cleanInitials(name)||"???",time:seconds,at});
+  board.length=Math.min(board.length,BOARD_SIZE);
+  try { storage.setItem(boardKey(classic),JSON.stringify(board)); } catch { /* Kept for this session only. */ }
+  return {board,rank};
+}
+
 export function createRace(surface,best=null,classic=false) {
-  const gates=Array.from({length:CHECKPOINTS},(_,i)=>{
-    const s=(surface.finish+(i+1)*surface.lap/CHECKPOINTS)%surface.lap;
-    const {x,z,theta}=surface.sampleRoad(s);
-    return {s,x,z,fx:Math.sin(theta),fz:Math.cos(theta)};
-  });
   const safeS=surface.finish+5;
-  return {classic,gates,next:0,drive:createDrive(surface,{s:safeS}),safeS,laps:[],
-    lapTicks:0,best,finished:false,missed:false};
+  return {classic,drive:createDrive(surface,{s:safeS}),safeS,lastS:safeS,progress:0,
+    laps:[],lapTicks:0,best,finished:false};
 }
 
 export function recoverRace(surface,race) {
   race.drive=createDrive(surface,{s:race.safeS});
+  race.lastS=race.safeS;
   race.lapTicks+=Math.round(RECOVERY_SECONDS/DT);
-  race.missed=false;
 }
 
 export function stepRace(surface,race,input,portrait=true) {
   if (race.finished) return;
   const {drive}=race;
-  const {state}=drive;
-  const gate=race.gates[race.next];
-  const pre=(state.x-gate.x)*gate.fx+(state.z-gate.z)*gate.fz;
   stepDrive(surface,drive,input,DT,portrait,false,race.classic);
   race.lapTicks++;
-  const post=(state.x-gate.x)*gate.fx+(state.z-gate.z)*gate.fz;
-  const across=(state.x-gate.x)*gate.fz-(state.z-gate.z)*gate.fx;
-  if(pre<0 && post>=0 && Math.abs(across)<=ROAD_HALF+.6 && state.material!=="grass") {
-    race.next=(race.next+1)%race.gates.length;
-    race.missed=false;
-    if(race.next===0) {
+  const {state}=drive;
+  const at=surface.sample(state.x,state.z,drive.scratch);
+  if(at?.s==null)return;
+  const lap=surface.lap;
+  let delta=at.s-race.lastS;
+  if(delta>lap/2)delta-=lap;
+  if(delta<-lap/2)delta+=lap;
+  if(Math.abs(delta)<=MAX_STEP){
+    race.progress+=delta;
+    const before=(race.lastS-surface.finish+lap)%lap, after=(at.s-surface.finish+lap)%lap;
+    if(delta>0&&after<before&&race.progress>=lap*COVERAGE){
       const seconds=race.lapTicks*DT;
       race.laps.push(seconds);
       race.best=Math.min(race.best??Infinity,seconds);
-      race.lapTicks=0;
-      race.finished=race.laps.length===RACE_LAPS;
+      race.lapTicks=0;race.progress=0;
+      race.finished=race.laps.length>=RACE_LAPS;
     }
+    if(delta>0&&state.material==="road"&&drive.body.contacts>=3)race.safeS=at.s;
   }
-  const at=surface.sample(state.x,state.z,drive.scratch);
-  if(at?.s==null)return;
-  const nextGate=race.gates[race.next];
-  const ahead=(at.s-nextGate.s+surface.lap)%surface.lap;
-  if(ahead>12 && ahead<surface.lap/2)race.missed=true;
-  if(ahead>surface.lap-surface.lap/race.gates.length-6 &&
-      Math.abs(at.lateral)<ROAD_HALF*.65 && drive.body.contacts>=3){
-    race.safeS=at.s;
-  }
+  race.lastS=at.s;
 }

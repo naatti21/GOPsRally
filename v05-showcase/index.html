@@ -32,7 +32,7 @@
       <g id="map-finish"><rect x="-14" y="-3.5" width="28" height="7" fill="#f4c44d" stroke="#0b201a" stroke-width="2"/></g>
       <g id="map-car"><path d="M0 -34 L-24 22 L0 11 L24 22 Z" fill="#f6ad43" stroke="#fff6db" stroke-width="5" stroke-linejoin="round"/></g>
     </svg>
-    <span class="map-note">2.09 KM</span>
+    <span class="map-note">2.2 KM</span>
   </aside>
 
   <div id="flight" hidden></div>
@@ -50,8 +50,15 @@
       <span class="kicker">GOPS RALLY · SS 01 &nbsp; / &nbsp; TIME TRIAL</span>
       <div class="panel-rule"></div>
       <h1 id="panel-title">Gravel <em>Ridge</em></h1>
-      <p id="panel-copy">3 laps · 2.09 km each · Auto throttle</p>
-      <dl id="results" hidden></dl>
+      <p id="panel-copy">One lap · 2.2 km · Two jumps · Auto throttle</p>
+      <form id="entry" class="entry" hidden>
+        <label for="initials" id="entry-label">New Top 10 time! Enter your initials</label>
+        <div><input id="initials" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="entry-label"><button type="submit">SAVE</button></div>
+      </form>
+      <section id="board-wrap" class="board" aria-labelledby="board-title">
+        <h2 id="board-title">TOP 10 · TURN++</h2>
+        <ol id="board"></ol>
+      </section>
       <div id="modes" role="group" aria-label="Handling">
         <button type="button" id="classic" aria-pressed="true">TURN++</button>
         <button type="button" id="contact" aria-pressed="false">CONTACT</button>

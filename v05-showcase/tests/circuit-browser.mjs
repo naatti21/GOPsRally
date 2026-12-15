@@ -94,18 +94,31 @@ try {
   assert.equal(phases.air.contacts,0);
   assert(phases.land.contacts>=3);
   const result=await race();
-  assert.equal(result.laps.length,3);
-  assert.equal(await page.locator("#panel-title").textContent(),"Race complete");
-  assert.equal(await page.locator("#results dd").count(),3);
+  assert.equal(result.laps.length,1);
+  assert.equal(await page.locator("#panel-title").textContent(),"New record!");
+  assert(await page.locator("#entry").isVisible());
+  await page.locator("#initials").fill("tn!x");
+  assert.equal(await page.locator("#initials").inputValue(),"TNX");
+  // Typing a driving key into the initials box must not steer or brake.
+  await page.locator("#initials").press("Backspace");
+  await page.locator("#initials").type("a");
+  assert.equal(await page.locator("#left.pressed").count(),0);
+  await shot("07-top10-entry");
+  await page.locator("#entry button").tap();
+  assert(await page.locator("#entry").isHidden());
+  assert.equal(await page.locator("#board li.mine span").textContent(),"TNA");
+  assert.equal(await page.locator("#board li:not(.empty)").count(),1);
+  await shot("08-top10-board");
   const best=await page.locator("#best").textContent();
   assert.notEqual(best,"—");
   await page.reload();
   await page.waitForFunction(best=>document.querySelector("#best").textContent===best,best);
+  assert.equal(await page.locator("#board li:not(.empty) span").first().textContent(),"TNA");
   await start.tap();
   assert.deepEqual((await race()).laps,[]);
   for(const width of [320,360,430]){
     await page.setViewportSize({width,height:740});
-    const boxes=await Promise.all(["#left","#right","#brake"].map(selector=>page.locator(selector).boundingBox()));
+    const boxes=await Promise.all(["#left","#brake","#right"].map(selector=>page.locator(selector).boundingBox()));
     for(let i=0;i<boxes.length;i++){
       assert(boxes[i].width>=44&&boxes[i].height>=44);
       assert(boxes[i].x>=0&&boxes[i].x+boxes[i].width<=width);

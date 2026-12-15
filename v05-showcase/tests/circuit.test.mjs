@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {circuit} from "../circuit.mjs";
 import {createDrive,stepDrive} from "../drive.mjs";
-import {createRace,stepRace,recoverRace,readBest,saveBest} from "../race.mjs";
+import {createRace,stepRace,recoverRace,readBest,saveBest,readBoard,addToBoard,boardRank,cleanInitials,BOARD_SIZE,RACE_LAPS} from "../race.mjs";
 import {createSurface,ROAD_HALF,SHOULDER} from "../surface.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
@@ -33,10 +33,11 @@ test("all circuit rows, including the seam, meet the road and both grass boundar
   console.log("circuit mesh",{length:round(surface.lap),triangles:surface.triangles.length,edgeGap:round(gap)});
 });
 
-test("three driven laps with steering and braking, no unintended takeoffs",()=>{
+test("one driven lap with steering and braking, takeoffs only at the two crests",()=>{
+  assert.equal(RACE_LAPS,1);
   const race=createRace(surface);
   let takeoffs=0, landings=0, brakes=0;
-  for(let i=0;i<42000&&!race.finished;i++){
+  for(let i=0;i<20000&&!race.finished;i++){
     const {state,body}=race.drive;
     const old=body.takeoffs;
     const input=raceButtons(surface,state);
@@ -45,19 +46,18 @@ test("three driven laps with steering and braking, no unintended takeoffs",()=>{
     if(body.takeoffs!==old){
       takeoffs++;
       const s=surface.sample(state.x,state.z).s;
-      assert(Math.abs(s-circuit.crest)<40,"takeoff outside the crest");
+      assert(Math.abs(s-circuit.crest)<40||Math.abs(s-circuit.crest2)<40,"takeoff outside a crest");
     }
     landings=body.landings;
-    assert(!race.missed);
   }
-  assert(race.finished&&race.laps.length===3);
-  assert.equal(takeoffs,3);
-  assert.equal(landings,3);
-  assert(brakes>300);
+  assert(race.finished&&race.laps.length===1);
+  assert.equal(takeoffs,2);
+  assert.equal(landings,2);
+  assert(brakes>100);
   const t=race.lapTicks;
   stepRace(surface,race,{});
   assert.equal(race.lapTicks,t);
-  console.log("race",{laps:race.laps.map(round),takeoffs,landings,brakes});
+  console.log("race",{lap:round(race.laps[0]),takeoffs,landings,brakes});
 });
 
 test("slower full lap and repeated grass crossings have no false flight",()=>{
@@ -101,26 +101,56 @@ test("crest is bidirectional at speed and real banking changes chassis attitude"
   assert(drive.body.contacts>=3);
 });
 
-test("ordered, forward gates reject finish camping and off-road shortcuts",()=>{
+test("no gates: finish camping and reversing never count, a short grass cut still does",()=>{
   const race=createRace(surface);
   for (const direction of [-1,1]){
     race.drive=createDrive(surface,{s:surface.finish-direction*3,direction,speed:15});
+    race.lastS=surface.finish-direction*3;
     for(let i=0;i<50;i++)stepRace(surface,race,{});
-    assert.equal(race.next,0);
   }
-  const gate=race.gates[0];
-  race.drive=createDrive(surface,{s:gate.s-5,lateral:17,speed:17});
-  for(let i=0;i<165;i++)stepRace(surface,race,{});
-  assert.equal(race.next,0);
-  assert.equal(race.missed,true);
-  const duration=race.lapTicks;
-  recoverRace(surface,race);
-  assert.equal(race.lapTicks,duration+360);
-  assert.equal(race.drive.state.speed,0);
-  for(let i=0;i<670&&race.next===0;i++)stepRace(surface,race,{});
-  assert.equal(race.next,1);
-  assert.equal(race.missed,false);
   assert.deepEqual(race.laps,[]);
+  assert(race.progress<20);
+  // Teleporting across the course (a cut far off the ribbon) adds no coverage.
+  const before=race.progress;
+  race.drive=createDrive(surface,{s:surface.lap/2,speed:20});
+  for(let i=0;i<10;i++)stepRace(surface,race,{});
+  assert(race.progress-before<5);
+  // A full lap that crosses grass beside the road still counts.
+  const cut=createRace(surface);
+  let grass=0;
+  for(let i=0;i<20000&&!cut.finished;i++){
+    const input=raceButtons(surface,cut.drive.state);
+    const at=surface.sample(cut.drive.state.x,cut.drive.state.z);
+    if(Math.abs(at.s-surface.lap*.15)<10){input.left=false;input.right=true;}
+    stepRace(surface,cut,input);
+    if(cut.drive.state.material==="grass")grass++;
+  }
+  assert(grass>20,"the lap really left the road");
+  assert(cut.finished);
+  const duration=cut.lapTicks;
+  recoverRace(surface,cut);
+  assert.equal(cut.lapTicks,duration+360);
+  assert.equal(cut.drive.state.speed,0);
+});
+
+test("arcade top 10 keeps the ten fastest with initials, per mode",()=>{
+  const values=new Map();
+  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  assert.equal(cleanInitials(" t<b>ä1x"),"TBÄ");
+  for(let i=0;i<12;i++)addToBoard(storage,false,"a"+i,60-i,i);
+  const board=readBoard(storage,false);
+  assert.equal(board.length,BOARD_SIZE);
+  assert.equal(board[0].time,49);
+  assert.equal(board.at(-1).time,58);
+  assert.equal(boardRank(board,70),-1);
+  assert.equal(boardRank(board,48),0);
+  assert.equal(addToBoard(storage,false,"zz",80).rank,-1);
+  assert.deepEqual(readBoard(storage,true),[]);
+  values.set("gops.showcase.ridge.top10.v1.contact","{bad");
+  assert.deepEqual(readBoard(storage,false),[]);
+  const denied={getItem(){throw Error();},setItem(){throw Error();}};
+  assert.deepEqual(readBoard(denied,false),[]);
+  assert.equal(addToBoard(denied,false,"AB",40).rank,0);
 });
 
 test("best lap in local storage survives restarts and invalid storage is safe",()=>{
@@ -138,12 +168,11 @@ test("best lap in local storage survives restarts and invalid storage is safe",(
 
 test("TURN++ drives the same course and keeps a separate record",()=>{
   const race=createRace(surface,null,true);
-  for(let i=0;i<32000&&!race.finished;i++){
+  for(let i=0;i<20000&&!race.finished;i++){
     stepRace(surface,race,raceButtons(surface,race.drive.state));
-    assert(!race.missed);
   }
-  assert.equal(race.laps.length,3);
-  assert.equal(race.drive.body.landings,3);
+  assert.equal(race.laps.length,1);
+  assert.equal(race.drive.body.landings,2);
   const values=new Map();
   const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   saveBest(storage,race.best,true);
@@ -151,6 +180,24 @@ test("TURN++ drives the same course and keeps a separate record",()=>{
   assert.equal(readBest(storage,true),race.best);
   recoverRace(surface,race);
   assert.equal(race.classic,true);
+});
+
+test("contact mode slides a little more than TURN++ over a driven lap",()=>{
+  const mean={};
+  for(const classic of [true,false]){
+    const race=createRace(surface,null,classic);
+    let sum=0,n=0;
+    for(let i=0;i<20000&&!race.finished;i++){
+      stepRace(surface,race,raceButtons(surface,race.drive.state));
+      const {state}=race.drive,fx=Math.sin(state.theta),fz=Math.cos(state.theta);
+      if(state.speed>15){sum+=Math.abs(state.vx*fz-state.vz*fx)/state.speed;n++;}
+    }
+    assert(race.finished);
+    mean[classic?"turnpp":"contact"]=sum/n;
+  }
+  assert(mean.contact>mean.turnpp);
+  assert(mean.contact<mean.turnpp*1.4,"only a touch more slide");
+  console.log("mean slip ratio",{turnpp:round(mean.turnpp),contact:round(mean.contact)});
 });
 
 test("contact mode releases steering in flight, classic maintains authority",()=>{

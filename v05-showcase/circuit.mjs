@@ -1,9 +1,10 @@
 // Closed uniform cubic B-spline, sampled once into a distance lookup table.
-// x and z are world metres; the straight on the west side carries the crest.
+// x and z are world metres; the west straight carries the crest, the north
+// side a chicane, the inner bend a tight hairpin and the south straight a kicker.
 const knots = [
-  [-260,-225],[-260,-105],[-260,30],[-260,175],[-226,263],
-  [-128,293],[-12,248],[110,302],[235,238],[275,130],
-  [237,46],[144,20],[114,-80],[214,-154],[246,-249],
+[-260,-225],[-260,-105],[-260,30],[-260,175],[-226,263],
+  [-152,302],[-72,228],[10,305],[95,225],[175,295],[262,245],[292,145],
+  [240,50],[95,45],[55,-50],[160,-120],[246,-249],
   [152,-320],[57,-292],[-20,-222],[-120,-288],[-224,-305]
 ];
 const resolution = 48;
@@ -34,7 +35,9 @@ for(let i=1;i<=full;i++){
 const lap=distances[full];
 const crest=distances[resolution*2]-35;
 const bankCenter=distances[resolution*5]-29;
-const hillCenter=distances[resolution*14];
+const hillCenter=distances[resolution*16];
+// A second, shorter kicker on the south straight before the last corner.
+const crest2=lap-205;
 const gaussian=(s,center,width)=>Math.exp(-(((s-center)/width)**2));
 // A compact, smooth bump, with zero value and derivative at the edges.
 const window=(s,center,radius)=>Math.max(0,1-((s-center)/radius)**2)**2;
@@ -50,13 +53,14 @@ function centerline(s) {
 }
 
 export const circuit = {
-  lap, finish:18, crest, bankCenter, step:1.45,
+  lap, finish:18, crest, crest2, bankCenter, step:1.45,
   offsets:[-42,-31,-22,-16,-12,-9.5,-3.6,0,3.6,9.5,12,16,22,31,42],
   centerline,
   relief(s) {
     const bankWeight=window(s,bankCenter,120);
     const crestHeight=5.8*gaussian(s,crest,35)*window(s,crest,120);
+    const kicker=4.4*gaussian(s,crest2,27)*window(s,crest2,95);
     const hill=8*gaussian(s,hillCenter,93)*window(s,hillCenter,230);
-    return {height:crestHeight+hill+2.5*bankWeight,bank:-.17*bankWeight};
+    return {height:crestHeight+kicker+hill+2.5*bankWeight,bank:-.17*bankWeight};
   }
 };

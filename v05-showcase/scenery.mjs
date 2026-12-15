@@ -19,8 +19,8 @@ export function dressCourse(surface,batches,batchLength,meshBuilder){
     for(const side of [-1,1]){
       const {x,z,y,bank,theta,curve}=surface.sampleRoad(s,side*10.6);
       const m=batch(s,x,z,4);
-      // Twin pennants at the actual apex mark the crest from both sides.
-      if(Math.abs(s-circuit.crest)<2){
+      // Twin pennants at the actual apexes mark both crests from both sides.
+      if(Math.abs(s-circuit.crest)<2||Math.abs(s-circuit.crest2)<2){
         m.box(x,y+3.1,z,.23,6.2,.23,ivory);
         m.tri([x,y+6.2,z],[x+side*3.2,y+5.25,z],[x,y+4.4,z],[1,.74,.12]);
       }

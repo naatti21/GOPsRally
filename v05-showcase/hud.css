@@ -27,12 +27,7 @@
 .race-screen .panel h1{margin-bottom:12px}
 .race-screen .panel p{margin-bottom:18px}
 .secondary-button{margin-top:10px;width:100%;min-height:46px;border-radius:12px;border:1px solid #ffffff54;background:#192a20;color:#fff8e4;font-weight:800}
-.secondary-button[hidden], #results[hidden]{display:none}
-#results{margin:0 0 15px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#results div{padding:8px;background:#101e17;border-radius:8px}
-#results dt{font-size:11px;color:#e5d5ab}
-#results dd{margin:4px 0 0;font-variant-numeric:tabular-nums;font-weight:850;font-size:clamp(12px,3.8vw,17px)}
-.drive-btn:focus-visible,button:focus-visible{outline:3px solid #f7d26b;outline-offset:3px}
+.secondary-button[hidden], .drive-btn:focus-visible,button:focus-visible{outline:3px solid #f7d26b;outline-offset:3px}
 .pause-button{min-width:44px;min-height:44px}
 
 .instruction[hidden],.panel>small[hidden]{display:none}
@@ -78,3 +73,22 @@
 .hud{background:linear-gradient(#071c16aa,transparent);padding-bottom:18px}
 #flight{font-variant-numeric:tabular-nums}
 @media(max-width:365px){#flight{font-size:12px;padding:8px;left:10px}.speed strong{font-size:42px}}
+
+/* Arcade top 10 and initials entry. */
+.overlay .panel{max-height:calc(100svh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.board{margin:0 0 16px}
+.board h2{font-size:11px;letter-spacing:1.5px;font-weight:900;color:#f0c44c;margin:0 0 6px}
+.board ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:14px;font:700 13px/1.75 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.board li{display:flex;gap:8px;white-space:nowrap;color:#e9ecdf;border-bottom:1px solid #ffffff12}
+.board li b{color:#f0c44c99;width:2.2ch;text-align:right}
+.board li span{flex:1}
+.board li.mine{color:#16251b;background:#f2c34c;border-radius:4px;padding-inline:4px;margin-inline:-4px}
+.board li.mine b{color:#16251b}
+.board li.empty{color:#e9ecdf55}
+.entry{margin:0 0 14px}
+.entry label{display:block;font-size:12px;font-weight:800;color:#f0c44c;margin-bottom:6px}
+.entry div{display:flex;gap:8px}
+.entry input{width:7ch;min-width:0;font:900 24px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;text-transform:uppercase;text-align:center;padding:8px 6px;border-radius:10px;border:2px solid #f2c34c;background:#0d1a13;color:#fff}
+.entry button{flex:1;min-height:44px;border-radius:10px;border:0;background:#f2c34c;color:#16251b;font-weight:900;letter-spacing:1px}
+.entry[hidden]{display:none}
+@media(max-height:520px){.board ol{font-size:11px;line-height:1.4}.board{margin-bottom:10px}.board h2{margin-bottom:2px}.board.on-menu{display:none}}

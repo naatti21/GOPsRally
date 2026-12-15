@@ -41,7 +41,7 @@
 /* One thumb changes direction while the other can keep braking. */
 .controls{bottom:calc(18px + env(safe-area-inset-bottom));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));gap:7px;touch-action:none}
 .controls .drive-btn{width:min(28vw,114px);min-width:0;min-height:clamp(74px,12svh,104px);border-radius:18px;background:#10261ee8;transition:background .08s;transform:none}
-.controls #brake{margin-left:auto;background:#742f20ed;border-color:#ffc29999}
+.controls #brake{background:#742f20ed;border-color:#ffc29999}
 .controls #brake.pressed{background:#ff9369}
 .controls .steer.pressed{background:#ffd264;color:#17221a}
 .controls .steer:active:not(.pressed){background:#10261ee8;color:#f7f2e4;border-color:#ffffff51}
@@ -71,7 +71,7 @@
  .map-caption,.map-note{display:none}
  .hud{padding-top:8px}.status-card{top:50px}
  .recover-button{top:104px}.pause-button{top:54px}
- #flight{left:50%;bottom:16px;transform:translateX(-50%)}
+ #flight{left:50%;bottom:80px;transform:translateX(-50%)}
 }
 .overlay[hidden]{display:none}
 .vignette{pointer-events:none}

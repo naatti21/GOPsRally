@@ -78,15 +78,16 @@ function start(renderer) {
       button.setPointerCapture(event.pointerId);
       syncInput();
     });
-    // Steering and braking keep independent pointer ownership. The seam
-    // releases steering, and a slide can countersteer without a new tap.
+    // Steering and braking keep independent pointer ownership. The brake
+    // column releases steering, and a slide can countersteer without a new tap.
     button.addEventListener("pointermove",event=>{
       if(button.id==="brake"||!fingers.has(event.pointerId))return;
+      // Brake sits between the steering buttons, so its column is the seam.
       const left=$("left").getBoundingClientRect(),right=$("right").getBoundingClientRect();
-      const mid=(left.right+right.left)/2;
+      const seam=$("brake").getBoundingClientRect();
       const x=event.clientX,y=event.clientY;
-      const outside=y<left.top-28||y>left.bottom+28||x>right.right+12;
-      const next=outside?"":x<mid-5?"left":x>mid+5?"right":"";
+      const outside=y<left.top-28||y>left.bottom+28||x<left.left-12||x>right.right+12;
+      const next=outside?"":x<seam.left?"left":x>seam.right?"right":"";
       if(next!==fingers.get(event.pointerId)){fingers.set(event.pointerId,next);syncInput();}
     });
     for(const name of ["pointerup","pointercancel","lostpointercapture"]) {

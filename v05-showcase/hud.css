@@ -99,7 +99,7 @@
 .share p{font-size:12px;line-height:1.45;margin:0 0 6px;color:#e0e4d5c9}
 .share textarea,.import textarea{width:100%;box-sizing:border-box;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;padding:8px;border-radius:10px;border:1px solid #ffffff40;background:#0d1a13;color:#e9ecdf;resize:none;word-break:break-all}
 .share textarea{font-size:16px;height:44px}
-.share div{display:flex;gap:8px;margin-top:6px}
+.share div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.share div button{flex:1 1 40%}#share-watch{flex-basis:100%}
 .share button,.import button{flex:1;min-height:44px;border-radius:10px;border:1px solid #ffffff54;background:#192a20;color:#fff8e4;font-weight:800}
 .import{margin:0 0 14px;font-size:12px}
 .import summary{cursor:pointer;color:#f0c44c;font-weight:800;min-height:32px;display:flex;align-items:center}

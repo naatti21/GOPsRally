@@ -67,7 +67,7 @@ function start(renderer) {
     });
     $("board").replaceChildren(...rows);
   }
-  function showShare(code){
+  function showShare(code,meta){
     $("share").hidden=!code;
     if(!code)return;
     // Links always open the public GitHub Pages build, wherever this copy runs
@@ -75,6 +75,9 @@ function start(renderer) {
     const link=PUBLIC_URL+"#"+code;
     $("share-code").value="GOPs Rally replay: "+link;
     $("share-code").dataset.code=code;
+    // Discord shows a masked link as its short label only.
+    const label=`▶ GOPs Rally replay · ${meta.name} · ${clock(meta.time)} · ${meta.classic?"TURN++":"CONTACT"}`;
+    $("share-code").dataset.discord=`[${label.replace(/[\[\]]/g,"")}](${link})`;
   }
   // Saves the run waiting for a nickname. On page exit it saves at once
   // without a code, since packing the replay is asynchronous.
@@ -89,7 +92,7 @@ function start(renderer) {
       const rank=addToBoard(store,run.classic,name,run.time,Date.now(),code).rank;
       // A later run may already be on screen: then only the list changes.
       if(shown!==screen){renderBoard();return;}
-      highlight=rank;renderBoard();showShare(code);
+      highlight=rank;renderBoard();showShare(code,{name,time:run.time,classic:run.classic});
     }).catch(()=>{highlight=addToBoard(store,run.classic,name,run.time).rank;renderBoard();});
   }
   window.addEventListener("pagehide",()=>commitEntry(true));
@@ -98,12 +101,14 @@ function start(renderer) {
     commitEntry();
     nick.blur();startButton.focus({preventScroll:true});
   });
-  $("share-copy").addEventListener("click",async()=>{
-    const box=$("share-code");
-    try { await navigator.clipboard.writeText(box.value); $("share-copy").textContent="Copied"; }
-    catch { box.focus();box.select();$("share-copy").textContent="Select and copy"; }
-    setTimeout(()=>{$("share-copy").textContent="Copy code";},2000);
-  });
+  for(const [id,label,text] of [["share-copy","Copy link",box=>box.value],["share-discord","Copy for Discord",box=>box.dataset.discord]]){
+    $(id).addEventListener("click",async()=>{
+      const box=$("share-code");
+      try { await navigator.clipboard.writeText(text(box)); $(id).textContent="Copied"; }
+      catch { box.value=text(box);box.focus();box.select();$(id).textContent="Select and copy"; }
+      setTimeout(()=>{$(id).textContent=label;},2000);
+    });
+  }
   $("share-watch").addEventListener("click",()=>watchCode($("share-code").dataset.code,cleanName(nick.value).trim()||"You"));
   async function importCode(){
     const status=$("import-status");
@@ -113,8 +118,7 @@ function start(renderer) {
       await new Promise(resolve=>setTimeout(resolve,20));
       const result=verifyReplay(surface,replay);
       if(!result.ok)throw Error(result.reason);
-      const code=(/[zr][A-Za-z0-9_-]{12,}\s*$/.exec($("import-code").value.trim())||[""])[0].trim();
-      const added=addToBoard(store,replay.classic,replay.name,result.ticks*DT,Date.now(),code);
+      const added=addToBoard(store,replay.classic,replay.name,result.ticks*DT,Date.now(),replay.code);
       classic=replay.classic;
       $("classic").setAttribute("aria-pressed",String(classic));
       $("contact").setAttribute("aria-pressed",String(!classic));

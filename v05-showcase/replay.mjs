@@ -72,7 +72,8 @@ export async function encodeReplay(replay){
 export async function decodeReplay(code){
   const text=String(code??"").trim();
   if(text.length>MAX_CODE_CHARS+200)throw Error("Replay is too long");
-  const match=/(?:^|[^A-Za-z0-9_-])?([zr])([A-Za-z0-9_-]{12,})\s*$/.exec(text);
+  // Trailing ")" or ">" come from Discord masked links and <url> wrappers.
+  const match=/(?:^|[^A-Za-z0-9_-])?([zr])([A-Za-z0-9_-]{12,})[\s)>]*$/.exec(text);
   if(!match)throw Error("Not a replay code");
   let bytes;
   try {
@@ -85,7 +86,8 @@ export async function decodeReplay(code){
     throw Error(/^(This browser|Replay is too long)/.test(error.message)?error.message:"Not a replay code");
   }
   if(bytes.length>MAX_BYTES)throw Error("Replay is too long");
-  return unpackReplay(bytes);
+  // The bare code, without any link or label around it, identifies the run.
+  return {...unpackReplay(bytes),code:match[1]+match[2]};
 }
 
 function packReplay({classic,name,bestTicks,tape}){

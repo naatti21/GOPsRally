@@ -118,6 +118,8 @@ try {
   const shared=await page.locator("#share-code").inputValue();
   assert.match(shared,/^GOPs Rally replay: https:\/\/naatti21\.github\.io\/GOPsRally\/v05-showcase\/#z[A-Za-z0-9_-]+$/);
   await shot("08-top10-board");
+  const discord=await page.locator("#share-code").getAttribute("data-discord");
+  assert.match(discord,/^\[▶ GOPs Rally replay · Teemu N · 00:\d\d\.\d\d · TURN\+\+\]\(https:\/\/naatti21\.github\.io\/GOPsRally\/v05-showcase\/#z[A-Za-z0-9_-]+\)$/);
   // Watch the saved replay at 4x, then stop.
   await page.locator("#board li.mine button").tap();
   await page.waitForSelector("#replay-bar:not([hidden])");
@@ -148,7 +150,8 @@ try {
   await friend.locator("#import-code").fill("garbage");
   await friend.locator("#import-check").tap();
   await friend.waitForSelector("#import-status.bad");
-  await friend.locator("#import-code").fill(shared);
+  // The Discord message pastes straight into the import box.
+  await friend.locator("#import-code").fill(discord);
   await friend.locator("#import-check").tap();
   await friend.waitForSelector("#import-status.good");
   assert.match(await friend.locator("#import-status").textContent(),/Checked: Teemu N/);

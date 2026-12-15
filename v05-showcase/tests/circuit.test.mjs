@@ -276,7 +276,9 @@ test("replay code round trip re-drives to the same best lap, fast",async()=>{
   const code=await encodeReplay({classic:false,name:"Teemu N ÄÖ",bestTicks:best.ticks,tape});
   assert.match(code,/^z[A-Za-z0-9_-]+$/);
   const replay=await decodeReplay("GOPs Rally replay: https://example.test/v05/#"+code);
+  assert.equal((await decodeReplay("[▶ GOPs Rally replay · A · 00:44.15](https://example.test/#"+code+")")).bestTicks,best.ticks);
   assert.equal(replay.name,"Teemu N ÄÖ");
+  assert.equal(replay.code,code);
   const started=performance.now();
   const result=verifyReplay(surface,replay);
   const ms=performance.now()-started;

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {circuit} from "../circuit.mjs";
 import {createDrive,stepDrive} from "../drive.mjs";
-import {createRace,stepRace,recoverRace,readBest,saveBest,readBoard,addToBoard,boardRank,cleanInitials,BOARD_SIZE,RACE_LAPS} from "../race.mjs";
+import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,addToBoard,boardRank,cleanName,BOARD_SIZE,RACE_LAPS,NAME_LENGTH} from "../race.mjs";
+import {encodeReplay,decodeReplay,verifyReplay,createPlayer,MAX_TICKS} from "../replay.mjs";
 import {createSurface,ROAD_HALF,SHOULDER} from "../surface.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
@@ -34,10 +35,10 @@ test("all circuit rows, including the seam, meet the road and both grass boundar
 });
 
 test("one driven lap with steering and braking, takeoffs only at the two crests",()=>{
-  assert.equal(RACE_LAPS,1);
+  assert.equal(RACE_LAPS,5);
   const race=createRace(surface);
   let takeoffs=0, landings=0, brakes=0;
-  for(let i=0;i<20000&&!race.finished;i++){
+  for(let i=0;i<20000&&!race.laps.length;i++){
     const {state,body}=race.drive;
     const old=body.takeoffs;
     const input=raceButtons(surface,state);
@@ -50,7 +51,8 @@ test("one driven lap with steering and braking, takeoffs only at the two crests"
     }
     landings=body.landings;
   }
-  assert(race.finished&&race.laps.length===1);
+  assert(!race.finished&&race.laps.length===1);
+  assert(endRace(race));
   assert.equal(takeoffs,2);
   assert.equal(landings,2);
   assert(brakes>100);
@@ -118,7 +120,7 @@ test("no gates: finish camping and reversing never count, a short grass cut stil
   // A full lap that crosses grass beside the road still counts.
   const cut=createRace(surface);
   let grass=0;
-  for(let i=0;i<20000&&!cut.finished;i++){
+  for(let i=0;i<20000&&!cut.laps.length;i++){
     const input=raceButtons(surface,cut.drive.state);
     const at=surface.sample(cut.drive.state.x,cut.drive.state.z);
     if(Math.abs(at.s-surface.lap*.15)<10){input.left=false;input.right=true;}
@@ -126,7 +128,7 @@ test("no gates: finish camping and reversing never count, a short grass cut stil
     if(cut.drive.state.material==="grass")grass++;
   }
   assert(grass>20,"the lap really left the road");
-  assert(cut.finished);
+  assert.equal(cut.laps.length,1);
   // Driving on grass and recovering repeatedly never adds coverage.
   const loop=createRace(surface);
   for(let i=0;i<240;i++)stepRace(surface,loop,raceButtons(surface,loop.drive.state));
@@ -153,7 +155,8 @@ test("no gates: finish camping and reversing never count, a short grass cut stil
 test("arcade top 10 keeps the ten fastest with initials, per mode",()=>{
   const values=new Map();
   const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
-  assert.equal(cleanInitials(" t<b>ä1x"),"TBÄ");
+  assert.equal(cleanName(" Teemu <b>N"),"Teemu bN");
+  assert.equal(cleanName("x".repeat(30)).length,NAME_LENGTH);
   for(let i=0;i<12;i++)addToBoard(storage,false,"a"+i,60-i,i);
   const board=readBoard(storage,false);
   assert.equal(board.length,BOARD_SIZE);
@@ -187,7 +190,7 @@ test("best lap in local storage survives restarts and invalid storage is safe",(
 
 test("TURN++ drives the same course and keeps a separate record",()=>{
   const race=createRace(surface,null,true);
-  for(let i=0;i<20000&&!race.finished;i++){
+  for(let i=0;i<20000&&!race.laps.length;i++){
     stepRace(surface,race,raceButtons(surface,race.drive.state));
   }
   assert.equal(race.laps.length,1);
@@ -206,12 +209,12 @@ test("contact mode slides a little more than TURN++ over a driven lap",()=>{
   for(const classic of [true,false]){
     const race=createRace(surface,null,classic);
     let sum=0,n=0;
-    for(let i=0;i<20000&&!race.finished;i++){
+    for(let i=0;i<20000&&!race.laps.length;i++){
       stepRace(surface,race,raceButtons(surface,race.drive.state));
       const {state}=race.drive,fx=Math.sin(state.theta),fz=Math.cos(state.theta);
       if(state.speed>15){sum+=Math.abs(state.vx*fz-state.vz*fx)/state.speed;n++;}
     }
-    assert(race.finished);
+    assert.equal(race.laps.length,1);
     mean[classic?"turnpp":"contact"]=sum/n;
   }
   assert(mean.contact>mean.turnpp);
@@ -245,4 +248,71 @@ test("dust needs contact, expires and clears on recovery",async()=>{
   body.airborne=true;dust.step(state,body,.7);assert.equal(dust.data[3],0);
   body.airborne=false;dust.step(state,body,.04);
   dust.step({...state},body,0);assert(dust.data.every(n=>n===0));
+});
+
+test("five laps at most, best lap counts, flying laps are faster, early end keeps best",()=>{
+  const race=createRace(surface);
+  assert.equal(endRace(race),false,"cannot end before a lap");
+  for(let i=0;i<60000&&!race.finished;i++)stepRace(surface,race,raceButtons(surface,race.drive.state));
+  assert(race.finished);
+  assert.equal(race.laps.length,5);
+  const best=bestLap(race);
+  assert.equal(best.ticks,Math.min(...race.lapCounts));
+  assert(race.lapCounts.slice(1).every(n=>n<race.lapCounts[0]),"flying laps beat the standing start");
+  const t=race.tick;stepRace(surface,race,{});assert.equal(race.tick,t);
+  console.log("five laps",race.laps.map(round),"best lap",best.lap);
+});
+
+test("replay code round trip re-drives to the same best lap, fast",async()=>{
+  const race=createRace(surface,null,false);
+  for(let i=0;i<30000&&race.laps.length<2;i++){
+    if(i===2500)recoverRace(surface,race);
+    stepRace(surface,race,raceButtons(surface,race.drive.state));
+  }
+  endRace(race);
+  const best=bestLap(race);
+  const tape=tapeUntil(race.tape,best.end);
+  assert.equal(tape.reduce((n,[v,c])=>n+(v===8?0:c),0),best.end);
+  const code=await encodeReplay({classic:false,name:"Teemu N ÄÖ",bestTicks:best.ticks,tape});
+  assert.match(code,/^z[A-Za-z0-9_-]+$/);
+  const replay=await decodeReplay("GOPs Rally replay: https://example.test/v05/#"+code);
+  assert.equal(replay.name,"Teemu N ÄÖ");
+  const started=performance.now();
+  const result=verifyReplay(surface,replay);
+  const ms=performance.now()-started;
+  assert.deepEqual(result,{ok:true,ticks:best.ticks,lap:best.lap,laps:race.lapCounts.slice(0,best.lap)});
+  assert(ms<3000,"verification runs far faster than real time");
+  // A player steps the same run frame by frame for the viewer.
+  const player=createPlayer(surface,replay);
+  let steps=0;while(!player.done()){player.step();steps++;}
+  assert.equal(steps,best.end);
+  assert.deepEqual(player.race.lapCounts,result.laps);
+  console.log("replay",{chars:code.length,verifyMs:Math.round(ms),bestLap:round(best.seconds)});
+});
+
+test("tampered, cut, foreign and oversized replay codes are rejected",async()=>{
+  const race=createRace(surface,null,true);
+  for(let i=0;i<20000&&!race.laps.length;i++)stepRace(surface,race,raceButtons(surface,race.drive.state));
+  const best=bestLap(race), tape=tapeUntil(race.tape,best.end);
+  const code=await encodeReplay({classic:true,name:"A",bestTicks:best.ticks,tape});
+  await assert.rejects(decodeReplay(code.slice(0,-20)));
+  await assert.rejects(decodeReplay("hello there"));
+  // A false claimed time fails the re-drive even with a valid checksum.
+  const liar=await decodeReplay(await encodeReplay({classic:true,name:"B",bestTicks:best.ticks-600,tape}));
+  assert.equal(verifyReplay(surface,liar).ok,false);
+  // Same inputs in the other mode do not reproduce the time.
+  const swapped=await decodeReplay(await encodeReplay({classic:false,name:"C",bestTicks:best.ticks,tape}));
+  assert.equal(verifyReplay(surface,swapped).ok,false);
+  // Changed inputs: hold brake for one second in the middle of the lap.
+  const edited=tape.map(([v,c])=>[v,c]);
+  const middle=Math.floor(edited.length/2);
+  edited.splice(middle,0,[4,120]);
+  const cheat=await decodeReplay(await encodeReplay({classic:true,name:"D",bestTicks:best.ticks,tape:edited}));
+  assert.equal(verifyReplay(surface,cheat).ok,false);
+  await assert.rejects(decodeReplay(await encodeReplay({classic:true,name:"E",bestTicks:1,tape:[[0,MAX_TICKS+1]]})),/too long/);
+  // The same code is added once.
+  const values=new Map(), storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
+  assert.equal(addToBoard(storage,true,"A",best.seconds,1,code).rank,0);
+  assert.equal(addToBoard(storage,true,"A",best.seconds,2,code).duplicate,true);
+  assert.equal(readBoard(storage,true)[0].code,code);
 });

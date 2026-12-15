@@ -76,7 +76,7 @@ try {
         if(condition==="air"&&body.contacts===0&&body.tyreGap>=4.9)return;
         if(condition==="land"&&body.landings===1&&body.contacts>=3)return;
         if(condition==="bank"&&Math.abs(qa.surface.sample(state.x,state.z).s-circuit.bankCenter)<15&&Math.abs(body.roll)>.1)return;
-        if(condition==="finish"&&qa.raceInfo().finished)return;
+        if(condition==="finish"&&qa.raceInfo().laps.length===1)return;
         qa.step(1,raceButtons);
       }
       throw Error("Missing race phase: "+condition);
@@ -95,25 +95,64 @@ try {
   assert(phases.land.contacts>=3);
   const result=await race();
   assert.equal(result.laps.length,1);
+  assert.equal(result.finished,false);
+  // End the session early from the pause menu: the best lap counts.
+  await page.locator("#pause").tap();
+  assert(await page.locator("#end").isVisible());
+  await shot("06b-pause-end");
+  await page.locator("#end").tap();
   assert.equal(await page.locator("#panel-title").textContent(),"New record!");
   assert(await page.locator("#entry").isVisible());
-  await page.locator("#initials").fill("tn!x");
-  assert.equal(await page.locator("#initials").inputValue(),"TNX");
-  // Typing a driving key into the initials box must not steer or brake.
-  await page.locator("#initials").press("Backspace");
-  await page.locator("#initials").type("a");
+  await page.locator("#nick").fill("Teemu <N>");
+  assert.equal(await page.locator("#nick").inputValue(),"Teemu N");
+  // Typing a driving key into the nickname box must not steer or brake.
+  await page.locator("#nick").type("a");
   assert.equal(await page.locator("#left.pressed").count(),0);
+  await page.locator("#nick").fill("Teemu N");
   await shot("07-top10-entry");
   await page.locator("#entry button").tap();
+  await page.waitForSelector("#share:not([hidden])");
   assert(await page.locator("#entry").isHidden());
-  assert.equal(await page.locator("#board li.mine span").textContent(),"TNA");
+  assert.equal(await page.locator("#board li.mine span").textContent(),"Teemu N");
   assert.equal(await page.locator("#board li:not(.empty)").count(),1);
+  const shared=await page.locator("#share-code").inputValue();
+  assert.match(shared,/^GOPs Rally replay: http.*#z[A-Za-z0-9_-]+$/);
   await shot("08-top10-board");
+  // Watch the saved replay at 4x, then stop.
+  await page.locator("#board li.mine button").tap();
+  await page.waitForSelector("#replay-bar:not([hidden])");
+  assert(await page.locator("#controls").isHidden());
+  await page.locator('#replay-bar [data-speed="4"]').tap();
+  const watched=await snapshot();
+  await page.waitForFunction(x=>Math.abs(window.roadlabQA.snapshot().state.x-x)>20,watched.state.x);
+  await shot("09-replay-4x");
+  await page.locator("#replay-stop").tap();
+  assert(await page.locator("#replay-bar").isHidden());
+  assert(await page.locator("#start").isVisible());
   const best=await page.locator("#best").textContent();
   assert.notEqual(best,"—");
   await page.reload();
   await page.waitForFunction(best=>document.querySelector("#best").textContent===best,best);
-  assert.equal(await page.locator("#board li:not(.empty) span").first().textContent(),"TNA");
+  assert.equal(await page.locator("#board li:not(.empty) span").first().textContent(),"Teemu N");
+  // Friend's view: a fresh browser checks the code and adds it once.
+  const friend=await browser.newPage({viewport,isMobile:true,hasTouch:true});
+  friend.on("pageerror",error=>errors.push(error.message));
+  await friend.goto(base);
+  await friend.waitForFunction(()=>document.documentElement.classList.contains("webgl-3d"));
+  await friend.locator("#import summary").tap();
+  await friend.locator("#import-code").fill("garbage");
+  await friend.locator("#import-check").tap();
+  await friend.waitForSelector("#import-status.bad");
+  await friend.locator("#import-code").fill(shared);
+  await friend.locator("#import-check").tap();
+  await friend.waitForSelector("#import-status.good");
+  assert.match(await friend.locator("#import-status").textContent(),/Checked: Teemu N/);
+  assert.equal(await friend.locator("#board li.mine span").textContent(),"Teemu N");
+  await friend.screenshot({path:join(folder,"10-friend-import.png"),scale:"css"});
+  await friend.locator("#import-code").fill(shared);
+  await friend.locator("#import-check").tap();
+  await friend.waitForFunction(()=>/already/.test(document.querySelector("#import-status").textContent));
+  await friend.close();
   await start.tap();
   assert.deepEqual((await race()).laps,[]);
   for(const width of [320,360,430]){

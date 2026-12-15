@@ -78,17 +78,40 @@
 .overlay .panel{max-height:calc(100svh - 24px);overflow-y:auto;overscroll-behavior:contain}
 .board{margin:0 0 16px}
 .board h2{font-size:11px;letter-spacing:1.5px;font-weight:900;color:#f0c44c;margin:0 0 6px}
-.board ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:14px;font:700 13px/1.75 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.board ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);font:700 13px/1.65 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
 .board li{display:flex;gap:8px;white-space:nowrap;color:#e9ecdf;border-bottom:1px solid #ffffff12}
 .board li b{color:#f0c44c99;width:2.2ch;text-align:right}
-.board li span{flex:1}
+.board li span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.board li button{all:unset;cursor:pointer;color:#f0c44c;padding:0 2px;min-width:20px;text-align:center}.board li button:focus-visible{outline:2px solid #f7d26b}
 .board li.mine{color:#16251b;background:#f2c34c;border-radius:4px;padding-inline:4px;margin-inline:-4px}
-.board li.mine b{color:#16251b}
+.board li.mine b,.board li.mine button{color:#16251b}
 .board li.empty{color:#e9ecdf55}
 .entry{margin:0 0 14px}
 .entry label{display:block;font-size:12px;font-weight:800;color:#f0c44c;margin-bottom:6px}
 .entry div{display:flex;gap:8px}
-.entry input{width:7ch;min-width:0;font:900 24px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;text-transform:uppercase;text-align:center;padding:8px 6px;border-radius:10px;border:2px solid #f2c34c;background:#0d1a13;color:#fff}
+.entry input{flex:1.4;min-width:0;font-family:inherit;font-size:18px;font-weight:800;letter-spacing:.5px;padding:8px 6px;border-radius:10px;border:2px solid #f2c34c;background:#0d1a13;color:#fff}
 .entry button{flex:1;min-height:44px;border-radius:10px;border:0;background:#f2c34c;color:#16251b;font-weight:900;letter-spacing:1px}
 .entry[hidden]{display:none}
-@media(max-height:520px){.board ol{font-size:11px;line-height:1.4}.board{margin-bottom:10px}.board h2{margin-bottom:2px}.board.on-menu{display:none}}
+@media(max-height:520px){.board ol{font-size:11px;line-height:1.4;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:14px}.board{margin-bottom:10px}.board h2{margin-bottom:2px}.board.on-menu{display:none}}
+
+/* Replay sharing, import and viewer. */
+.share{margin:0 0 14px}.share[hidden]{display:none}
+.share p{font-size:12px;line-height:1.45;margin:0 0 6px;color:#e0e4d5c9}
+.share textarea,.import textarea{width:100%;box-sizing:border-box;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;padding:8px;border-radius:10px;border:1px solid #ffffff40;background:#0d1a13;color:#e9ecdf;resize:none;word-break:break-all}
+.share textarea{font-size:16px;height:44px}
+.share div{display:flex;gap:8px;margin-top:6px}
+.share button,.import button{flex:1;min-height:44px;border-radius:10px;border:1px solid #ffffff54;background:#192a20;color:#fff8e4;font-weight:800}
+.import{margin:0 0 14px;font-size:12px}
+.import summary{cursor:pointer;color:#f0c44c;font-weight:800;min-height:32px;display:flex;align-items:center}
+.import textarea{font-size:16px;margin:6px 0}
+.import button{width:100%}
+.import p{margin:6px 0 0;min-height:1em;color:#e0e4d5}
+.import p.bad{color:#ff9f80}.import p.good{color:#a8e07a}
+.replay-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-radius:14px;background:#10261ef0;border:1px solid #ffffff40;color:#fff8e4;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:1px;z-index:20;max-width:calc(100vw - 24px)}
+.replay-bar[hidden]{display:none}
+.replay-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.replay-bar div{display:flex;gap:4px}
+.replay-bar button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#192a20;color:#fff8e4;font-weight:900}
+.replay-bar button[aria-pressed=true]{background:#f2c34c;color:#16251b}
+html.watching .controls,html.watching #pause,html.watching #recover{display:none}
+.board[hidden],.import[hidden]{display:none}

@@ -1,9 +1,14 @@
 import {DT} from "./contact.mjs";
 import {createDrive,stepDrive} from "./drive.mjs";
 
-export const RACE_LAPS=1;
+// Up to five laps; the best one counts. Lap 1 is a standing start, the rest
+// are flying laps. The driver may end the session after any completed lap.
+export const RACE_LAPS=5;
 export const RECOVERY_SECONDS=3;
 export const BOARD_SIZE=10;
+export const NAME_LENGTH=12;
+// Tape values: bits left=1, right=2, brake=4; RECOVER marks a recovery.
+export const RECOVER=8;
 // A lap counts when the car crosses the line having covered most of the
 // course. There are no hidden gates: grass already costs time, and only a
 // cut far off the terrain ribbon loses coverage.
@@ -27,8 +32,9 @@ export function saveBest(storage,seconds,classic=false) {
   try { storage.setItem(bestKey(classic),String(seconds)); } catch { /* Private mode or quota. */ }
 }
 
-export function cleanInitials(text) {
-  return String(text??"").toUpperCase().replace(/[^A-Z0-9ÅÄÖ]/g,"").slice(0,3);
+export function cleanName(text) {
+  return String(text??"").replace(/[^A-Za-z0-9ÅÄÖåäöÉéÜü _.-]/g,"").replace(/\s+/g," ")
+    .trimStart().slice(0,NAME_LENGTH);
 }
 
 export function readBoard(storage,classic=false) {
@@ -36,7 +42,8 @@ export function readBoard(storage,classic=false) {
     const list=JSON.parse(storage.getItem(boardKey(classic))??"[]");
     if(!Array.isArray(list))return [];
     return list.filter(row=>row&&Number.isFinite(row.time)&&row.time>0)
-      .map(row=>({name:cleanInitials(row.name)||"???",time:row.time,at:Number(row.at)||0}))
+      .map(row=>({name:cleanName(row.name).trim()||"???",time:row.time,at:Number(row.at)||0,
+        code:typeof row.code==="string"?row.code:null}))
       .sort((a,b)=>a.time-b.time||a.at-b.at).slice(0,BOARD_SIZE);
   } catch { return []; }
 }
@@ -47,11 +54,12 @@ export function boardRank(board,seconds) {
   return index>=0?index:board.length<BOARD_SIZE?board.length:-1;
 }
 
-export function addToBoard(storage,classic,name,seconds,at=Date.now()) {
+export function addToBoard(storage,classic,name,seconds,at=Date.now(),code=null) {
   const board=readBoard(storage,classic);
+  if(code&&board.some(row=>row.code===code))return {board,rank:-1,duplicate:true};
   const rank=boardRank(board,seconds);
   if(rank<0)return {board,rank};
-  board.splice(rank,0,{name:cleanInitials(name)||"???",time:seconds,at});
+  board.splice(rank,0,{name:cleanName(name).trim()||"???",time:seconds,at,code});
   board.length=Math.min(board.length,BOARD_SIZE);
   try { storage.setItem(boardKey(classic),JSON.stringify(board)); } catch { /* Kept for this session only. */ }
   return {board,rank};
@@ -60,10 +68,43 @@ export function addToBoard(storage,classic,name,seconds,at=Date.now()) {
 export function createRace(surface,best=null,classic=false) {
   const safeS=surface.finish+5;
   return {classic,drive:createDrive(surface,{s:safeS}),safeS,safeProgress:0,lastS:safeS,progress:0,
-    laps:[],lapTicks:0,best,finished:false};
+    laps:[],lapCounts:[],lapEnds:[],lapTicks:0,best,finished:false,tape:[],tick:0};
+}
+
+function record(race,value) {
+  const last=race.tape.at(-1);
+  if(last&&last[0]===value&&value!==RECOVER)last[1]++;
+  else race.tape.push([value,1]);
+}
+
+// Ends the session early. The best completed lap counts.
+export function endRace(race) {
+  if(race.laps.length>0)race.finished=true;
+  return race.finished;
+}
+
+export function bestLap(race) {
+  if(!race.lapCounts.length)return null;
+  const ticks=Math.min(...race.lapCounts);
+  const lap=race.lapCounts.indexOf(ticks);
+  return {ticks,seconds:ticks*DT,lap:lap+1,end:race.lapEnds[lap]};
+}
+
+// The tape up to the end of the best lap: everything after it cannot change it.
+export function tapeUntil(tape,ticks) {
+  const out=[];
+  let total=0;
+  for(const [value,count] of tape){
+    if(total>=ticks)break;
+    if(value===RECOVER){out.push([value,1]);continue;}
+    const take=Math.min(count,ticks-total);
+    out.push([value,take]);total+=take;
+  }
+  return out;
 }
 
 export function recoverRace(surface,race) {
+  if(!race.finished)record(race,RECOVER);
   race.drive=createDrive(surface,{s:race.safeS});
   race.lastS=race.safeS;
   // Coverage rewinds with the car, so a recovered stretch cannot count twice.
@@ -74,8 +115,9 @@ export function recoverRace(surface,race) {
 export function stepRace(surface,race,input,portrait=true) {
   if (race.finished) return;
   const {drive}=race;
+  record(race,(input.left?1:0)|(input.right?2:0)|(input.brake?4:0));
   stepDrive(surface,drive,input,DT,portrait,false,race.classic);
-  race.lapTicks++;
+  race.lapTicks++;race.tick++;
   const {state}=drive;
   const at=surface.sample(state.x,state.z,drive.scratch);
   if(at?.s==null)return;
@@ -88,6 +130,8 @@ export function stepRace(surface,race,input,portrait=true) {
     const before=(race.lastS-surface.finish+lap)%lap, after=(at.s-surface.finish+lap)%lap;
     if(delta>0&&after<before&&race.progress>=lap*COVERAGE){
       const seconds=race.lapTicks*DT;
+      race.lapCounts.push(race.lapTicks);
+      race.lapEnds.push(race.tick);
       race.laps.push(seconds);
       race.best=Math.min(race.best??Infinity,seconds);
       race.lapTicks=0;race.progress=0;race.safeProgress=0;

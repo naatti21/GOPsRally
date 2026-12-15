@@ -9,6 +9,8 @@ import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveB
   addToBoard,cleanName,RACE_LAPS,RECOVERY_SECONDS,BOARD_SIZE} from "./race.mjs";
 import {encodeReplay,decodeReplay,verifyReplay,createPlayer} from "./replay.mjs";
 
+export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v05-showcase/";
+
 const racing=document.documentElement.hasAttribute("data-circuit");
 const $=id=>document.getElementById(id);
 const surface=createSurface(racing?circuit:undefined);
@@ -68,7 +70,9 @@ function start(renderer) {
   function showShare(code){
     $("share").hidden=!code;
     if(!code)return;
-    const link=location.href.split("#")[0]+"#"+code;
+    // Links always open the public GitHub Pages build, wherever this copy runs
+    // (a private preview or a local server cannot be opened by friends).
+    const link=PUBLIC_URL+"#"+code;
     $("share-code").value="GOPs Rally replay: "+link;
     $("share-code").dataset.code=code;
   }
@@ -123,9 +127,15 @@ function start(renderer) {
     }
   }
   $("import-check").addEventListener("click",importCode);
-  if(/^#[zr][A-Za-z0-9_-]{12,}$/.test(location.hash)){
+  // A shared link carries the code in the fragment, which never reaches a server.
+  function codeFromLink(){
+    if(!/^#[zr][A-Za-z0-9_-]{12,}$/.test(location.hash))return;
     $("import-code").value=location.hash.slice(1);$("import").open=true;
+    $("import-status").className="";
+    $("import-status").textContent="A friend's run is ready. Tap Check and add.";
   }
+  codeFromLink();
+  window.addEventListener("hashchange",codeFromLink);
   async function watchCode(code,name){
     if(!code)return;
     let replay;

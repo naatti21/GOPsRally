@@ -116,7 +116,7 @@ try {
   assert.equal(await page.locator("#board li.mine span").textContent(),"Teemu N");
   assert.equal(await page.locator("#board li:not(.empty)").count(),1);
   const shared=await page.locator("#share-code").inputValue();
-  assert.match(shared,/^GOPs Rally replay: http.*#z[A-Za-z0-9_-]+$/);
+  assert.match(shared,/^GOPs Rally replay: https:\/\/naatti21\.github\.io\/GOPsRally\/v05-showcase\/#z[A-Za-z0-9_-]+$/);
   await shot("08-top10-board");
   // Watch the saved replay at 4x, then stop.
   await page.locator("#board li.mine button").tap();
@@ -139,7 +139,12 @@ try {
   friend.on("pageerror",error=>errors.push(error.message));
   await friend.goto(base);
   await friend.waitForFunction(()=>document.documentElement.classList.contains("webgl-3d"));
-  await friend.locator("#import summary").tap();
+  // Opening a shared link prefills and opens the import box.
+  const fragment=shared.slice(shared.indexOf("#"));
+  await friend.goto(base+fragment);
+  await friend.waitForFunction(()=>document.documentElement.classList.contains("webgl-3d"));
+  assert.equal(await friend.locator("#import").getAttribute("open"),"");
+  assert.equal(await friend.locator("#import-code").inputValue(),fragment.slice(1));
   await friend.locator("#import-code").fill("garbage");
   await friend.locator("#import-check").tap();
   await friend.waitForSelector("#import-status.bad");

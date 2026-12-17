@@ -1,0 +1,30 @@
+# PROJECT_STATE: GOPsRally
+
+Updated: 2026-12-17 · Rules: `AGENTS.md`
+
+## What it is
+
+Arcade rally for the phone browser: left / brake / right, automatic throttle, learning the track pays off. Current game: **Gravel Ridge 0.5**, public at https://naatti21.github.io/GOPsRally/v05-showcase/ (Pages serves `main` root).
+
+## Current code
+
+- `v05-showcase/` is the live game and is self-contained (`README.md` there documents rules and checks): `circuit.mjs` (2.2 km track: two jumps, chicane, hairpin), `drive.mjs`/`contact.mjs`/`turnpp.mjs`/`surface.mjs` (physics), `race.mjs`, `replay.mjs`, `renderer.mjs`, `scenery.mjs`, `preview.mjs` (`PUBLIC_URL`).
+- Root `index.html`, `game.js`, `renderer3d.js` and `v04`…`v046wgt/` are older previews with their own publish workflows. A new folder = a new preview.
+- Checks (from repo root with `python3 -m http.server 4173` running): `node tests/smoke-test.cjs`, `node tests/3d-smoke-test.cjs`, `node --test v05-showcase/tests/circuit.test.mjs`, `node v05-showcase/tests/phone.mjs`, `node v05-showcase/tests/circuit-browser.mjs`. In the cloud container set `ROADS_PLAYWRIGHT_MODULE=/opt/node-tools/node_modules/playwright/index.mjs CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+
+## Done
+
+Two-thumb controls LEFT·BRAKE·RIGHT (#36/#37); no checkpoints, a lap counts when the car crosses the line having driven at least 80 % of the track on the road; up to 5 laps, best counts (lap 1 standing, rest flying, can end early); TURN++ and Contact drive modes (Contact a bit looser, `CONTACT_LOOSENESS`); local Top 10 per mode with nicknames up to 12 characters; replay codes (deflate + base64url, ~3 000 chars) that a friend's browser re-drives headless and accepts only on an exact lap-time match, watchable at 1×/2×/4×; "Copy for Discord" short masked link (#38). Replay links use `#<code>`.
+
+## Known issues
+
+- Replay verification needs identical floating point across browsers: Chromium tested, Safari/iPhone not.
+- Many old draft PRs (#27–#33 experiments, RoadLab chain) remain open.
+
+## Decisions (Teemu 2026-12-15)
+
+No checkpoints (grass penalises enough); Contact physics feels great; arcade Top 10 of single-lap times; no server. A shared community board (e.g. via a GitHub Action) is a later option.
+
+## Next
+
+Safari/iPhone replay determinism check; community board if Teemu wants it.

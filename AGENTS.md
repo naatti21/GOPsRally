@@ -4,6 +4,15 @@ Browser rally game (2D/3D renderer) published as preview builds.
 
 Shared rules for every coding agent in this repository (Claude Code, ChatGPT Codex, Kimi Code and others). They follow the same workflow as Teemu's FCC and Palkka repositories.
 
+## Project memory: PROJECT_STATE.md
+
+`PROJECT_STATE.md` is the short, current picture of this project: what it does, where things are, what is done, known bugs, findings, failed approaches, decisions and remaining work. It lets a fresh session continue without earlier conversations.
+
+- Read it at the start of a session, before investigating the code. Trust it instead of re-exploring the repository, and check only what your task touches.
+- Update it in the same pull request after a significant change: a new feature, a changed architecture or flow, a bug found or fixed, a dead end, or a decision by Teemu. Edit the right section in place and delete what is no longer true; it is not a log. Keep it under about 150 lines.
+- Keep context small: use targeted searches (`git grep`, `rg`, `sed -n`) instead of reading whole files, cap terminal output (`| head`, quiet flags), skip unrelated directories and generated or minified files, and keep reports and pull request descriptions short.
+- Reviewers: a pull request that changes behaviour, architecture or known issues without updating `PROJECT_STATE.md` gets one non-blocking note, never a P1 or P2 finding.
+
 ## How we work together
 
 The owner is Teemu (`naatti21`). Agents collaborate through GitHub pull requests so that he does not have to relay messages.
@@ -68,6 +77,10 @@ Run what your change touches before asking for review, and list the results in t
 ```
 node tests/smoke-test.cjs
 node tests/3d-smoke-test.cjs
+# Gravel Ridge 0.5 (v05-showcase/), with python3 -m http.server 4173 running in the repo root:
+node --test v05-showcase/tests/circuit.test.mjs
+node v05-showcase/tests/phone.mjs
+node v05-showcase/tests/circuit-browser.mjs
 ```
 
 ## UI rule

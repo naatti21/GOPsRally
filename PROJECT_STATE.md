@@ -8,6 +8,8 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Current code
 
+- `v06/` is the separate Rally Feel experiment. Same physics and replay format as 0.5, separate local records, slip-driven tracks and dust, speed zoom and opt-in Web Audio. Run the same checks below with `v06` substituted for `v05-showcase`.
+
 - `v05-showcase/` is the live game and is self-contained (`README.md` there documents rules and checks): `circuit.mjs` (2.2 km track: two jumps, chicane, hairpin), `drive.mjs`/`contact.mjs`/`turnpp.mjs`/`surface.mjs` (physics), `race.mjs`, `replay.mjs`, `renderer.mjs`, `scenery.mjs`, `preview.mjs` (`PUBLIC_URL`).
 - Root `index.html`, `game.js`, `renderer3d.js` and `v04`…`v046wgt/` are older previews with their own publish workflows. A new folder = a new preview.
 - Checks (from repo root with `python3 -m http.server 4173` running): `node tests/smoke-test.cjs`, `node tests/3d-smoke-test.cjs`, `node --test v05-showcase/tests/circuit.test.mjs`, `node v05-showcase/tests/phone.mjs`, `node v05-showcase/tests/circuit-browser.mjs`. In the cloud container set `ROADS_PLAYWRIGHT_MODULE=/opt/node-tools/node_modules/playwright/index.mjs CHROMIUM_PATH=/opt/pw-browsers/chromium`.

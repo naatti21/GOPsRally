@@ -5,6 +5,8 @@ const DISTANCE=Math.hypot(146,156), UP=156/DISTANCE, FORWARD=146/DISTANCE;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const turnTo=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
 
+const offset=(axis,eye)=>-(axis[0]*eye[0]+axis[1]*eye[1]+axis[2]*eye[2]);
+
 export function createViews(){
   const view={matrix:new Float32Array(16),eye:[0,0,0],right:[1,0,0],up:[0,1,0],forward:[0,0,1],
     perspective:false,tanX:1,tanY:1,far:0,minX:0,maxX:0,minZ:0,maxZ:0};
@@ -28,8 +30,7 @@ export function createViews(){
     right[0]=forward[2]/flat;right[1]=0;right[2]=-forward[0]/flat;
     up[0]=-forward[1]*forward[0]/flat;up[1]=flat;up[2]=-forward[1]*forward[2]/flat;
     const tx=tan*aspect,a=(far+near)/(far-near),b=-2*far*near/(far-near);
-    const dot=v=>-(v[0]*eye[0]+v[1]*eye[1]+v[2]*eye[2]);
-    const dr=dot(right),du=dot(up),df=dot(forward);
+    const dr=offset(right,eye),du=offset(up,eye),df=offset(forward,eye);
     for(let i=0;i<3;i++){
       m[i*4]=right[i]/tx+ox*forward[i];m[i*4+1]=up[i]/tan+oy*forward[i];m[i*4+2]=a*forward[i];m[i*4+3]=forward[i];
     }

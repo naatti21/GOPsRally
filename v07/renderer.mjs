@@ -348,13 +348,16 @@ function drawCar(shader,pose){
   for(let i=0;i<4;i++){gl.uniformMatrix4fv(shader.u.uModel,false,wheelModels[i]);draw(wheelMesh);}
 }
 // Orthographic light camera around the car, following the sun.
+// The sun never moves, so its axes are set once and only the offset changes per frame.
+const LIGHT_BOX=5.1, LIGHT_DEPTH=26, SUN_FLAT=Math.hypot(SUN[0],SUN[2]);
+const RIGHT_X=SUN[2]/SUN_FLAT, RIGHT_Z=-SUN[0]/SUN_FLAT;
+const UP_X=SUN[1]*RIGHT_Z, UP_Y=SUN[2]*RIGHT_X-SUN[0]*RIGHT_Z, UP_Z=-SUN[1]*RIGHT_X;
+carLight.set([RIGHT_X/LIGHT_BOX,UP_X/LIGHT_BOX,-SUN[0]/LIGHT_DEPTH,0,0,UP_Y/LIGHT_BOX,-SUN[1]/LIGHT_DEPTH,0,
+  RIGHT_Z/LIGHT_BOX,UP_Z/LIGHT_BOX,-SUN[2]/LIGHT_DEPTH,0,0,0,0,1]);
 function aimCarLight(x,y,z){
-  const r=[SUN[2],0,-SUN[0]],d=Math.hypot(r[0],r[2]);r[0]/=d;r[2]/=d;
-  const ux=SUN[1]*r[2],uy=SUN[2]*r[0]-SUN[0]*r[2],uz=-SUN[1]*r[0],half=5.1,deep=26,m=carLight;
-  m[0]=r[0]/half;m[4]=0;m[8]=r[2]/half;m[12]=-(r[0]*x+r[2]*z)/half;
-  m[1]=ux/half;m[5]=uy/half;m[9]=uz/half;m[13]=-(ux*x+uy*y+uz*z)/half;
-  m[2]=-SUN[0]/deep;m[6]=-SUN[1]/deep;m[10]=-SUN[2]/deep;m[14]=(SUN[0]*x+SUN[1]*y+SUN[2]*z)/deep;
-  m[3]=m[7]=m[11]=0;m[15]=1;
+  carLight[12]=-(RIGHT_X*x+RIGHT_Z*z)/LIGHT_BOX;
+  carLight[13]=-(UP_X*x+UP_Y*y+UP_Z*z)/LIGHT_BOX;
+  carLight[14]=(SUN[0]*x+SUN[1]*y+SUN[2]*z)/LIGHT_DEPTH;
 }
 const heights={car:0,eye:(x,z)=>land.height(x,z)};
 

@@ -1,0 +1,69 @@
+{
+  "browser": "159.0.8154.112",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "softwareRenderer": "SwiftShader",
+  "render": {
+    "frames": 42,
+    "p50": 66.69999999999982,
+    "p95": 83.30000000000018,
+    "max": 83.40000000000146,
+    "terrainTriangles": 89836,
+    "batches": 304,
+    "instances": 32578,
+    "drawCalls": 51,
+    "vertices": 90161,
+    "quality": 0.7,
+    "viewport": [
+      273,
+      591
+    ]
+  },
+  "laps": [
+    58.925
+  ],
+  "phases": {
+    "approach": {
+      "contacts": 4,
+      "tyreGap": 0,
+      "bodyClearance": 0.5265377124152006,
+      "rollDegrees": 0.07931549013435948,
+      "verticalMps": 3.0829832503714965,
+      "speedMps": 52.849086120565964
+    },
+    "air": {
+      "contacts": 0,
+      "tyreGap": 4.94415369759758,
+      "bodyClearance": 5.757823623745324,
+      "rollDegrees": 0.17945652428872602,
+      "verticalMps": -1.5993298270482625,
+      "speedMps": 52.71876078733653
+    },
+    "land": {
+      "contacts": 4,
+      "tyreGap": 0,
+      "bodyClearance": 0.4642222145243082,
+      "rollDegrees": 0.17031202423281375,
+      "verticalMps": -9.788522610830467,
+      "speedMps": 52.85107454643457
+    },
+    "bank": {
+      "contacts": 4,
+      "tyreGap": 0,
+      "bodyClearance": 0.5616233419894545,
+      "rollDegrees": -9.373371368005527,
+      "verticalMps": 0.3294277440414396,
+      "speedMps": 31.325774732724984
+    },
+    "finish": {
+      "contacts": 4,
+      "tyreGap": 0,
+      "bodyClearance": 0.5633560810810814,
+      "rollDegrees": -5.01719136193439e-16,
+      "verticalMps": -4.37691740024457e-15,
+      "speedMps": 48.945292561696526
+    }
+  }
+}

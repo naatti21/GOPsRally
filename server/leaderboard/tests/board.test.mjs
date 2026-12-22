@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createLocal} from "./local.mjs";
+import {encodeReplay} from "../../../v07/replay.mjs";
+import {drive,pack} from "./drive.mjs";
+
+function setup(vars){
+  const {db,handle}=createLocal(vars);
+  let caller=0;
+  const call=async(path,{method="GET",body,headers={},ip=String(caller++)}={})=>{
+    const response=await handle(new Request("https://board.test"+path,{method,body,headers:{"cf-connecting-ip":ip,...headers}}));
+    return {status:response.status,headers:response.headers,body:response.status===204?null:await response.json()};
+  };
+  return {db,call,send:(body,options)=>call("/run",{method:"POST",body,...options})};
+}
+const slow=drive({maxSpeed:30}), fast=drive({laps:2}), contact=drive({classic:false});
+
+test("runs from many drivers land on one list, one best time each",async()=>{
+  const {call,send}=setup();
+  const first=await send(await pack(slow,"Teemu"));
+  assert.equal(first.status,200);
+  assert.deepEqual([first.body.rank,first.body.drivers,first.body.improved,first.body.ticks],[1,1,true,slow.bestTicks]);
+  const rival=await send(await pack(fast,"Mika"));
+  assert.deepEqual([rival.body.rank,rival.body.drivers],[1,2]);
+  // Same driver, other phone, different capitals: the time improves in place and the link stays.
+  const better=await send(await pack(fast,"TEEMU"));
+  assert.deepEqual([better.body.id,better.body.rank,better.body.improved],[first.body.id,2,true]);
+  const worse=await send(await pack(slow,"Teemu"));
+  assert.deepEqual([worse.body.improved,worse.body.ticks],[false,fast.bestTicks]);
+  const {body}=await call("/board?mode=turnpp");
+  assert.deepEqual(body.runs.map(run=>run.name),["Mika","TEEMU"]);
+  assert.equal(body.runs[0].code,undefined);
+  assert.equal((await send(await pack(contact,"Teemu"))).body.rank,1);
+  assert.equal((await call("/board?mode=contact")).body.drivers,1);
+  const run=(await call("/run/"+first.body.id)).body;
+  assert.equal(run.mode,"turnpp");assert.match(run.code,/^z/);assert.equal(run.rank,2);
+});
+
+test("the list shows twenty, and a driver below it still learns the rank",async()=>{
+  const {db,call,send}=setup();
+  const add=db.prepare("INSERT INTO runs VALUES (?,?,?,?,?,?,?)");
+  for(let i=0;i<24;i++)add.run("A"+i,"turnpp","D"+i,"d"+i,1000+i,i,"z");
+  const mine=(await send(await pack(slow,"Last"))).body;
+  assert.deepEqual([mine.rank,mine.drivers],[25,25]);
+  assert.equal((await call("/board?mode=turnpp")).body.runs.length,20);
+});
+
+test("made-up times, nameless and broken runs are refused",async()=>{
+  const {call,send}=setup();
+  const lie=await send(await pack({...slow,bestTicks:slow.bestTicks-600},"Liar"));
+  assert.equal(lie.status,422);assert.match(lie.body.error,/does not match/);
+  assert.equal((await send(await pack({...slow,classic:false},"Swap"))).status,422);
+  assert.equal((await send(await encodeReplay({...slow,name:""}))).status,422);
+  assert.equal((await send("hello")).status,422);
+  assert.equal((await send((await pack(slow,"Cut")).slice(0,-20))).status,422);
+  assert.equal((await send("x".repeat(400000),{headers:{"content-length":"400000"}})).status,413);
+  assert.equal((await call("/board?mode=turnpp")).body.drivers,0);
+  // A last-digit difference between browsers is fine; the time measured here counts.
+  const near=await send(await pack({...slow,bestTicks:slow.bestTicks-1},"Near"));
+  assert.equal(near.body.ticks,slow.bestTicks);
+});
+
+test("dry run checks without saving",async()=>{
+  const {call}=setup();
+  const answer=await call("/run?dry=1",{method:"POST",body:await pack(slow,"Check")});
+  assert.deepEqual(answer.body,{ok:true,ticks:slow.bestTicks});
+  assert.equal((await call("/board?mode=turnpp")).body.drivers,0);
+});
+
+test("one caller cannot flood the list",async()=>{
+  const {send}=setup();
+  for(let i=0;i<8;i++)assert.equal((await send("junk",{ip:"same"})).status,422);
+  assert.equal((await send("junk",{ip:"same"})).status,429);
+  assert.equal((await send("junk",{ip:"other"})).status,422);
+});
+
+test("only the owner's key removes a run; other routes and origins",async()=>{
+  const open=setup(), {call,send}=setup({ADMIN_KEY:"secret"});
+  const {id}=(await send(await pack(slow,"Teemu"))).body;
+  assert.equal((await open.call("/run/"+id,{method:"DELETE",headers:{"x-admin-key":"undefined"}})).status,403);
+  assert.equal((await call("/run/"+id,{method:"DELETE",headers:{"x-admin-key":"wrong"}})).status,403);
+  assert.equal((await call("/run/"+id,{method:"DELETE",headers:{"x-admin-key":"secret"}})).status,200);
+  assert.equal((await call("/run/"+id)).status,404);
+  assert.equal((await call("/board?mode=other")).status,400);
+  assert.equal((await call("/nothing")).status,404);
+  const options=await call("/run",{method:"OPTIONS"});
+  assert.equal(options.status,204);assert.equal(options.headers.get("access-control-allow-origin"),"https://game.test");
+});

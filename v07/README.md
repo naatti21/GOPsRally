@@ -1,6 +1,6 @@
 # GOPs Rally · Gravel Ridge 0.7
 
-Visuaalinen uudistus 0.6:n päälle. Fysiikka, rata, ajanotto, uusintakoodit ja kosketusohjaus ovat samat: `circuit`, `contact`, `drive`, `turnpp`, `surface` ja `replay` ovat tavulleen 0.6:n tiedostot, ja testi valvoo sitä. Tulokset tallennetaan omilla avaimillaan (`gops.ridge07`). 0.6:n uusintakoodit kelpaavat myös täällä.
+Visuaalinen uudistus 0.6:n päälle. Fysiikka, rata, ajanotto, uusintojen muoto ja kosketusohjaus ovat samat: `circuit`, `contact`, `drive`, `turnpp`, `surface` ja `replay` ovat tavulleen 0.6:n tiedostot, ja testi valvoo sitä. Tulokset tallennetaan omilla avaimillaan (`gops.ridge07`). 0.6:n uusintalinkit aukeavat myös täällä.
 
 ## Grafiikka
 
@@ -13,11 +13,19 @@ Visuaalinen uudistus 0.6:n päälle. Fysiikka, rata, ajanotto, uusintakoodit ja 
 
 ## Ajo
 
-Käynnistä repon juuresta `python3 -m http.server 4173 --bind 127.0.0.1` ja avaa http://127.0.0.1:4173/v07/ WebGL2-selaimessa. Androidin USB-testissä aja ensin `adb reverse tcp:4173 tcp:4173`. Peli ei vaadi palvelintietokantaa.
+Käynnistä repon juuresta `python3 -m http.server 4173 --bind 127.0.0.1` ja avaa http://127.0.0.1:4173/v07/ WebGL2-selaimessa. Androidin USB-testissä aja ensin `adb reverse tcp:4173 tcp:4173`. Paikallinen kopio ei käytä julkista Top-listaa, vaan näyttää laitteen oman listan. Listaa voi kokeilla osoitteella `?board=<palvelun osoite>` (`server/leaderboard/README.md`).
 
-Ajossa on enintään viisi kierrosta, ja paras kierros lasketaan. Ensimmäinen kierros lähtee paikaltaan, ja muut ovat lentäviä. Ajon voi lopettaa taukovalikosta aiemminkin. Rata on 2,2 km, ja siinä on kaksi hyppyä, shikaani ja hiusneula. Kierroksella ei ole tarkistuspisteitä: kierros hyväksytään, kun auto ylittää maalilinjan ja on ajanut radalla vähintään 80 % matkasta. Top 10 on ajotilakohtainen, ja nimimerkki voi olla enintään 12 merkkiä.
+Ajossa on enintään viisi kierrosta, ja paras kierros lasketaan. Ensimmäinen kierros lähtee paikaltaan, ja muut ovat lentäviä. Ajon voi lopettaa taukovalikosta aiemminkin. Rata on 2,2 km, ja siinä on kaksi hyppyä, shikaani ja hiusneula. Kierroksella ei ole tarkistuspisteitä: kierros hyväksytään, kun auto ylittää maalilinjan ja on ajanut radalla vähintään 80 % matkasta. Top-lista on ajotilakohtainen, ja nimimerkki voi olla enintään 12 merkkiä.
 
-Replay-koodi (`replay.mjs`) sisältää parhaan kierroksen loppuun asti tallennetut nappien painallukset tiivistettynä (deflate ja base64url), noin 3 000 merkkiä. Kaverin selain ajaa koodin uudelleen ilman piirtämistä noin 0,2 sekunnissa ja lisää ajan listaan vain, jos uusinta tuottaa täsmälleen saman kierrosajan. Uusinnan voi myös katsoa nopeuksilla 1×, 2× ja 4×. Avoin riski: tarkistus edellyttää, että eri selainmoottorit laskevat liukuluvut samoin. Chromium on testattu, mutta Safari/iPhone on vielä testaamatta.
+Replay-koodi (`replay.mjs`) sisältää parhaan kierroksen loppuun asti tallennetut nappien painallukset tiivistettynä (deflate ja base64url), noin 3 000 merkkiä. Koodi ei enää kulje chatissa, vaan peli lähettää sen yhteiselle listalle. Uusinnan voi katsoa nopeuksilla 1×, 2× ja 4×.
+
+## Yhteinen Top-lista ja jakaminen
+
+- `community.mjs`: kun ajaja tallentaa nimimerkin, peli lähettää parhaan kierroksen uusinnan palvelimelle. Palvelin ajaa sen läpi ja lisää ajan listalle vain, jos kierrosaika täsmää. Lista näyttää 10 tai 20 nopeinta, ja kustakin nimimerkistä vain parhaan ajan. Ilman yhteyttä peli näyttää laitteen oman Top 10:n ja lähettää ajon seuraavalla käynnillä.
+- `banner.mjs`: kun aika on ajajan paras listalla, tulosruutuun tulee pieni banneri (1200 × 300). Share jakaa kuvan ja lyhyen linkin, Copy link vain linkin.
+- Linkki `#r=<6 merkkiä>` avaa ajan, joka pitää voittaa, ja sen uusinnan. Vanhat `#z…`-linkit aukeavat samaan paikkaan.
+- Nimimerkki ei ole tili. Sama nimimerkki on sama ajaja, joten kaksi Mikaa tarvitsee eri nimet.
+- Avoin riski: Safarin liukuluvut on testaamatta oikealla laitteella. Viimeisen numeron heitot eivät muuttaneet kierrosaikaa simuloiduissa ajoissa, ja palvelin sallii kolmen askeleen (0,025 s) eron.
 
 Järjestys on vasen, jarru, oikea. Ohjaava peukalo vaihtaa suuntaa liukumalla jarrun yli, ja jarrun kohdalla ohjaus vapautuu. Jarrulla hidastetaan ja pysähdyksissä peruutetaan. Näppäimistöllä toimivat A/D, nuolet, välilyönti ja Esc. Recover lisää kolme sekuntia.
 

@@ -9,6 +9,7 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 ## Current code
 
 - `v07/` is the visual overhaul on top of 0.6 (Teemu 2026-12-21), awaiting Codi's review. Simulation files are byte-identical to `v06/` (tested); everything new is drawing: `renderer`, `shaders`, `land`, `scenery`, `props`, `car`, `textures`, `views`, `dust`. All assets are generated in code. Cameras: CLASSIC (unchanged) and CHASE. `v07/README.md` lists files and checks, including `budget.mjs`.
+- `server/leaderboard/` is the shared Top list (Teemu 2026-12-22): Cloudflare Worker + SQLite Durable Object. It imports the `v07/` simulation and re-drives each submitted replay before listing it. `v07/community.mjs` is the client, `v07/banner.mjs` the share picture. Deployed by `.github/workflows/leaderboard.yml` once the two Cloudflare secrets exist in this repo; until then the game shows the local Top 10.
 - `v06/` is the separate Rally Feel experiment. Same physics and replay format as 0.5, separate local records, slip-driven tracks and dust, speed zoom and opt-in Web Audio. Run the same checks below with `v06` substituted for `v05-showcase`.
 
 - `v05-showcase/` is the live game and is self-contained (`README.md` there documents rules and checks): `circuit.mjs` (2.2 km track: two jumps, chicane, hairpin), `drive.mjs`/`contact.mjs`/`turnpp.mjs`/`surface.mjs` (physics), `race.mjs`, `replay.mjs`, `renderer.mjs`, `scenery.mjs`, `preview.mjs` (`PUBLIC_URL`).
@@ -17,18 +18,21 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Done
 
-Two-thumb controls LEFT·BRAKE·RIGHT (#36/#37); no checkpoints, a lap counts when the car crosses the line having driven at least 80 % of the track on the road; up to 5 laps, best counts (lap 1 standing, rest flying, can end early); TURN++ and Contact drive modes (Contact a bit looser, `CONTACT_LOOSENESS`); local Top 10 per mode with nicknames up to 12 characters; replay codes (deflate + base64url, ~3 000 chars) that a friend's browser re-drives headless and accepts only on an exact lap-time match, watchable at 1×/2×/4×; "Copy for Discord" short masked link (#38). Replay links use `#<code>`.
+Two-thumb controls LEFT·BRAKE·RIGHT (#36/#37); no checkpoints, a lap counts when the car crosses the line having driven at least 80 % of the track on the road; up to 5 laps, best counts (lap 1 standing, rest flying, can end early); TURN++ and Contact drive modes (Contact a bit looser, `CONTACT_LOOSENESS`); local Top 10 per mode with nicknames up to 12 characters (v07: shared list); replay codes (deflate + base64url, ~3 000 chars) that a friend's browser re-drives headless and accepts only on an exact lap-time match, watchable at 1×/2×/4×; "Copy for Discord" short masked link (#38). Replay links use `#<code>`.
 
 ## Known issues
 
 - v07 frame rate, start-up time and heat are not measured on a real phone yet: the container only has a software GPU.
-- Replay verification needs identical floating point across browsers: Chromium tested, Safari/iPhone not.
+- Replay verification needs near-identical floating point across browsers: Chromium tested, Safari/iPhone not. Simulated last-digit differences did not change lap times; the server allows 3 ticks.
+- Any change to track or physics in `v07/` changes what the server accepts: use a new object name in `worker.mjs` and a new list.
 - Many old draft PRs (#27–#33 experiments, RoadLab chain) remain open.
 
 ## Decisions (Teemu 2026-12-15)
 
-No checkpoints (grass penalises enough); Contact physics feels great; arcade Top 10 of single-lap times; no server. A shared community board (e.g. via a GitHub Action) is a later option.
+No checkpoints (grass penalises enough); Contact physics feels great; arcade Top 10 of single-lap times.
+
+2026-12-22: long replay links filled the chat and did not work in practice, and pictures drown among about 20 drivers. Hence one shared list that fills by itself when a nickname is saved, and a small banner only for a driver's own best.
 
 ## Next
 
-v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check; community board if Teemu wants it.
+v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check. First deploy of the shared list, then the Share button on a real phone (Discord, WhatsApp).

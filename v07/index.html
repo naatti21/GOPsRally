@@ -57,22 +57,22 @@
       <form id="entry" class="entry" hidden>
         <label for="nick" id="entry-label">Your nickname</label>
         <div><input id="nick" autocomplete="nickname" spellcheck="false" enterkeyhint="done" maxlength="24"><button type="submit">SAVE</button></div>
+        <p>Your nickname, time and replay go on the Top list everyone sees.</p>
       </form>
       <div id="share" class="share" hidden>
-        <p>Replay code for your best lap. Send it to friends: they paste it below to check the run and add it to their list.</p>
-        <textarea id="share-code" readonly rows="2" aria-label="Replay code"></textarea>
-        <div><button type="button" id="share-copy">Copy link</button><button type="button" id="share-discord">Copy for Discord</button><button type="button" id="share-watch">Watch replay</button></div>
+        <img id="share-card" alt="" width="1200" height="300">
+        <div><button type="button" id="share-send">Share</button><button type="button" id="share-copy">Copy link</button><button type="button" id="share-watch">Watch replay</button></div>
       </div>
+      <section id="challenge" class="challenge" hidden>
+        <p id="challenge-text"></p>
+        <button type="button" id="challenge-watch">Watch replay</button>
+      </section>
       <section id="board-wrap" class="board" aria-labelledby="board-title">
         <h2 id="board-title">TOP 10 · TURN++</h2>
+        <p id="board-status" role="status"></p>
         <ol id="board"></ol>
+        <button type="button" id="board-more" hidden>Show top 20</button>
       </section>
-      <details id="import" class="import">
-        <summary>Add a friend's replay code</summary>
-        <textarea id="import-code" rows="2" placeholder="Paste a replay code or message" aria-label="Replay code to add" spellcheck="false"></textarea>
-        <button type="button" id="import-check">Check and add</button>
-        <p id="import-status" role="status"></p>
-      </details>
       <div id="modes" role="group" aria-label="Handling">
         <button type="button" id="classic" aria-pressed="true">TURN++</button>
         <button type="button" id="contact" aria-pressed="false">CONTACT</button>

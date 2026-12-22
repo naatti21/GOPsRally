@@ -9,6 +9,8 @@ import {circuit} from "./circuit.mjs";
 import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
   addToBoard,cleanName,RACE_LAPS,RECOVERY_SECONDS,BOARD_SIZE} from "./race.mjs";
 import {encodeReplay,decodeReplay,verifyReplay,createPlayer} from "./replay.mjs";
+import {TOP,loadBoard,loadRun,modeName,sameName,sendRun,sendWaiting,sharedBoard} from "./community.mjs";
+import {drawBanner} from "./banner.mjs";
 
 export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v07/";
 
@@ -33,59 +35,126 @@ function start(renderer) {
   const debug=params.get("debug")==="1", qa=params.get("qa")==="1";
   telemetry.hidden=!debug;
   let classic=true;
-  const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
-  let best=readBest(store,classic);
-  for(const id of ["classic","contact"])$(id).onclick=()=>{
-    classic=id==="classic";
+  function setMode(next){
+    classic=next;
     $("classic").setAttribute("aria-pressed",String(classic));
     $("contact").setAttribute("aria-pressed",String(!classic));
     $("instruction").textContent=classic?"Constant steering authority, even over the crest.":"Tyres regain grip gradually after landing.";
+  }
+  const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
+  let best=readBest(store,classic);
+  for(const id of ["classic","contact"])$(id).onclick=()=>{
     commitEntry();
+    setMode(id==="classic");
+    highlight=-1;notice="";
     best=readBest(store,classic);
-    renderBoard();
+    renderBoard();refreshBoard();
     lastHud=-Infinity;
   };
   let race = racing ? createRace(surface,best,classic) : null;
   let drive = race?.drive ?? createDrive(surface);
   const entry=$("entry"), nick=$("nick");
   let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
+  let notice="", showAll=false, offline=false, bannerJob=null, shareFile=null, shareText="", watchShared=null, watchChallenge=null;
   const nickKey="gops.ridge07.nick";
   try { nick.value=cleanName(localStorage.getItem(nickKey)); } catch { /* No storage. */ }
   nick.addEventListener("input",()=>{const v=cleanName(nick.value);if(v!==nick.value)nick.value=v;});
+  // Everyone's list when the server answers, otherwise this phone's own.
   function renderBoard(){
-    const board=readBoard(store,classic);
-    $("board-title").textContent="TOP 10 · "+(classic?"TURN++":"CONTACT");
-    const rows=Array.from({length:BOARD_SIZE},(_,i)=>{
+    const shared=sharedBoard(classic), own=cleanName(nick.value).trim();
+    const list=shared?shared.runs.map(run=>({name:run.name,time:run.ticks*DT,id:run.id})):readBoard(store,classic);
+    const size=shared&&showAll?list.length:TOP;
+    $("board-title").textContent=`TOP ${shared&&showAll?20:TOP} · ${classic?"TURN++":"CONTACT"}`;
+    $("board-status").textContent=notice||(shared?`Everyone · ${drivers(shared.drivers)}`
+      :offline?"This device only · the shared list is out of reach":"");
+    $("board-more").hidden=!shared||list.length<=TOP;
+    $("board-more").textContent=showAll?"Show top 10":"Show top 20";
+    $("board").classList.toggle("all",size>TOP);
+    $("board-wrap").classList.toggle("noted",Boolean(notice));
+    const rows=Array.from({length:Math.max(size,TOP)},(_,i)=>{
       const li=document.createElement("li"), rank=document.createElement("b"), name=document.createElement("span"), time=document.createElement("time");
-      const row=board[i];
+      const row=list[i];
       rank.textContent=String(i+1);
       name.textContent=row?row.name:"---";
       time.textContent=row?clock(row.time):"--:--.--";
       if(!row)li.className="empty";
-      else if(i===highlight&&pending===null)li.className="mine";
+      else if(shared?own&&sameName(row.name,own):i===highlight&&pending===null)li.className="mine";
       li.append(rank,name,time);
-      if(row?.code){
+      if(row?.code||row?.id){
         const play=document.createElement("button");
         play.type="button";play.textContent="▶";
         play.setAttribute("aria-label",`Watch ${row.name}'s replay`);
-        play.addEventListener("click",()=>watchCode(row.code,row.name));
+        play.addEventListener("click",()=>row.code?watchCode(row.code,row.name):watchRun(row.id));
         li.append(play);
       }
       return li;
     });
     $("board").replaceChildren(...rows);
   }
-  function showShare(code,meta){
-    $("share").hidden=!code;
-    if(!code)return;
-    // Links always open the public GitHub Pages build, wherever this copy runs
-    // (a private preview or a local server cannot be opened by friends).
-    const link=PUBLIC_URL+"#"+code;
-    $("share-code").value="GOPs Rally replay: "+link;
-    $("share-code").dataset.code=code;
-    // Discord shows a masked link as its short label only.
-    const label=`▶ GOPs Rally replay · ${meta.name} · ${clock(meta.time)} · ${meta.classic?"TURN++":"CONTACT"}`;
-    $("share-code").dataset.discord=`[${label.replace(/[\[\]]/g,"")}](${link})`;
+  async function refreshBoard(force=false){
+    try { await loadBoard(classic,force);offline=false; } catch { offline=true; }
+    renderBoard();
+  }
+  $("board-more").addEventListener("click",()=>{showAll=!showAll;renderBoard();});
+  async function watchRun(id){
+    const shown=screen;
+    notice="Loading the replay…";renderBoard();
+    try {
+      const run=await loadRun(id);
+      notice="";
+      // The player may have started a race while it loaded.
+      if(shown===screen&&!running)await watchCode(run.code,run.name);
+    } catch { notice="The replay did not load. Try again."; }
+    renderBoard();
+  }
+  const drivers=count=>`${count} driver${count===1?"":"s"}`;
+  const place=run=>`#${run.rank} of ${drivers(run.drivers)}`;
+  function hideShare(){$("share").hidden=true;bannerJob=null;shareFile=null;watchShared=null;}
+  // Offered only for a listed run that is the driver's best so far.
+  function offerShare(run,code){
+    const mode=classicName(run.mode==="turnpp"), time=clock(run.ticks*DT);
+    const next=sharedBoard(run.mode==="turnpp")?.runs[1];
+    // Links always open the public build, wherever this copy runs.
+    shareText=`${run.name} ${time} · ${place(run)} · GOPs Rally ${mode} ${PUBLIC_URL}#r=${run.id}`;
+    watchShared=()=>watchCode(code,run.name);
+    bannerJob={name:run.name,time,heading:`#${run.rank} · GRAVEL RIDGE · ${mode}`,
+      detail:run.rank===1&&next?`${((next.ticks-run.ticks)*DT).toFixed(2)} s ahead of ${next.name}`:place(run)};
+  }
+  // Runs in the frame that drew the chase view, while the pixels still exist.
+  function finishBanner(){
+    const job=bannerJob;bannerJob=null;
+    const canvas=drawBanner($("scene3d"),job), shown=screen;
+    canvas.toBlob(blob=>{
+      if(!blob||shown!==screen)return;
+      shareFile=new File([blob],"gops-rally.jpg",{type:"image/jpeg"});
+      $("share-card").src=canvas.toDataURL("image/jpeg",.88);
+      $("share-card").alt=`${job.name} ${job.time}, ${job.heading}`;
+      $("share-send").hidden=!canShare();
+      $("share").hidden=false;
+    },"image/jpeg",.88);
+  }
+  const canShare=()=>Boolean(navigator.canShare?.({files:[shareFile],text:shareText}));
+  const classicName=value=>value?"TURN++":"CONTACT";
+  // shown is the screen the run was saved on: a later race must not get its news.
+  async function publish(run,shown){
+    const here=()=>shown===screen&&classic===run.classic;
+    const say=text=>{if(here())notice=text;renderBoard();};
+    if(run.name==="???"){say("Saved on this device. Add a nickname to join the shared list.");return;}
+    say("Sending to the shared list…");
+    try {
+      const listed=await sendRun(run);
+      await loadBoard(run.classic,true).catch(()=>{});
+      if(!here())return;
+      offline=false;
+      notice=listed.improved?`${listed.name} is ${place(listed)}`
+        :`${listed.name} already has ${clock(listed.ticks*DT)} on the list. Not you? Use another nickname.`;
+      if(listed.improved)offerShare(listed,run.code);
+    } catch (error) {
+      if(!here())return;
+      notice=error.refused?`Not added to the shared list: ${error.message}.`
+        :"Saved on this device. It goes to the shared list next time you are online.";
+    }
+    renderBoard();
   }
   // Saves the run waiting for a nickname. On page exit it saves at once
   // without a code, since packing the replay is asynchronous.
@@ -94,13 +163,13 @@ function start(renderer) {
     const run=pending;pending=null;entry.hidden=true;
     const shown=screen;
     const name=cleanName(nick.value).trim()||"???";
-    try { localStorage.setItem(nickKey,name); } catch { /* No storage. */ }
+    try { localStorage.setItem(nickKey,name==="???"?"":name); } catch { /* No storage. */ }
     if(leaving){addToBoard(store,run.classic,name,run.time);return;}
     encodeReplay({classic:run.classic,name,bestTicks:run.ticks,tape:run.tape}).then(code=>{
       const rank=addToBoard(store,run.classic,name,run.time,Date.now(),code).rank;
       // A later run may already be on screen: then only the list changes.
-      if(shown!==screen){renderBoard();return;}
-      highlight=rank;renderBoard();showShare(code,{name,time:run.time,classic:run.classic});
+      if(shown===screen)highlight=rank;
+      return publish({classic:run.classic,name,ticks:run.ticks,code},shown);
     }).catch(()=>{highlight=addToBoard(store,run.classic,name,run.time).rank;renderBoard();});
   }
   window.addEventListener("pagehide",()=>commitEntry(true));
@@ -109,48 +178,40 @@ function start(renderer) {
     commitEntry();
     nick.blur();startButton.focus({preventScroll:true});
   });
-  for(const [id,label,text] of [["share-copy","Copy link",box=>box.value],["share-discord","Copy for Discord",box=>box.dataset.discord]]){
-    $(id).addEventListener("click",async()=>{
-      const box=$("share-code");
-      try { await navigator.clipboard.writeText(text(box)); $(id).textContent="Copied"; }
-      catch { box.value=text(box);box.focus();box.select();$(id).textContent="Select and copy"; }
-      setTimeout(()=>{$(id).textContent=label;},2000);
-    });
-  }
-  $("share-watch").addEventListener("click",()=>watchCode($("share-code").dataset.code,cleanName(nick.value).trim()||"You"));
-  async function importCode(){
-    const status=$("import-status");
-    status.className="";status.textContent="Checking… the run is re-driven at full speed.";
+  $("share-send").addEventListener("click",()=>{
+    // Closing the share sheet without choosing anything is not an error.
+    navigator.share({files:[shareFile],text:shareText}).catch(()=>{});
+  });
+  $("share-copy").addEventListener("click",async()=>{
+    let done="Copied";
+    try { await navigator.clipboard.writeText(shareText); } catch { done="Copying is blocked"; }
+    $("share-copy").textContent=done;
+    setTimeout(()=>{$("share-copy").textContent="Copy link";},2000);
+  });
+  $("share-watch").addEventListener("click",()=>watchShared?.());
+  // A shared link opens as a time to beat. Links from before the shared list
+  // carry the whole run in the fragment and still open.
+  async function openLink(){
+    const id=/^#r=([2-9A-Z]{6})$/.exec(location.hash)?.[1], code=/^#([zr][A-Za-z0-9_-]{12,})$/.exec(location.hash)?.[1];
+    if(!id&&!code)return;
+    const say=text=>{$("challenge-text").textContent=text;};
+    $("challenge").hidden=false;$("challenge-watch").hidden=true;say("Opening the run…");
     try {
-      const replay=await decodeReplay($("import-code").value);
-      await new Promise(resolve=>setTimeout(resolve,20));
-      const result=verifyReplay(surface,replay);
-      if(!result.ok)throw Error(result.reason);
-      const added=addToBoard(store,replay.classic,replay.name,result.ticks*DT,Date.now(),replay.code);
-      classic=replay.classic;
-      $("classic").setAttribute("aria-pressed",String(classic));
-      $("contact").setAttribute("aria-pressed",String(!classic));
-      best=readBest(store,classic);
-      highlight=added.rank;renderBoard();
-      status.className="good";
-      status.textContent=added.duplicate?`${replay.name}'s run is already on the list.`
-        :added.rank>=0?`Checked: ${replay.name} · ${clock(result.ticks*DT)} (lap ${result.lap}) · #${added.rank+1}`
-        :`Checked: ${replay.name} · ${clock(result.ticks*DT)}, not fast enough for the Top 10.`;
-      $("import-code").value="";
-    } catch (error) {
-      status.className="bad";status.textContent="Not added: "+error.message+".";
-    }
+      let run;
+      if(id)run=await loadRun(id);
+      else {
+        const replay=await decodeReplay(code), result=verifyReplay(surface,replay);
+        if(!result.ok)throw Error(result.reason);
+        run={name:replay.name,code,ticks:result.ticks,mode:modeName(replay.classic)};
+      }
+      say(`Beat ${run.name}: ${clock(run.ticks*DT)} · ${classicName(run.mode==="turnpp")}`+(run.rank?` · #${run.rank}`:""));
+      watchChallenge=()=>watchCode(run.code,run.name);
+      $("challenge-watch").hidden=false;
+      if(!running&&!pending){setMode(run.mode==="turnpp");best=readBest(store,classic);renderBoard();refreshBoard();}
+    } catch { say("This run could not be opened. It may have left the list, or you are offline."); }
   }
-  $("import-check").addEventListener("click",importCode);
-  // A shared link carries the code in the fragment, which never reaches a server.
-  function codeFromLink(){
-    if(!/^#[zr][A-Za-z0-9_-]{12,}$/.test(location.hash))return;
-    $("import-code").value=location.hash.slice(1);$("import").open=true;
-    $("import-status").className="";
-    $("import-status").textContent="A friend's run is ready. Tap Check and add.";
-  }
-  codeFromLink();
-  window.addEventListener("hashchange",codeFromLink);
+  $("challenge-watch").addEventListener("click",()=>watchChallenge?.());
+  window.addEventListener("hashchange",openLink);
   async function watchCode(code,name){
     if(!code)return;
     let replay;
@@ -277,11 +338,12 @@ function start(renderer) {
     $("control-hint").hidden=$("instruction").hidden;
     // Short landscape screens show the board only after a run.
     $("board-wrap").classList.toggle("on-menu",!race.finished);
-    $("board-wrap").hidden=showRestart;$("import").hidden=showRestart;
+    $("board-wrap").hidden=showRestart;
+    $("challenge").classList.toggle("off",showRestart||Boolean(race.finished));
     renderBoard();
   }
   function startRace(){
-    commitEntry();screen++;highlight=-1;showShare(null);
+    commitEntry();screen++;highlight=-1;notice="";hideShare();
     race=createRace(surface,best,classic);drive=race.drive;renderer.advance(drive.state,drive.body,0);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
@@ -289,7 +351,7 @@ function start(renderer) {
     logo.classList.add("hidden");clearInput();
   }
   function completeRace(){
-    running=false;paused=false;screen++;showShare(null);
+    running=false;paused=false;screen++;notice="";hideShare();
     logo.classList.remove("hidden");clearInput();
     const lap=bestLap(race);
     if(!lap){
@@ -302,7 +364,7 @@ function start(renderer) {
     pending={time,ticks:lap.ticks,classic:race.classic,tape:tapeUntil(race.tape,lap.end)};
     highlight=rank;
     entry.hidden=false;
-    $("entry-label").textContent=rank>=0?`#${rank+1} in the Top 10! Your nickname`:"Your nickname for the replay code";
+    $("entry-label").textContent=rank===0?"Your fastest yet! Nickname for the Top list":"Your nickname for the Top list";
     const laps=race.laps.length>1?" · "+race.laps.map(clock).join(" · "):"";
     setPanel(time<=best?"New record!":"Session complete",`Best lap ${clock(time)} (lap ${lap.lap} of ${race.laps.length})${laps}`,"RACE AGAIN");
     logo.classList.remove("hidden");
@@ -427,12 +489,16 @@ function start(renderer) {
     sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip);
     const menu=!running&&!logo.classList.contains("hidden");
     document.documentElement.classList.toggle("menu",menu);
+    if(bannerJob){renderer.render(drive.state,drive.body,drive.camera,"chase");finishBanner();}
     renderer.render(drive.state,drive.body,drive.camera,menu?"hero":view);
     hud(now,ms);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
-  if(racing){$("board-wrap").classList.add("on-menu");renderBoard();}
+  if(racing){$("board-wrap").classList.add("on-menu");renderBoard();
+    openLink();
+    sendWaiting().then(sent=>refreshBoard(sent>0));
+  }
 
   if(qa)window.roadlabQA={
     reset(options){

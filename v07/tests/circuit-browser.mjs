@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import {mkdir,writeFile} from "node:fs/promises";
 import {join} from "node:path";
+import {serveLocal} from "../../server/leaderboard/tests/local.mjs";
+import {drive,pack} from "../../server/leaderboard/tests/drive.mjs";
 const {chromium}=await import(process.env.ROADS_PLAYWRIGHT_MODULE??"playwright");
 const base=process.env.CIRCUIT_URL??"http://127.0.0.1:4173/v07/";
 const folder=process.env.CIRCUIT_EVIDENCE??"docs/evidence/v07";
 await mkdir(folder,{recursive:true});
+// The real list service, on a local database. The live list is never touched.
+const service=await serveLocal({ALLOWED_ORIGIN:new URL(base).origin});
+const shared="?board="+encodeURIComponent(service.url);
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
   args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try {
@@ -18,7 +23,7 @@ try {
   assert(await page.locator("#telemetry").isHidden());
   const shot=async name=>page.screenshot({path:join(folder,name+".png"),scale:"css"});
   await shot("01-grid");
-  await page.goto(base+"?qa=1&quality=6");
+  await page.goto(base+shared+"&qa=1&quality=6");
   const start=page.locator("#start");
   const snapshot=()=>page.evaluate(()=>window.roadlabQA.snapshot());
   const race=()=>page.evaluate(()=>window.roadlabQA.raceInfo());
@@ -116,16 +121,25 @@ try {
   assert.equal(await page.locator("#left.pressed").count(),0);
   await page.locator("#nick").fill("Teemu N");
   await shot("07-top10-entry");
+  await page.evaluate(()=>{navigator.canShare=()=>true;navigator.share=async data=>{window.sharedData=data;};});
   await page.locator("#entry button").tap();
+  // The saved run lands on the shared list and earns a banner.
   await page.waitForSelector("#share:not([hidden])");
   assert(await page.locator("#entry").isHidden());
   assert.equal(await page.locator("#board li.mine span").textContent(),"Teemu N");
   assert.equal(await page.locator("#board li:not(.empty)").count(),1);
-  const shared=await page.locator("#share-code").inputValue();
-  assert.match(shared,/^GOPs Rally replay: https:\/\/naatti21\.github\.io\/GOPsRally\/v07\/#z[A-Za-z0-9_-]+$/);
+  assert.equal(await page.locator("#board-status").textContent(),"Teemu N is #1 of 1 driver");
+  const card=await page.evaluate(async()=>{const image=document.querySelector("#share-card");await image.decode();return {src:image.src,width:image.naturalWidth,height:image.naturalHeight};});
+  assert.deepEqual([card.width,card.height],[1200,300]);
+  await writeFile(join(folder,"08b-banner.jpg"),Buffer.from(card.src.split(",")[1],"base64"));
+  await page.evaluate(()=>{navigator.clipboard.writeText=async text=>{window.copied=text;};});
+  await page.locator("#share-copy").tap();
+  const message=await page.evaluate(()=>window.copied);
+  assert.match(message,/^Teemu N 00:\d\d\.\d\d · #1 of 1 driver · GOPs Rally TURN\+\+ https:\/\/naatti21\.github\.io\/GOPsRally\/v07\/#r=[2-9A-Z]{6}$/);
+  await page.locator("#share-send").tap();
+  assert.deepEqual(await page.evaluate(()=>[window.sharedData.text,window.sharedData.files[0].type,window.sharedData.files[0].size>5000]),[message,"image/jpeg",true]);
+  assert(message.length<120,"a shared run is one short line");
   await shot("08-top10-board");
-  const discord=await page.locator("#share-code").getAttribute("data-discord");
-  assert.match(discord,/^\[▶ GOPs Rally replay · Teemu N · 00:\d\d\.\d\d · TURN\+\+\]\(https:\/\/naatti21\.github\.io\/GOPsRally\/v07\/#z[A-Za-z0-9_-]+\)$/);
   // Watch the saved replay at 4x, then stop.
   await page.locator("#board li.mine button").tap();
   await page.waitForSelector("#replay-bar:not([hidden])");
@@ -142,30 +156,39 @@ try {
   await page.reload();
   await page.waitForFunction(best=>document.querySelector("#best").textContent===best,best);
   assert.equal(await page.locator("#board li:not(.empty) span").first().textContent(),"Teemu N");
-  // Friend's view: a fresh browser checks the code and adds it once.
+  // Twenty-two more drivers: the list folds to ten, opens to twenty.
+  const add=service.db.prepare("INSERT INTO runs VALUES (?,?,?,?,?,?,?)");
+  for(let i=0;i<22;i++)add.run("TEST"+String.fromCharCode(65+i)+"A","turnpp","Driver "+(i+1),"driver "+(i+1),6000+i*90,i,"z");
+  // Friend's view: a fresh browser opens the short link, sees the time to beat and watches it.
   const friend=await browser.newPage({viewport,isMobile:true,hasTouch:true});
   friend.on("pageerror",error=>errors.push(error.message));
+  await friend.goto(base+shared+message.slice(message.indexOf("#r=")));
+  await friend.waitForSelector("#challenge-watch:not([hidden])");
+  assert.match(await friend.locator("#challenge-text").textContent(),/^Beat Teemu N: 00:\d\d\.\d\d · TURN\+\+ · #\d+$/);
+  await friend.waitForFunction(()=>document.querySelectorAll("#board li:not(.empty)").length===10);
+  assert.equal(await friend.locator("#board-status").textContent(),"Everyone · 23 drivers");
+  await friend.locator("#board-more").tap();
+  assert.equal(await friend.locator("#board li:not(.empty)").count(),20);
+  await friend.screenshot({path:join(folder,"10-friend-list.png"),scale:"css"});
+  await friend.locator("#challenge-watch").tap();
+  await friend.waitForSelector("#replay-bar:not([hidden])");
+  assert.match(await friend.locator("#replay-label").textContent(),/Teemu N/);
+  await friend.locator("#replay-stop").tap();
+  // A link from before the shared list still opens. An unknown one says so.
+  const old=await pack(drive({maxSpeed:40}),"Vanha");
+  await friend.evaluate(code=>{location.hash=code;},old);
+  await friend.waitForFunction(()=>/^Beat Vanha: /.test(document.querySelector("#challenge-text").textContent));
+  await friend.evaluate(()=>{location.hash="r=ZZZZZZ";});
+  await friend.waitForFunction(()=>/could not be opened/.test(document.querySelector("#challenge-text").textContent));
+  // Offline: this device's list is shown, and a waiting run goes out on the next visit.
+  await friend.evaluate(code=>{localStorage.setItem("gops.ridge07.outbox",JSON.stringify([{classic:true,name:"Vanha",ticks:1,code}]));},old);
   await friend.goto(base);
   await friend.waitForFunction(()=>document.documentElement.classList.contains("webgl-3d"));
-  // Opening a shared link prefills and opens the import box.
-  const fragment=shared.slice(shared.indexOf("#"));
-  await friend.goto(base+fragment);
-  await friend.waitForFunction(()=>document.documentElement.classList.contains("webgl-3d"));
-  assert.equal(await friend.locator("#import").getAttribute("open"),"");
-  assert.equal(await friend.locator("#import-code").inputValue(),fragment.slice(1));
-  await friend.locator("#import-code").fill("garbage");
-  await friend.locator("#import-check").tap();
-  await friend.waitForSelector("#import-status.bad");
-  // The Discord message pastes straight into the import box.
-  await friend.locator("#import-code").fill(discord);
-  await friend.locator("#import-check").tap();
-  await friend.waitForSelector("#import-status.good");
-  assert.match(await friend.locator("#import-status").textContent(),/Checked: Teemu N/);
-  assert.equal(await friend.locator("#board li.mine span").textContent(),"Teemu N");
-  await friend.screenshot({path:join(folder,"10-friend-import.png"),scale:"css"});
-  await friend.locator("#import-code").fill(shared);
-  await friend.locator("#import-check").tap();
-  await friend.waitForFunction(()=>/already/.test(document.querySelector("#import-status").textContent));
+  await friend.waitForFunction(()=>/out of reach/.test(document.querySelector("#board-status").textContent));
+  assert.equal(service.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE name='Vanha'").get().n,0);
+  await friend.goto(base+shared);
+  await friend.waitForFunction(()=>localStorage.getItem("gops.ridge07.outbox")==="[]");
+  assert.equal(service.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE name='Vanha'").get().n,1);
   await friend.close();
   await start.tap();
   assert.deepEqual((await race()).laps,[]);
@@ -182,4 +205,4 @@ try {
   const evidence={browser:browser.version(),viewport,softwareRenderer:"SwiftShader",render,laps:result.laps,phases};
   await writeFile(join(folder,"metrics.json"),JSON.stringify(evidence,null,2)+"\n");
   console.log(JSON.stringify(evidence,null,2));
-} finally {await browser.close();}
+} finally {await browser.close();service.close();}

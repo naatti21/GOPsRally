@@ -94,19 +94,10 @@
 .entry[hidden]{display:none}
 @media(max-height:520px){.board ol{font-size:11px;line-height:1.4;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(5,auto);grid-auto-flow:column;column-gap:14px}.board{margin-bottom:10px}.board h2{margin-bottom:2px}.board.on-menu{display:none}}
 
-/* Replay sharing, import and viewer. */
+/* Sharing and the replay viewer. */
 .share{margin:0 0 14px}.share[hidden]{display:none}
-.share p{font-size:12px;line-height:1.45;margin:0 0 6px;color:#e0e4d5c9}
-.share textarea,.import textarea{width:100%;box-sizing:border-box;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;padding:8px;border-radius:10px;border:1px solid #ffffff40;background:#0d1a13;color:#e9ecdf;resize:none;word-break:break-all}
-.share textarea{font-size:16px;height:44px}
 .share div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.share div button{flex:1 1 40%}#share-watch{flex-basis:100%}
-.share button,.import button{flex:1;min-height:44px;border-radius:10px;border:1px solid #ffffff54;background:#192a20;color:#fff8e4;font-weight:800}
-.import{margin:0 0 14px;font-size:12px}
-.import summary{cursor:pointer;color:#f0c44c;font-weight:800;min-height:32px;display:flex;align-items:center}
-.import textarea{font-size:16px;margin:6px 0}
-.import button{width:100%}
-.import p{margin:6px 0 0;min-height:1em;color:#e0e4d5}
-.import p.bad{color:#ff9f80}.import p.good{color:#a8e07a}
+.share button,.challenge button{flex:1;min-height:44px;border-radius:10px;border:1px solid #ffffff54;background:#192a20;color:#fff8e4;font-weight:800}
 .replay-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-radius:14px;background:#10261ef0;border:1px solid #ffffff40;color:#fff8e4;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:1px;z-index:20;max-width:calc(100vw - 24px)}
 .replay-bar[hidden]{display:none}
 .replay-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -114,7 +105,7 @@
 .replay-bar button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #ffffff40;background:#192a20;color:#fff8e4;font-weight:900}
 .replay-bar button[aria-pressed=true]{background:#f2c34c;color:#16251b}
 html.watching .controls,html.watching #pause,html.watching #recover{display:none}
-.board[hidden],.import[hidden]{display:none}
+.board[hidden]{display:none}
 
 /* Ridge 06 • stage timing graphics */
 .overlay .panel{background:linear-gradient(145deg,#172c31f7,#08161bf7);border:1px solid #ffffff30;border-top:4px solid #ff6938;border-radius:6px;box-shadow:0 18px 58px #07120966}
@@ -127,7 +118,7 @@ html.watching .controls,html.watching #pause,html.watching #recover{display:none
 .panel-rule{clear:both}
 .speed strong{font-style:italic;letter-spacing:-.06em}
 .vignette{background:radial-gradient(ellipse at center,transparent 48%,#11211c4d 100%)}
-#board li.empty,.board:not(:has(li:not(.empty))){display:none}
+#board li.empty,.board:not(.noted):not(:has(li:not(.empty))){display:none}
 #overlay .panel:before{display:none}
 
 /* 0.7: the car itself is the title picture, so the panel makes room for it. */
@@ -170,8 +161,8 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
 #loading{position:fixed;inset:0;z-index:30;display:grid;place-content:center;gap:8px;text-align:center;background:linear-gradient(#33406b,#c98d68 62%,#5b4335)}
 #loading b{font-size:clamp(34px,10vw,58px);font-style:italic;font-weight:950;letter-spacing:-.05em;color:#fff3d8}#loading em{color:#ff6a1f}
 #loading span{font-size:13px;font-weight:700;letter-spacing:.06em;color:#fff3d8}
-.secondary-button,.share button,.import button,.replay-bar button{background:#1d2a47;border-color:#ffffff33;border-radius:6px}
-.share textarea,.import textarea,.entry input{background:#0a1120;border-radius:6px}
+.secondary-button,.share button,.challenge button,.replay-bar button{background:#1d2a47;border-color:#ffffff33;border-radius:6px}
+.entry input{background:#0a1120;border-radius:6px}
 .replay-bar{background:#141d33ea;border-radius:8px}
 .entry button,.board li.mine,.replay-bar button[aria-pressed=true]{background:#ffb84d;color:#141b2b}
 .entry input{border-color:#ffb84d}
@@ -182,7 +173,21 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
   html.menu #panel-copy,html.menu #instruction,html.menu #control-hint{display:none}
   html.menu .overlay .panel{padding:12px 16px}
   html.menu .panel h1{margin:4px 0 6px;font-size:26px}
-  html.menu .import{margin-bottom:6px}
   .choice,#modes{margin-bottom:8px}
   .start-button{padding:12px 16px}
 }
+
+/* Shared Top list and the banner. */
+.board li button{min-width:44px;text-align:right}
+/* A full list must not push the start button out of reach. */
+.panel .start-button{position:sticky;bottom:0;z-index:1;box-shadow:0 34px 0 10px #0d1527}
+.panel .start-button~*{position:relative;z-index:2}
+.panel .board p,.panel .entry p{font-size:12px;line-height:1.4;margin:0 0 8px;color:#c3cbdc}
+.panel .entry p{margin:6px 0 0}
+#board-status:empty{display:none}
+#board-more{width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:#ffce85;font-size:12px;font-weight:800;cursor:pointer}
+#board-more[hidden],.share button[hidden],.challenge button[hidden],.challenge[hidden],.challenge.off{display:none}
+.share img{display:block;width:100%;height:auto;border-radius:6px}
+.challenge{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 12px;border-left:4px solid #ff6a1f;background:#ffffff0f;border-radius:4px}
+.panel .challenge p{flex:1.6;margin:0;font-size:14px;font-weight:800;line-height:1.35;color:#fff3d8}
+@media(max-height:520px){.board ol.all{grid-template-rows:repeat(10,auto)}#board-more{min-height:36px;margin-top:2px}}

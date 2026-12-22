@@ -1,0 +1,49 @@
+name: Leaderboard
+
+on:
+  pull_request:
+    paths: ["server/leaderboard/**", "v07/**.mjs", ".github/workflows/leaderboard.yml"]
+  push:
+    branches: [main]
+    paths: ["server/leaderboard/**", "v07/**.mjs", ".github/workflows/leaderboard.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: leaderboard-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node --test server/leaderboard/tests/board.test.mjs
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+    steps:
+      - if: env.READY != 'true'
+        run: echo "::notice::Not deployed. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to this repository."
+      - if: env.READY == 'true'
+        uses: actions/checkout@v6
+      - if: env.READY == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server/leaderboard
+          wranglerVersion: "4.176.2"
+          command: deploy
+      - if: env.READY == 'true'
+        run: node server/leaderboard/smoke.mjs

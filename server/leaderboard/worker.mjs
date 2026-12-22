@@ -89,6 +89,9 @@ export class Board {
     // Only a claimed improvement is worth re-driving.
     if(row&&replay.bestTicks>=row.ticks)return {...row,...this.standing(row),improved:false};
     const ticks=measure();
+    // A full list takes a new driver only in place of a slower one.
+    const last=this.rows("SELECT ticks FROM runs WHERE mode=? ORDER BY ticks,at LIMIT 1 OFFSET ?",mode,MAX_DRIVERS-1)[0];
+    if(!row&&last&&ticks>=last.ticks)return {mode,name:replay.name,ticks,improved:false,full:MAX_DRIVERS};
     if(row&&ticks>=row.ticks)return {...row,...this.standing(row),improved:false};
     const at=Date.now();
     // The id stays with the driver, so an old link opens their best run.

@@ -146,11 +146,13 @@ function start(renderer) {
       await loadBoard(run.classic,true).catch(()=>{});
       if(!here())return;
       offline=false;
-      notice=listed.improved?`${listed.name} is ${place(listed)}`
+      notice=listed.full?`Saved on this device. The shared list keeps the ${listed.full} fastest drivers.`
+        :listed.improved?`${listed.name} is ${place(listed)}`
         :`${listed.name} already has ${clock(listed.ticks*DT)} on the list. Not you? Use another nickname.`;
       if(listed.improved)offerShare(listed,run.code);
     } catch (error) {
-      if(!here())return;
+      if(!error.refused)offline=true;
+      if(!here()){renderBoard();return;}
       notice=error.refused?`Not added to the shared list: ${error.message}.`
         :"Saved on this device. It goes to the shared list next time you are online.";
     }

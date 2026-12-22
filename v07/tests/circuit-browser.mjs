@@ -189,6 +189,19 @@ try {
   await friend.goto(base+shared);
   await friend.waitForFunction(()=>localStorage.getItem("gops.ridge07.outbox")==="[]");
   assert.equal(service.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE name='Vanha'").get().n,1);
+  // The connection drops mid-visit: the loaded shared list gives way to this device's own.
+  await friend.evaluate(async code=>{
+    const {addToBoard}=await import("./race.mjs");
+    addToBoard(localStorage,false,"Oma",61.5,1,code);
+  },old);
+  await friend.waitForFunction(()=>/^Everyone/.test(document.querySelector("#board-status").textContent));
+  await friend.locator("#contact").tap();
+  await friend.waitForFunction(()=>document.querySelector("#board-status").textContent==="Everyone · 0 drivers");
+  await friend.route(service.url+"/**",route=>route.abort());
+  await friend.evaluate(()=>{const now=Date.now;Date.now=()=>now()+60000;});
+  await friend.locator("#contact").tap();
+  await friend.waitForFunction(()=>/out of reach/.test(document.querySelector("#board-status").textContent));
+  assert.equal(await friend.locator("#board li:not(.empty) span").textContent(),"Oma");
   await friend.close();
   await start.tap();
   assert.deepEqual((await race()).laps,[]);

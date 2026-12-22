@@ -25,7 +25,8 @@ export function sharedBoard(classic){return boards.get(modeName(classic))?.board
 export async function loadBoard(classic,force=false){
   const mode=modeName(classic), known=boards.get(mode);
   if(!force&&known&&Date.now()-known.at<FRESH)return known.board;
-  const board=await ask("/board?mode="+mode);
+  // An unreachable list is not shown from memory: it would hide this device's newer runs.
+  const board=await ask("/board?mode="+mode).catch(error=>{boards.delete(mode);throw error;});
   boards.set(mode,{board,at:Date.now()});
   return board;
 }
@@ -54,6 +55,7 @@ export async function sendRun(run){
     return answer;
   } catch (error) {
     if(error.refused)drop(run.code);
+    else boards.clear();
     throw error;
   }
 }

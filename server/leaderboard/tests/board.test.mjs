@@ -45,6 +45,19 @@ test("the list shows twenty, and a driver below it still learns the rank",async(
   assert.equal((await call("/board?mode=turnpp")).body.runs.length,20);
 });
 
+test("a full list drops its slowest driver and never hands out a link to a run it did not keep",async()=>{
+  const {db,call,send}=setup();
+  const add=db.prepare("INSERT INTO runs VALUES (?,?,?,?,?,?,?)");
+  for(let i=0;i<500;i++)add.run("F"+i,"turnpp","D"+i,"d"+i,fast.bestTicks-1+(i===499?2:0),i,"z");
+  const late=await send(await pack(slow,"Late"));
+  assert.equal(late.status,200);
+  assert.deepEqual([late.body.improved,late.body.full,late.body.id],[false,500,undefined]);
+  const kept=(await send(await pack(fast,"Quick"))).body;
+  assert.deepEqual([kept.rank,kept.improved],[500,true]);
+  assert.equal((await call("/run/"+kept.id)).status,200);
+  assert.equal((await call("/board?mode=turnpp")).body.drivers,500);
+});
+
 test("made-up times, nameless and broken runs are refused",async()=>{
   const {call,send}=setup();
   const lie=await send(await pack({...slow,bestTicks:slow.bestTicks-600},"Liar"));

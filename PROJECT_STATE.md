@@ -1,6 +1,6 @@
 # PROJECT_STATE: GOPsRally
 
-Updated: 2026-12-17 · Rules: `AGENTS.md`
+Updated: 2026-12-22 · Rules: `AGENTS.md`
 
 ## What it is
 
@@ -8,6 +8,7 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Current code
 
+- `v07/` is the visual overhaul on top of 0.6 (Teemu 2026-12-21), awaiting Codi's review. Simulation files are byte-identical to `v06/` (tested); everything new is drawing: `renderer`, `shaders`, `land`, `scenery`, `props`, `car`, `textures`, `views`, `dust`. All assets are generated in code. Cameras: CLASSIC (unchanged) and CHASE. `v07/README.md` lists files and checks, including `budget.mjs`.
 - `v06/` is the separate Rally Feel experiment. Same physics and replay format as 0.5, separate local records, slip-driven tracks and dust, speed zoom and opt-in Web Audio. Run the same checks below with `v06` substituted for `v05-showcase`.
 
 - `v05-showcase/` is the live game and is self-contained (`README.md` there documents rules and checks): `circuit.mjs` (2.2 km track: two jumps, chicane, hairpin), `drive.mjs`/`contact.mjs`/`turnpp.mjs`/`surface.mjs` (physics), `race.mjs`, `replay.mjs`, `renderer.mjs`, `scenery.mjs`, `preview.mjs` (`PUBLIC_URL`).
@@ -20,6 +21,7 @@ Two-thumb controls LEFT·BRAKE·RIGHT (#36/#37); no checkpoints, a lap counts wh
 
 ## Known issues
 
+- v07 frame rate, start-up time and heat are not measured on a real phone yet: the container only has a software GPU.
 - Replay verification needs identical floating point across browsers: Chromium tested, Safari/iPhone not.
 - Many old draft PRs (#27–#33 experiments, RoadLab chain) remain open.
 
@@ -29,4 +31,4 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 
 ## Next
 
-Safari/iPhone replay determinism check; community board if Teemu wants it.
+v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check; community board if Teemu wants it.

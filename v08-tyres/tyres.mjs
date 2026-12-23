@@ -17,14 +17,16 @@ export const TYRES={
   share:.6,            // grip grows with load to this power: twice the load, 1.5 times the grip
   loadCap:2.4,         // a landing spike never gives more than this many static loads
   loadTime:.035,       // s, contact patch settling
+  letGo:.07,           // s, grip fades over a small hop instead of cutting out
   peak:.15,rearPeak:.36, // slip angle of best grip (rad); the wider rear one is the drift
   slide:.82,           // share of grip left in a full slide
-  rear:1.12,           // rear tyres hold a little more, so the limit is a mild push
+  rear:1.2,            // rear tyres hold a little more, so the limit is a mild push
   throttle:17,frontDrive:.45,
-  brake:32.3,frontBrake:.68,reverse:7,
+  brake:32.3,frontBrake:.68,reverse:7,pedalRate:22,steerFirst:.6,
   inertia:2,           // yaw inertia per mass, m²
-  steerRate:26,lock:.62,caster:.55,
-  air:6,airAlign:12,   // 1/s and 1/s²: air flow straightens a flying car, buttons do nothing
+  steerRate:26,lock:.62,caster:.55,held:.8,
+  airReach:.3,         // rad: a held button points the nose of a flying car this far off its path
+  air:6,airAlign:12,   // 1/s and 1/s²: air flow straightens a flying car
   damping:5            // 1/s, scaled by the load on the tyres
 };
 // Share of gravel grip, and rolling loss in m/s² with all four wheels on it.
@@ -52,17 +54,23 @@ export function stepTyres(state,input,dt,body){
   const rolling=clamp((forward-2)/6,0,1);
   const drift=Math.atan2(lateral+state.yawRate*WHEELS[2][1],Math.max(3,Math.abs(forward)));
   const reach=T.lock+(T.peak*1.05-T.lock)*rolling;
-  const angle=clamp(drift*T.caster*rolling+state.steer*reach*(forward<-.3?-1:1),-T.lock,T.lock);
+  // A held button gets its full slip angle on top of any slide, also when countersteering.
+  const follow=T.caster+(T.held-T.caster)*Math.abs(state.steer);
+  const angle=clamp(drift*follow*rolling+state.steer*reach*(forward<-.3?-1:1),-T.lock,T.lock);
   const c=Math.cos(angle),s=Math.sin(angle);
-  const settle=1-Math.exp(-dt/T.loadTime);
+  const fade=1-Math.exp(-dt/T.letGo),settle=1-Math.exp(-dt/T.loadTime);
   let along=0,side=0,moment=0,press=0,hillX=0,hillZ=0,used=0;
   const braking=Boolean(input.brake);
-  const ask=braking?(forward>-T.reverse?-T.brake:0):T.throttle;
-  const frontShare=braking?T.frontBrake:T.frontDrive;
+  // The pedal moves in about a tenth of a second, so a tap of the brake does not jerk the grip.
+  body.pedal+=(Number(braking)-body.pedal)*(1-Math.exp(-dt*T.pedalRate));
+  const ask=T.throttle+((forward>-T.reverse?-T.brake:0)-T.throttle)*body.pedal;
+  const frontShare=T.frontDrive+(T.frontBrake-T.frontDrive)*body.pedal;
   for(let i=0;i<4;i++){
     const wheel=wheels[i],right=WHEELS[i][0],ahead=WHEELS[i][1],front=ahead>0;
-    // A tyre off the ground has no grip at all; one that lands builds it up.
-    wheel.press=wheel.load>0?wheel.press+(Math.min(wheel.load/WHEEL_LOAD,T.loadCap)-wheel.press)*settle:0;
+    // Grip builds up on landing and fades when a wheel lifts. Bumps unload a
+    // wheel for a few steps at a time: an instant cut there makes steering stutter.
+    wheel.press+=(Math.min(wheel.load/WHEEL_LOAD,T.loadCap)-wheel.press)*(wheel.load>0?settle:fade);
+    if(wheel.press<.01)wheel.press=0;
     const n=wheel.press;
     if(n<=0){wheel.use=0;continue;}
     press+=n;
@@ -74,7 +82,11 @@ export function stepTyres(state,input,dt,body){
     let y=-slipCurve(Math.atan2(ws,Math.max(3,Math.abs(wl))),front?T.peak:T.rearPeak);
     let x=ask*(front?frontShare:1-frontShare)/2/(limit*T.lengthwise);
     const sum=Math.hypot(x,y);
-    if(sum>1){x/=sum;y/=sum;}
+    if(sum>1){
+      // Over the limit the button keeps steering first and the brake takes what is left.
+      y/=Math.pow(sum,T.steerFirst);
+      x=Math.sign(x)*Math.min(Math.abs(x),Math.sqrt(Math.max(0,1-y*y)));
+    }
     wheel.use=Math.min(1,sum);used=Math.max(used,sum);
     let fl=x*limit*T.lengthwise,fs=y*limit;
     fl-=ground[1]/4*Math.min(n,1.5)*clamp(wl/2,-1,1);
@@ -89,7 +101,7 @@ export function stepTyres(state,input,dt,body){
   state.yawRate*=Math.exp(-dt*T.damping*contact*(1-.7*Math.abs(state.steer)));
   if(contact<1&&forward>0){
     const drifting=Math.atan2(lateral,Math.max(3,forward)),fly=1-contact;
-    state.yawRate+=(T.airAlign*clamp(drifting,-.6,.6)-T.air*state.yawRate)*fly*dt;
+    state.yawRate+=(T.airAlign*clamp(drifting+state.steer*T.airReach,-.6,.6)-T.air*state.yawRate)*fly*dt;
   }
   state.yawRate=clamp(state.yawRate,-3,3);
   const heading=state.theta+state.yawRate*dt;

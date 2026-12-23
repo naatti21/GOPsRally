@@ -22,9 +22,10 @@ const go=(start,seconds,input,watch)=>{
   return drive;
 };
 // One tyre step with chosen wheel loads, on flat gravel unless told otherwise.
-function push(loads,{input={},vx=0,vz=30,material=["road","road","road","road"],yawRate=0,steps=30}={}){
+function push(loads,{input={},press=null,vx=0,vz=30,material=["road","road","road","road"],yawRate=0,steps=30}={}){
   const state={x:0,z:0,theta:0,vx,vz,speed:Math.hypot(vx,vz),steer:0,yawRate,traction:1,sideAccel:0};
   const body=createContact({sample:(x,z,o={})=>Object.assign(o,{y:0,gx:0,gz:0,material:"road"})},state);
+  if(press!==null)body.wheels.forEach(w=>{w.press=press;});
   // Hold the motion so only the force is measured.
   for(let i=0;i<steps;i++){
     body.wheels.forEach((w,k)=>{w.load=loads[k]*2280.825;w.material=material[k];w.gx=w.gz=0;});
@@ -53,7 +54,7 @@ test("grip follows the load of each wheel and an unloaded wheel gives none",()=>
   assert(Math.abs(light.side)<Math.abs(even.side)&&Math.abs(heavy.side)>Math.abs(even.side));
   assert(Math.abs(heavy.side)<2*Math.abs(even.side),"grip grows slower than load");
   assert(Math.abs(push([.2,1.8,.2,1.8],{vx:4}).side)<Math.abs(even.side),"uneven load costs grip");
-  const none=push([0,0,0,0],{vx:4,input:{right:true,brake:true}});
+  const none=push([0,0,0,0],{vx:4,press:0});
   assert.deepEqual([none.long,none.side],[0,0]);
   assert(Math.abs(none.spin)<.02,"only the air flow turns it");
   // Weight on the nose swings the car into the slide, weight on the tail holds it straight.
@@ -90,15 +91,51 @@ test("braking in a held corner turns the nose in without spinning the car",()=>{
   assert(drive.body.pushLong<-15);
 });
 
-test("no tyre force in the air and grip builds up after landing",()=>{
-  let flights=0,down=0,previous=false,yaw=0;
-  go({s:circuit.crest-70,speed:52},3,(t,d)=>({right:d.body.contacts===0,brake:d.body.contacts===0}),d=>{
-    const air=d.body.contacts===0;
-    if(air&&previous){assert.equal(d.body.pushSide,0);assert.equal(d.body.pushLong,0);assert(Math.abs(d.state.yawRate)<=Math.abs(yaw)+.02,"buttons do not steer in flight");flights++;}
-    if(!air&&previous){down++;assert(d.body.wheels.every(w=>w.press<TYRES.loadCap*.6),"no full grip in the first step");}
-    previous=air;yaw=d.state.yawRate;
+test("grip fades over a small hop, is gone in a real jump and builds up after landing",()=>{
+  const hop=push([0,0,0,0],{vx:4,press:1,steps:4}),jump=push([0,0,0,0],{vx:4,press:1,steps:60});
+  assert(Math.abs(hop.side)>8,"a 33 ms hop keeps some steering");
+  assert(jump.long===0&&jump.side===0,`${jump.long} ${jump.side}`);
+  let down=0,previous=false;
+  go({s:circuit.crest-70,speed:52},4,()=>({}),d=>{
+    const air=d.body.contacts===0&&d.body.airTime>.4;
+    if(d.body.contacts>0&&previous){down++;assert(d.body.wheels.every(w=>w.press<TYRES.loadCap*.6),"no full grip in the first step");previous=false;}
+    if(air)previous=true;
   });
-  assert(flights>60&&down>0);
+  assert(down>0);
+});
+
+test("a button points the nose in flight but never swings the car round",()=>{
+  let most=0,yaw=0;
+  go({s:circuit.crest-70,speed:52},2.6,(t,d)=>({right:d.body.airborne}),d=>{
+    if(d.body.airTime>.5){most=Math.max(most,Math.abs(slip(d.state)));yaw=Math.max(yaw,d.state.yawRate);}
+  });
+  assert(yaw>.15,`turns ${yaw}`);assert(most<TYRES.airReach+.1,`slip ${most}`);
+});
+
+test("steering never goes dead or jerks while a button is held on the ground",()=>{
+  // Regression for the first phone test (2026-12-23): short load dips and brake taps cut the side grip at once.
+  for(const seed of [101,102,103]){
+    const race=createRace(surface,null,true),queue=[];
+    let noise=seed*7919+1,now={},held=0,last=0,old=0,jerks=0,dead=0,longest=0;
+    const random=()=>(noise=(noise*48271)%2147483647)/2147483647-.5;
+    for(let t=0;t<120*100;t++){
+      const {state,body}=race.drive;
+      if(t%10===0){
+        queue.push(driver(surface,{...state,theta:state.theta+random()*.09,speed:state.speed*(1+random()*.12)},20,14)??{});
+        if(queue.length>2)now=queue.shift();
+      }
+      const dir=Number(!!now.right)-Number(!!now.left),path=Math.atan2(state.vx,state.vz);
+      held=dir&&dir===last?held+1:0;last=dir;
+      stepRace(surface,race,now);
+      if(held>24&&state.speed>8&&body.contacts){
+        if(Math.abs(state.sideAccel-old)>5)jerks++;
+        dead=wrap(Math.atan2(state.vx,state.vz)-path)*120*dir<.05?dead+1:0;longest=Math.max(longest,dead);
+      }else dead=0;
+      old=state.sideAccel;
+    }
+    assert(jerks<20,`${jerks} jerks`);
+    assert(longest*DT<.1,`no turn for ${longest*DT} s`);
+  }
 });
 
 test("standing still, reversing, grass starts and sideways slides stay finite and calm",()=>{

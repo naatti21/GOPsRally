@@ -37,7 +37,7 @@ export function createContact(surface,state) {
   const body={y:(h?.y ?? 0)+RESTING_Y,vy:(h?.gx ?? 0)*state.vx+(h?.gz ?? 0)*state.vz,
     pitch:-Math.atan(forward),roll:Math.atan(across),pitchV:0,rollV:0,
     wheels:WHEELS.map(()=>({x:0,y:0,z:0,load:WHEEL_LOAD,press:1,use:0,gx:0,gz:0,material:"road"})),
-    pushLong:0,pushSide:0,
+    pushLong:0,pushSide:0,pedal:0,
     contacts:4,grip:1,airborne:false,airTime:0,maxAirTime:0,takeoffs:0,landings:0,
     tyreGap:0,bodyClearance:RESTING_Y+BODY_FLOOR,rideClearance:0,peakTyreGap:0};
   measure(surface,state,body);

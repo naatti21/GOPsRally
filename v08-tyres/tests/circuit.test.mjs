@@ -168,7 +168,7 @@ test("arcade top 10 keeps the ten fastest with initials, per mode",()=>{
   assert.deepEqual(readBoard(storage,true),[]);
   values.set("gops.tyrelab08.ridge.v1.contact","50.03");
   assert.equal(readBest(storage,false),null,"old course record is ignored");
-  values.set("gops.tyrelab08.ridge.top10.v2.contact","{bad");
+  values.set("gops.tyrelab08.ridge.top10.v3.contact","{bad");
   assert.deepEqual(readBoard(storage,false),[]);
   const denied={getItem(){throw Error();},setItem(){throw Error();}};
   assert.deepEqual(readBoard(denied,false),[]);
@@ -204,8 +204,8 @@ test("TYRES drives the same course and keeps a separate record",()=>{
   assert.equal(race.tyres,true);
 });
 
-test("neither mode steers in flight",()=>{
-  for(const tyres of [false,true]){
+test("Contact does not steer in flight",()=>{
+  for(const tyres of [false]){
     const a=createDrive(surface,{s:circuit.crest-62,speed:48});
     for(let i=0;i<300&&!a.body.airborne;i++)stepDrive(surface,a,{},undefined,true,false,tyres);
     const b=structuredClone(a.state),body=structuredClone(a.body),twin={...a,state:b,body};

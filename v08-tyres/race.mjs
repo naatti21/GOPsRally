@@ -21,8 +21,8 @@ export const COVERAGE=.8;
 const MAX_STEP=4;
 // v2 is the one-lap course with the chicane, hairpin and second kicker.
 // Times from the v1 three-lap course are not comparable and stay unread.
-const bestKey=tyres=>"gops.tyrelab08.ridge.v3."+(tyres?"tyres":"contact");
-const boardKey=tyres=>"gops.tyrelab08.ridge.top10.v3."+(tyres?"tyres":"contact");
+const bestKey=tyres=>"gops.tyrelab08.ridge.v2."+(tyres?"tyres":"contact");
+const boardKey=tyres=>"gops.tyrelab08.ridge.top10.v2."+(tyres?"tyres":"contact");
 
 export function readBest(storage,tyres=false) {
   try {

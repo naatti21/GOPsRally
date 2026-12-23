@@ -5,7 +5,7 @@
 import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS,SESSION_TICKS} from "./race.mjs";
 
 // 0.7 and its shared list refuse this number, so experiment runs never land there.
-const VERSION=109;
+const VERSION=108;
 // The longest session a lap can count in; also caps the work a code can
 // cause (about two seconds of re-driving on a phone).
 export const MAX_TICKS=SESSION_TICKS;

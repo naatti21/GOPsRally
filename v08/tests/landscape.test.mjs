@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {TRACKS,courseTrack} from "../tracks.mjs";
-import {THEMES} from "../themes.mjs";
-import {createSurface,ROAD_HALF} from "../surface.mjs";
-import {createLand,HALF,CENTER} from "../land.mjs";
+import {TRACKS} from "../tracks.mjs";
+import {createCourse} from "../course.mjs";
+import {ROAD_HALF} from "../surface.mjs";
+import {HALF,CENTER} from "../land.mjs";
 import {dressCourse} from "../scenery.mjs";
 import {buildProps} from "../props.mjs";
 import {createRace,stepRace} from "../race.mjs";
@@ -11,15 +11,12 @@ import {createViews} from "../views.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
 const props=buildProps();
-const scenes=TRACKS.flatMap(({id})=>[false,true].map(reverse=>{
-  const surface=createSurface(courseTrack(id,reverse)),land=createLand(surface,THEMES[id]);
-  return {id,reverse,surface,land,lists:dressCourse(surface,land).lists};
-}));
+const scenes=TRACKS.flatMap(({id})=>[false,true].map(reverse=>createCourse(id,reverse)));
 
 test("drawn ground equals the physics surface wherever the road is driven",()=>{
   for(const {surface,land} of scenes)for(let s=0;s<surface.lap;s+=3)for(const lat of [-ROAD_HALF,0,ROAD_HALF]){
     const p=surface.sampleRoad(s,lat);
-    assert.equal(land.relief(p.x,p.z),0);
+    if(!p.deck)assert.equal(land.relief(p.x,p.z),0);
   }
 });
 
@@ -35,8 +32,10 @@ test("no scenery on the road or in the water; only the start arch spans the road
       assert([o.x,o.y,o.z,o.scale].every(Number.isFinite),name);
       if(name==="arch"||name==="pebbles")continue;
       const d=land.distance(o.x,o.z);
+      // Only what lines the lower road may stand below a bridge.
+      if(land.clearance(o.x,o.z)<ROAD_HALF)assert(["marker","tape","tuft","grass","board","fan","fanCheer"].includes(name),`${id} ${name} on a bridge`);
       assert(d>ROAD_HALF+.6,`${id} ${name} ${d.toFixed(1)} m from the centre line`);
-      if(["barn","villa","cottage","shed","logs","van"].includes(name))
+      if(["barn","villa","cottage","shed","logs","van","camper","caravan","parked"].includes(name))
         // Gravel Ridge has a boat shed on the shore.
         assert(d>13&&(id==="ridge"||land.lakeAt(o.x,o.z)<-3),`${id} ${name} at ${o.x.toFixed()},${o.z.toFixed()}: ${d.toFixed(1)} m`);
     }
@@ -55,7 +54,7 @@ test("scenery is deterministic, and buildings stand in the same place both ways"
 test("the camera reads the drive but never changes it",()=>{
   const {surface}=scenes[2];
   const run=watch=>{
-    const race=createRace(surface,null,true),views=createViews(),ground={car:0,eye:()=>0};
+    const race=createRace(surface),views=createViews(),ground={car:0,duck:.5,eye:()=>0};
     for(let i=0;i<1500;i++){
       stepRace(surface,race,raceButtons(surface,race.drive.state));
       if(!watch)continue;

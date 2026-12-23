@@ -1,3 +1,4 @@
+import {createTerrain} from "./terrain.mjs";
 // RoadLab row strips, with shoulders and grass sharing the exact boundary vertices.
 // Every vertex is rounded once to the precision uploaded to WebGL.
 export const ROAD_HALF = 9.5;
@@ -9,6 +10,8 @@ export const CREST_S = 175;
 export const LAP = 2 * STRAIGHT + 2 * Math.PI * RADIUS;
 export const FINISH_S = 34;
 const LIMIT = 8000;
+// How far below a deck something may be and still count as standing on it.
+const DECK_DEPTH = 2.4;
 const STEP = .8;
 const CELL = 16;
 const offsets = [-52,-38,-26,-18,-14,-12,-9.5,-3.6,0,3.6,9.5,12,14,18,26,38,52];
@@ -47,27 +50,34 @@ function relief(s) {
   return {height:crest+rise+4.6*bankWeight,bank:-.235*bankWeight};
 }
 
-function rowAt(s,track) {
+function rowAt(s,track,terrain) {
   const {x,z,theta,curve} = track.centerline(s);
   const {height,bank} = track.relief(s);
   const dx = Math.cos(theta), dz = -Math.sin(theta);
+  const deck = Boolean(track.bridges?.some(([from,to])=>s>=from&&s<=to));
   const vertices = track.offsets.map(lateral => {
     const d = Math.abs(lateral);
     let y = height + bank*lateral;
     if (d > SHOULDER) {
       const side = Math.sign(lateral);
       const edge = height+bank*side*SHOULDER, slope=bank*side;
-      // On the descending side shorten the tail enough to end at zero
-      // without overshooting below the flat infield.
-      const span=track.offsets.at(-1)-SHOULDER;
-      const run=slope<0 ? Math.min(span,2.9*edge/-slope) : span;
-      const t=clamp((d-SHOULDER)/run,0,1);
-      // Hermite to the surrounding flat ground, matching the shoulder slope.
-      y = (1-t)**2 * ((1+2*t)*edge+t*run*slope);
+      if (terrain) {
+        // Ease from the shoulder to the land that surrounds the course.
+        const t=smooth((d-SHOULDER)/(track.offsets.at(-1)-SHOULDER));
+        y=(edge+slope*(d-SHOULDER)*(1-t))*(1-t)+terrain.height(x+dx*lateral,z+dz*lateral)*t;
+      } else {
+        // On the descending side shorten the tail enough to end at zero
+        // without overshooting below the flat infield.
+        const span=track.offsets.at(-1)-SHOULDER;
+        const run=slope<0 ? Math.min(span,2.9*edge/-slope) : span;
+        const t=clamp((d-SHOULDER)/run,0,1);
+        // Hermite to the surrounding flat ground, matching the shoulder slope.
+        y = (1-t)**2 * ((1+2*t)*edge+t*run*slope);
+      }
     }
     return {x:Math.fround(x+dx*lateral),y:Math.fround(y),z:Math.fround(z+dz*lateral),lateral};
   });
-  return {s,x,z,theta,curve,bank,height,vertices};
+  return {s,x,z,theta,curve,bank,height,vertices,deck};
 }
 
 const roadLab = {lap:LAP,finish:FINISH_S,step:STEP,offsets,centerline,relief};
@@ -77,12 +87,15 @@ export function createSurface(track=roadLab) {
   const widths=track.offsets;
   const wrap=s=>wrapDistance(s,lap);
   const count = Math.ceil(lap/step);
-  const rows = Array.from({length:count}, (_,i) => rowAt(i*lap/count,track));
+  const terrain = track.rolling ? createTerrain(track) : null;
+  const rows = Array.from({length:count}, (_,i) => rowAt(i*lap/count,track,terrain));
   const colors=widths.slice(1).map((right,i)=>{
     const mid=(right+widths[i])/2;
     const reference=mid*(Math.abs(mid)>SHOULDER ? GRASS_EDGE/widths.at(-1) : 1);
     return palette[offsets.findIndex(n=>n>reference)-1];
   });
+  // Bridges are a second layer over the land: only as wide as the road.
+  const decks = rows.filter(row=>row.deck);
   const triangles = [];
   const grid = new Map();
 
@@ -102,7 +115,7 @@ export function createSurface(track=roadLab) {
       color=color.map(value=>value*shade);
     }
     const t = {a,b,c,ux,uz,vx,vz,inv:1/det,gx,gz,nx:-gx*normalScale,ny:normalScale,nz:-gz*normalScale,
-      band,row,next,color};
+      band,row,next,color,deck:Boolean(row&&(row.deck||next.deck))};
     triangles.push(t);
     if (!row) return t;
     for (let x=Math.floor(Math.min(a.x,b.x,c.x)/CELL);x<=Math.floor(Math.max(a.x,b.x,c.x)/CELL);x++) {
@@ -124,7 +137,9 @@ export function createSurface(track=roadLab) {
 
   for (let i=0;i<rows.length;i++) {
     const row=rows[i], next=rows[(i+1)%rows.length];
+    const deck=row.deck||next.deck;
     for (let band=0;band<widths.length-1;band++) {
+      if(deck&&(widths[band]<-SHOULDER||widths[band+1]>SHOULDER))continue;
       const a=row.vertices[band], b=row.vertices[band+1];
       const c=next.vertices[band+1], d=next.vertices[band];
       triangle(a,c,b,band,row,next);
@@ -132,28 +147,49 @@ export function createSurface(track=roadLab) {
     }
   }
 
-  function sample(x,z,out={}) {
+  function fill(out,t,x,z,u,v) {
+    const dx=x-t.a.x, dz=z-t.a.z;
+    const nextWeight = t.c === t.row.vertices[t.band+1] ? u : u+v;
+    out.x=x; out.z=z; out.y=t.a.y+dx*t.gx+dz*t.gz;
+    out.nx=t.nx; out.ny=t.ny; out.nz=t.nz;
+    out.gx=t.gx; out.gz=t.gz;
+    out.lateral=t.a.lateral*(1-u-v)+t.b.lateral*u+t.c.lateral*v;
+    out.s=wrap(t.row.s+nextWeight*lap/count);
+    out.bank=t.row.bank+(t.next.bank-t.row.bank)*nextWeight;
+    out.curve=t.row.curve;
+    out.theta=t.row.theta;
+    out.deck=t.deck;
+    out.material=Math.abs(out.lateral)<=ROAD_HALF ? "road" :
+      Math.abs(out.lateral)<=SHOULDER ? "shoulder" : "grass";
+    return out;
+  }
+  // from: the height of whatever is asking. A bridge deck counts only for
+  // something that is on or above it; without a height the land answers.
+  function sample(x,z,out={},from=-Infinity) {
     const bin = grid.get(Math.floor(x/CELL)*2048+Math.floor(z/CELL));
+    let best=null, bestU=0, bestV=0, nearest=Infinity;
     if (bin) for (const t of bin) {
       const dx=x-t.a.x, dz=z-t.a.z;
       const u=(dx*t.vz-dz*t.vx)*t.inv;
       const v=(t.ux*dz-t.uz*dx)*t.inv;
       if (u < -1e-7 || v < -1e-7 || u+v > 1+1e-7) continue;
-      const nextWeight = t.c === t.row.vertices[t.band+1] ? u : u+v;
-      out.x=x; out.z=z; out.y=t.a.y+dx*t.gx+dz*t.gz;
-      out.nx=t.nx; out.ny=t.ny; out.nz=t.nz;
-      out.gx=t.gx; out.gz=t.gz;
-      out.lateral=t.a.lateral*(1-u-v)+t.b.lateral*u+t.c.lateral*v;
-      out.s=wrap(t.row.s+nextWeight*lap/count);
-      out.bank=t.row.bank+(t.next.bank-t.row.bank)*nextWeight;
-      out.curve=t.row.curve;
-      out.theta=t.row.theta;
-      out.material=Math.abs(out.lateral)<=ROAD_HALF ? "road" :
-        Math.abs(out.lateral)<=SHOULDER ? "shoulder" : "grass";
-      return out;
+      if (!decks.length) return fill(out,t,x,z,u,v);
+      if (t.deck) {
+        if (from < t.a.y+dx*t.gx+dz*t.gz-DECK_DEPTH) continue;
+        return fill(out,t,x,z,u,v);
+      }
+      // Where two banks of the course meet, the nearer road decides.
+      const lateral=Math.abs(t.a.lateral*(1-u-v)+t.b.lateral*u+t.c.lateral*v);
+      if (lateral<nearest) {nearest=lateral;best=t;bestU=u;bestV=v;}
     }
+    if (best) return fill(out,best,x,z,bestU,bestV);
     if (Math.abs(x)>LIMIT || Math.abs(z)>LIMIT) return null;
-    Object.assign(out,{x,z,y:0,nx:0,ny:1,nz:0,gx:0,gz:0,lateral:Infinity,s:null,bank:0,curve:0,theta:0,material:"grass"});
+    Object.assign(out,{x,z,y:0,nx:0,ny:1,nz:0,gx:0,gz:0,lateral:Infinity,s:null,bank:0,curve:0,theta:0,deck:false,material:"grass"});
+    if (terrain) {
+      terrain.slope(x,z,out);
+      const scale=1/Math.hypot(out.gx,1,out.gz);
+      out.nx=-out.gx*scale;out.ny=scale;out.nz=-out.gz*scale;
+    }
     return out;
   }
 
@@ -171,7 +207,7 @@ export function createSurface(track=roadLab) {
     const p=a.vertices[band], q=a.vertices[band+1], r=b.vertices[band+1], u=b.vertices[band];
     const blend = key => t>=f ? p[key]*(1-t)+q[key]*(t-f)+r[key]*f
       : p[key]*(1-f)+u[key]*(f-t)+r[key]*t;
-    const hit=sample(blend("x"),blend("z"));
+    const hit=sample(blend("x"),blend("z"),{},blend("y"));
     const {theta}=track.centerline(wrap(s));
     const fx=Math.sin(theta), fz=Math.cos(theta), rx=fz, rz=-fx;
     const unit=(x,y,z)=>{const m=Math.hypot(x,y,z);return [x/m,y/m,z/m];};
@@ -179,5 +215,5 @@ export function createSurface(track=roadLab) {
       normal:[hit.nx,hit.ny,hit.nz], tangent:unit(fx,hit.gx*fx+hit.gz*fz,fz),
       lateralDirection:unit(rx,hit.gx*rx+hit.gz*rz,rz)};
   }
-  return {track,rows,triangles,sample,sampleRoad,groundAt,lap,finish};
+  return {track,terrain,decks,solids:null,rows,triangles,sample,sampleRoad,groundAt,lap,finish};
 }

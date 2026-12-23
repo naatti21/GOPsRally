@@ -1,22 +1,17 @@
 import {PLAIN} from "./ground.mjs";
-// Grounded coefficients and update order from V11.1 TURN++.
+// The 0.7 Contact handling. Coefficients and update order come from V11.1.
 export const SPEED_SCALE = .80;
 const TARGET_MPS = 195/(3.6*SPEED_SCALE);
 const AERO = (17-.015*TARGET_MPS)/(TARGET_MPS*TARGET_MPS);
-const STEERING = {yawGain:2.22,yawResponse:31,steerResponse:58,yawMax:2.58,yawReserve:57,
-  sideForce:39.2,damping:3.7,breakaway:.12,align:1};
+const TUNE = {yawGain:2.22,yawResponse:31,steerResponse:58,yawMax:2.58,yawReserve:57,
+  sideForce:39.2,damping:3.7*.95,breakaway:.13,align:1};
 const OFFROAD_FORCE = 13;
-// Contact mode lets the rear step out a touch more: a little less lateral
-// damping and a slightly earlier breakaway. TURN++ keeps V11.1 values.
-export const CONTACT_LOOSENESS = {damping:.95,breakaway:.13};
-const LOOSE = {...STEERING,damping:STEERING.damping*CONTACT_LOOSENESS.damping,
-  breakaway:CONTACT_LOOSENESS.breakaway};
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const lerp = (a,b,k) => a+(b-a)*k;
 
-export function stepTurnPP(state,input,dt,roadInfo,grip=1,loose=false) {
+export function stepHandling(state,input,dt,roadInfo,grip=1) {
   const {onRoad:road, grade, bank, curve, theta:roadHeading, tyre=PLAIN} = roadInfo;
-  const tune = loose ? LOOSE : STEERING;
+  const tune = TUNE;
   const turn = Number(Boolean(input.right))-Number(Boolean(input.left));
   state.steer=lerp(state.steer,turn,1-Math.exp(-dt*tune.steerResponse));
   let {vx,vz}=state;

@@ -21,16 +21,16 @@ await Promise.all([[390,844],[1280,800]].map(async([width,height])=>{
     await page.waitForFunction(()=>window.roadlabQA);
     report[width]=await page.evaluate(async()=>{
       const load=name=>import("./"+name);
-      const {createSurface}=await load("surface.mjs"),{TRACKS,courseTrack}=await load("tracks.mjs"),{THEMES}=await load("themes.mjs"),{createRace,stepRace}=await load("race.mjs");
+      const {createCourse}=await load("course.mjs"),{TRACKS}=await load("tracks.mjs"),{createRace,stepRace}=await load("race.mjs");
       const {raceButtons}=await load("tests/circuit-driver.mjs"),{createRenderer}=await load("renderer.mjs");
       history.replaceState(null,"","?quality=2");
       const canvas=document.createElement("canvas"),renderer=createRenderer(canvas),out={};
       const gl=canvas.getContext("webgl2"),pick=(list,q)=>list.sort((a,b)=>a-b)[Math.floor((list.length-1)*q)];
       for(const {id} of TRACKS){
-        const began=performance.now(),surface=createSurface(courseTrack(id));
-        renderer.load(surface,THEMES[id]);
+        const began=performance.now(),course=createCourse(id),{surface}=course;
+        renderer.load(course);
         const buildMs=Math.round(performance.now()-began);
-        const race=createRace(surface,null,true),vertices=[],calls=[],script=[];
+        const race=createRace(surface),vertices=[],calls=[],script=[];
         for(let frame=0;frame<400&&!race.laps.length;frame++){
           for(let i=0;i<40&&!race.laps.length;i++){
             stepRace(surface,race,raceButtons(surface,race.drive.state));

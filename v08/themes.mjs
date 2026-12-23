@@ -5,7 +5,9 @@ const FOREST=["spruceTall","spruceWide","pine"];
 const ridge={
   look:{sun:[2.62,1.72,1.00],sky:[.27,.38,.70],ground:[.24,.18,.17],fogNear:[.62,.52,.58],fogFar:[1.02,.66,.44],
     zenith:[.24,.36,.66],glow:[1.1,.55,.20],cloud:[1.25,.86,.68],cover:.52,snow:0,wet:0,dirt:[.36,.245,.155]},
-  sign:"GRAVEL RIDGE", lakeLevel:-1.15,
+  sign:"GRAVEL RIDGE",
+  // Room to run wide after the jump when driven in reverse: [from, to, lateral].
+  runoff:[[1870,1945,21]],
   sections:[
     {name:"farm",from:2120,to:335},{name:"birch",from:335,to:640},{name:"spruce",from:640,to:935},
     {name:"village",from:935,to:1190},{name:"lake",from:1190,to:1545},{name:"ridge",from:1545,to:1800},{name:"hay",from:1800,to:2120}
@@ -22,7 +24,7 @@ const ridge={
     {x:360,z:172,w:62,d:62,a:.08,crop:"meadow"},{x:-52,z:-172,w:62,d:42,a:-.12,crop:"stubble"},
     {x:10,z:-352,w:72,d:42,a:-.16,crop:"barley"},{x:-150,z:-368,w:56,d:44,a:.04,crop:"stubble"}
   ],
-  lakes:[{x:228,z:-42,rx:74,rz:62},{x:60,z:150,rx:46,rz:34}],
+  lakes:[{x:228,z:-42,rx:74,rz:62,level:-1.15},{x:60,z:150,rx:46,rz:34,level:-1.15}],
   // Farm lanes meet the stage from the yards.
   lanes:[
     [[-262,-172],[-288,-190],[-312,-206],[-352,-206]],[[-258,122],[-220,132],[-180,136],[-130,150]],
@@ -63,77 +65,88 @@ const ridge={
 const rain={
   look:{sun:[2.05,1.66,1.18],sky:[.36,.45,.62],ground:[.17,.19,.15],fogNear:[.47,.54,.60],fogFar:[.86,.82,.72],
     zenith:[.27,.36,.50],glow:[.80,.55,.28],cloud:[1.0,.95,.90],cover:.40,snow:0,wet:1,dirt:[.21,.135,.085]},
-  sign:"RAINY HOLLOW", lakeLevel:-1.15,
+  sign:"RAINY HOLLOW",
   sections:[
-    {name:"meadow",from:2165,to:560},{name:"spruce",from:560,to:950},{name:"village",from:950,to:1215},
-    {name:"hollow",from:1215,to:1490},{name:"birch",from:1490,to:1880},{name:"spruce",from:1880,to:2165}
+    {name:"meadow",from:3270,to:520},{name:"spruce",from:520,to:1270},{name:"meadow",from:1270,to:1640},
+    {name:"fell",from:1640,to:2330},{name:"birch",from:2330,to:2860},{name:"hollow",from:2860,to:3270}
   ],
   soil:{
     meadow:[[84,112,48],[104,122,56]],spruce:[[48,70,42],[64,78,44]],village:[[80,112,52],[100,118,58]],
-    hollow:[[66,78,44],[88,82,50]],birch:[[84,104,46],[108,112,52]]
+    hollow:[[66,78,44],[88,82,50]],birch:[[84,104,46],[108,112,52]],fell:[[88,96,60],[110,100,74]]
   },
   shore:[116,104,72],
-  fields:[
-    {x:40,z:-375,w:78,d:34,a:0,crop:"meadow"},{x:60,z:-215,w:84,d:46,a:.04,crop:"barley"},
-    {x:-120,z:-190,w:56,d:46,a:-.06,crop:"meadow"},{x:365,z:150,w:46,d:62,a:.05,crop:"stubble"}
-  ],
-  lakes:[{x:62,z:-62,rx:74,rz:50},{x:-15,z:238,rx:34,rz:48}],
-  lanes:[[[282,180],[306,178],[330,196],[352,232]],[[40,-302],[36,-334],[28,-352]]],
+  fields:[{x:-60,z:-392,w:84,d:42,a:0,crop:"meadow"},{x:-190,z:-232,w:52,d:34,a:.05,crop:"meadow"}],
+  lakes:[{x:162,z:-292,rx:70,rz:74,level:.2},{x:55,z:205,rx:36,rz:44,level:34}],
+  heather:{place:"fell",x:-400,z:-20,w:420,d:420},
+  lanes:[],
   yards:[
-    ["villa",{s:985,lat:24},0,8,1.5],["cottage",{s:1020,lat:-26},0,7,1.6],["villa",{s:1062,lat:25},0,8,1.4],["cottage",{s:1098,lat:-24},0,7,1.7],
-    ["shed",{s:1122,lat:24},0,4,.2],["cottage",{s:1150,lat:25},0,7,1.5],["barn",{s:150,lat:42},0,11,.4],["shed",{s:178,lat:36},0,4,1.2],
-    ["cottage",{s:2230,lat:30},0,7,1.4],["barn",{s:2010,lat:-46},0,11,.8]
+    ["villa",{s:60,lat:24},0,8,1.5],["cottage",{s:104,lat:-26},0,7,1.6],["villa",{s:140,lat:25},0,8,1.4],["cottage",{s:3440,lat:-25},0,7,1.7],
+    ["shed",{s:172,lat:-24},0,4,.2],["cottage",{s:3400,lat:26},0,7,1.5],["barn",{s:470,lat:36},0,11,.4],["shed",{s:500,lat:30},0,4,1.2],
+    ["barn",{s:1370,lat:32},0,11,1.5],["villa",{s:1430,lat:28},0,8,1.4],["shed",{s:1396,lat:-25},0,4,.8],["cottage",{s:2500,lat:28},0,7,1.4]
   ],
   jetties:[],
-  logs:[[700,20,0],[712,20.4,0],[1800,-20,0],[1960,20,0]], moose:[820,-25],
-  crowds:[[24,66,13.6,16],[1510,1568,-13.8,24],[1522,1556,13.8,14],[2066,2104,13.8,16],[1376,1424,-14.4,26],[1000,1048,14,20],[330,374,-14.2,14]],
-  banners:[["bannerA",84,-13.4],["bannerB",92,-13.4],["bannerB",560,13.6],["bannerA",568,13.6],["bannerA",1180,-13.6],["bannerB",1188,-13.6],
-    ["bannerB",1610,13.6],["bannerA",1618,13.6],["bannerA",2150,-13.6],["bannerB",2158,-13.6]],
-  fences:[[110,196,-16.5],[960,1050,-17],[1070,1140,17],[2200,2300,17]],
+  logs:[[640,20,0],[652,20.4,0],[1190,-20,0]], moose:[2900,-26],
+  // Rock cuttings (up) and drops with a guard rail (down): [from, to, side, metres].
+  cuts:[[725,812,1,8],[716,806,-1,-9],[985,1140,1,-9],[1000,1120,-1,7],[1880,1975,1,-10],[2540,2650,-1,-9],[2555,2660,1,7]],
+  overpasses:[{s:690,kind:"foot"}],
+  // Camps: [s, lateral, campers]. Parked cars: [from, to, lateral].
+  camps:[[484,-24,3],[1700,25,4],[2010,-25,5],[2280,24,3],[3060,27,2],[850,-26,2]],
+  cars:[[1300,1345,17.5],[2030,2090,18],[20,52,-18.5],[2440,2480,-17.5]],
+  things:[["turbine",1820,74],["turbine",1990,-78],["turbine",2130,64],["tower",2075,26],["tractor",455,24],["tractor",1410,-23],["tower",2960,-27]],
+  crowds:[[1665,1725,-13.8,24],[1680,1712,13.8,14],[2318,2352,-13.8,18],[826,874,-14.4,26],[1196,1240,14.4,22],[3150,3190,13.8,14],[2990,3036,14.2,20]],
+  banners:[["bannerA",84,13.4],["bannerB",92,13.4],["bannerB",1290,-13.6],["bannerA",1298,-13.6],["bannerA",1610,13.6],["bannerB",1618,13.6],
+    ["bannerB",2230,-13.6],["bannerA",2238,-13.6],["bannerA",2660,13.6],["bannerB",2668,13.6],["bannerA",3300,-13.6]],
+  fences:[[110,196,-16.5],[1300,1400,-17],[1440,1490,17],[3310,3390,17]],
   woods:{
     meadow:[.26,["birchGreen","spruceWide","birchGreen","rowan"]],spruce:[1.0,["spruceTall","spruceTall","spruceWide","pine"]],
     village:[.30,["birchGreen","rowan","birchGreen","spruceWide"]],hollow:[.72,["spruceTall","birchGreen","spruceWide","birchGreen"]],
-    birch:[.85,["birchGreen","birchGreen","birchGold","spruceWide"]]
+    birch:[.85,["birchGreen","birchGreen","birchGold","spruceWide"]],fell:[.30,["pine","spruceWide","pine","birchGold"]]
   },
   far:FOREST,
   floor:{meadow:["shrub","rock","tuft"],spruce:["stump","rockMoss","rockMoss","shrub"],village:["shrub","shrubRed","rock"],
-    hollow:["stump","rockMoss","shrub","shrub"],birch:["shrub","shrubRed","rockMoss"]},
-  grass:1, reeds:5200,
-  wires:[[[330,-60],[322,-8],[318,48],[322,104],[328,160],[326,216],[318,268],[290,322]]]
+    hollow:["stump","rockMoss","shrub","shrub"],birch:["shrub","shrubRed","rockMoss"],fell:["rock","rock","heather","heather","rockMoss"]},
+  bigRocks:"fell", grass:1, reeds:5200,
+  wires:[]
 };
 
 const frost={
   look:{sun:[2.10,1.52,1.12],sky:[.34,.47,.80],ground:[.34,.38,.50],fogNear:[.60,.68,.84],fogFar:[.98,.80,.74],
     zenith:[.22,.38,.70],glow:[1.0,.50,.28],cloud:[1.10,.88,.86],cover:.50,snow:1,wet:0,dirt:[.66,.70,.78]},
-  sign:"FROST LAKE", lakeLevel:-.10, bank:1,
+  sign:"FROST LAKE", bank:1,
   sections:[
-    {name:"farm",from:2560,to:430},{name:"birch",from:430,to:780},{name:"spruce",from:780,to:1050},
-    {name:"lake",from:1050,to:1300},{name:"fell",from:1300,to:1760},{name:"spruce",from:1760,to:2200},{name:"birch",from:2200,to:2560}
+    {name:"farm",from:3060,to:330},{name:"birch",from:330,to:680},{name:"spruce",from:680,to:940},{name:"fell",from:940,to:1690},
+    {name:"birch",from:1690,to:1930},{name:"lake",from:1930,to:2390},{name:"spruce",from:2390,to:2760},{name:"birch",from:2760,to:3060}
   ],
   soil:{
     farm:[[206,214,228],[222,226,234]],birch:[[200,208,222],[218,220,228]],spruce:[[186,198,214],[206,214,226]],
     lake:[[208,216,230],[224,228,236]],fell:[[202,208,222],[222,222,228]]
   },
   shore:[206,216,230], fields:[],
-  lakes:[], lakeNear:[{s:1165,lat:0,rx:92,rz:76}],
-  lanes:[[[-268,190],[-300,206],[-334,214]]],
+  lakes:[{x:80,z:-262,rx:215,rz:112,level:.9}],
+  lanes:[],
   yards:[
-    ["barn",{s:250,lat:-44},0,11,.4],["cottage",{s:286,lat:-34},0,7,1.2],["shed",{s:226,lat:-30},0,4,.3],["villa",{s:2585,lat:-32},0,8,1.5],
-    ["cottage",{s:1040,lat:28},0,7,1.4],["shed",{s:1024,lat:24},0,4,1.0],["cottage",{s:1290,lat:-30},0,7,1.8],["cottage",{s:2000,lat:-34},0,7,.6]
+    ["barn",{s:240,lat:-34},0,11,.4],["cottage",{s:274,lat:-30},0,7,1.2],["shed",{s:210,lat:-26},0,4,.3],["villa",{s:3140,lat:-28},0,8,1.5],
+    ["cottage",{s:1925,lat:-27},0,7,1.4],["shed",{s:1898,lat:-25},0,4,1.0],["cottage",{s:2420,lat:-28},0,7,1.8],["cottage",{s:650,lat:-28},0,7,.6],
+    ["cottage",{s:1010,lat:-27},0,7,1.3]
   ],
   jetties:[],
-  logs:[[850,20,0],[860,20.4,0],[1980,20,0],[2120,-20,0]], moose:[905,-25],
-  crowds:[[24,66,14.4,16],[84,120,-14.4,20],[1640,1690,-14.4,26],[1650,1684,14.4,14],[1130,1196,14.6,26],[1420,1468,-14.6,20],[740,790,-14.6,18]],
-  banners:[["bannerA",176,14.4],["bannerB",184,14.4],["bannerB",1096,-14.4],["bannerA",1104,-14.4],["bannerA",1560,14.4],["bannerB",1568,14.4],
-    ["bannerB",2440,-14.4],["bannerA",2448,-14.4]],
-  fences:[[200,300,18],[2590,2680,18]],
+  logs:[[570,20,0],[582,20.4,0],[2540,20,0]], moose:[905,-25],
+  cuts:[[700,860,1,-9],[725,850,-1,7],[1330,1400,-1,-8],[1690,1790,1,-9],[1700,1800,-1,7],[2650,2752,-1,8],[2640,2745,1,-8]],
+  overpasses:[{s:2590,kind:"rail"},{s:330,kind:"foot"}],
+  camps:[[95,-25,3],[985,25,4],[1110,-26,4],[1460,-26,4],[1900,25,2],[2860,26,3]],
+  cars:[[1020,1060,-18.5],[1290,1330,18.5],[24,56,19],[2410,2450,18.5]],
+  things:[["turbine",940,72],["turbine",1090,72],["turbine",1290,-70],["tower",1420,28],["snowman",70,17],["snowman",1475,-17.5],["snowman",2005,16.5],["snowman",2880,17],["tractor",226,-20]],
+  crowds:[[24,66,14.4,16],[120,162,-14.4,18],[1056,1096,14.4,24],[1400,1450,14.6,26],[2140,2196,14.6,26],[2470,2500,-14.6,18],[2770,2806,14.6,18],[430,470,-14.6,16]],
+  banners:[["bannerA",176,14.4],["bannerB",184,14.4],["bannerB",1130,14.4],["bannerA",1138,14.4],["bannerA",1660,-14.4],["bannerB",1668,-14.4],
+    ["bannerB",2060,-14.4],["bannerA",2068,-14.4],["bannerB",2350,14.4]],
+  fences:[[200,300,18],[3080,3150,18]],
   woods:{
     farm:[.28,["birchFrost","spruceWide","birchFrost","spruceTall"]],birch:[.85,["birchFrost","birchFrost","birchFrost","spruceWide"]],
-    spruce:[1.0,["spruceTall","spruceTall","spruceWide","pine"]],lake:[.42,["pine","spruceTall","birchFrost"]],fell:[.44,["pine","spruceWide","birchFrost","pine"]]
+    spruce:[1.0,["spruceTall","spruceTall","spruceWide","pine"]],lake:[.42,["pine","spruceTall","birchFrost"]],fell:[.26,["pine","spruceWide","birchFrost","pine"]]
   },
   far:FOREST,
   floor:{farm:["shrubFrost","rock"],birch:["shrubFrost","shrubFrost","rock"],spruce:["stump","rock","shrubFrost"],lake:["rock","shrubFrost"],fell:["rock","rock","shrubFrost"]},
   bigRocks:"fell", grass:.16, reeds:1500,
-  wires:[[[-330,-120],[-332,-66],[-336,-10],[-338,46],[-334,102],[-322,158]]]
+  wires:[]
 };
 export const THEMES={ridge,rain,frost};

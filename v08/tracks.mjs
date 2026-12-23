@@ -4,8 +4,8 @@ import {frost} from "./frost.mjs";
 // The number goes into replay codes: never reuse or reorder one.
 export const TRACKS=[
   {number:0,id:"ridge",name:"Gravel Ridge",words:["Gravel","Ridge"],short:"Gravel",about:"Gravel, two jumps and a hairpin",track:circuit},
-  {number:1,id:"rain",name:"Rainy Hollow",words:["Rainy","Hollow"],short:"Mixed · wet",about:"Asphalt, gravel, mud and puddles",track:rain},
-  {number:2,id:"frost",name:"Frost Lake",words:["Frost","Lake"],short:"Snow · ice",about:"Snow, icy patches and snow banks",track:frost}
+  {number:1,id:"rain",name:"Rainy Hollow",words:["Rainy","Hollow"],short:"Mixed · wet",about:"Hairpins, a viaduct, mud and puddles",track:rain},
+  {number:2,id:"frost",name:"Frost Lake",words:["Frost","Lake"],short:"Snow · ice",about:"Forest climb, open fell and lake ice",track:frost}
 ];
 export const trackById=id=>TRACKS.find(entry=>entry.id===id)??TRACKS[0];
 
@@ -14,7 +14,8 @@ export const trackById=id=>TRACKS.find(entry=>entry.id===id)??TRACKS[0];
 function reversed(track){
   const {lap}=track, back=s=>(lap-s+lap)%lap;
   return {...track,reverse:true,
-    finish:lap-track.finish, jumps:track.jumps.map(back),
+    finish:lap-track.finish, jumps:track.jumps.map(back), unders:track.unders?.map(back),
+    bridges:track.bridges?.map(([from,to])=>[lap-to,lap-from]),
     centerline(s){
       const p=track.centerline(back(s)), theta=p.theta+Math.PI;
       return {...p,theta:Math.atan2(Math.sin(theta),Math.cos(theta)),curve:-p.curve};

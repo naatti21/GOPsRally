@@ -19,10 +19,10 @@ export const COVERAGE=.8;
 // Forward movement per 1/120 s step above this is a jump between ribbon
 // parts, not driving, so it adds no coverage.
 const MAX_STEP=4;
-// Every course, direction and mode has its own record and list.
-export const boardId=(course,reverse,classic)=>`${course}.${reverse?"reverse":"forward"}.${classic?"turnpp":"contact"}`;
-const bestKey=id=>"gops.rally08.best.v1."+id;
-const boardKey=id=>"gops.rally08.top10.v1."+id;
+// Every course and direction has its own record and list.
+export const boardId=(course,reverse)=>`${course}.${reverse?"reverse":"forward"}`;
+const bestKey=id=>"gops.rally08.best.v2."+id;
+const boardKey=id=>"gops.rally08.top10.v2."+id;
 
 export function readBest(storage,id) {
   try {
@@ -68,9 +68,9 @@ export function addToBoard(storage,id,name,seconds,at=Date.now(),code=null) {
   return {board,rank};
 }
 
-export function createRace(surface,best=null,classic=false) {
+export function createRace(surface,best=null) {
   const safeS=surface.finish+5;
-  return {classic,drive:createDrive(surface,{s:safeS}),safeS,safeProgress:0,lastS:safeS,progress:0,
+  return {drive:createDrive(surface,{s:safeS}),safeS,safeProgress:0,lastS:safeS,progress:0,
     laps:[],lapCounts:[],lapEnds:[],lapTicks:0,best,finished:false,tape:[],tick:0};
 }
 
@@ -119,10 +119,10 @@ export function stepRace(surface,race,input,portrait=true) {
   if (race.finished) return;
   const {drive}=race;
   record(race,(input.left?1:0)|(input.right?2:0)|(input.brake?4:0));
-  stepDrive(surface,drive,input,DT,portrait,false,race.classic);
+  stepDrive(surface,drive,input,DT,portrait,false);
   race.lapTicks++;race.tick++;
   const {state}=drive;
-  const at=surface.sample(state.x,state.z,drive.scratch);
+  const at=surface.sample(state.x,state.z,drive.scratch,state.y);
   if(at?.s==null){
     if(race.tick>=SESSION_TICKS){race.finished=true;race.timedOut=true;}
     return;

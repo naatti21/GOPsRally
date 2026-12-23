@@ -1,6 +1,6 @@
 // Test driver only. Returns button states; never moves or aligns the vehicle.
 export function raceButtons(surface,state,maxSpeed=53) {
-  const at=surface.sample(state.x,state.z);
+  const at=surface.sample(state.x,state.z,{},state.y);
   if(at.s==null)throw Error("Test driver left the terrain ribbon");
   const sight=Math.max(9,state.speed*.47);
   const target=surface.sampleRoad(at.s+sight);

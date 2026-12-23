@@ -1,26 +1,33 @@
-import {closedSpline,gaussian,bump} from "./spline.mjs";
+import {closedSpline,profile,gaussian,bump} from "./spline.mjs";
 import {createGround} from "./ground.mjs";
-import {OFFSETS} from "./circuit.mjs";
-// Frost Lake: packed snow between snow banks. The road crosses a frozen bay
-// on bare ice, and shaded bends hide icy patches with a snowy line past them.
+import {HILL_OFFSETS} from "./rain.mjs";
+// Frost Lake: up through the snowy forest to an open fell, one jump on the
+// top, a corkscrew that dives under its own bridge, and a long run over the
+// frozen lake. Snow banks line the road; icy patches leave a snowy way past.
 const path=closedSpline([
-  [-280,-60],[-290,70],[-250,200],[-140,290],[0,300],[80,215],[180,205],[285,285],
-  [345,175],[250,70],[90,80],[-20,130],[-115,75],[-90,-35],[30,-60],[170,-50],
-  [280,-110],[270,-240],[150,-300],[30,-220],[-90,-190],[-160,-290],[-260,-220]
+  [-320,-120],[-325,0],[-320,120],[-260,190],[-290,290],[-190,335],[-110,250],[-20,190],[30,280],[130,330],[240,310],
+  [250,200],[250,90],[245,-10],[160,-55],[90,10],[130,95],[250,85],[345,50],[340,-80],[290,-190],[170,-215],[40,-215],
+  [-90,-220],[-130,-310],[-230,-320],[-250,-230],[-180,-130],[-90,-60],[-120,50],[-205,40],[-215,-60],[-250,-140]
 ]);
 const {lap,centerline}=path;
-const crest=1665, kicker=100, hill=2240;
+const climb=profile(lap,[[0,6],[90,7],[210,5],[330,12],[430,14],[560,24],[660,23],[760,34],[860,37],[960,47],[1060,49],[1150,46],[1240,46],
+  [1340,42],[1450,37],[1560,33],[1650,32],[1750,24],[1850,20],[1950,8],[2060,1],[2330,1],[2420,5],[2520,4],[2640,13],[2740,15],[2840,23],[2920,24],[3020,13],[3110,8]]);
+const jumps=[140,1078,2790];
+const lean=[[440,110,.09],[690,90,-.08],[960,100,.09],[1430,150,.11],[1790,90,.08],[2480,90,.09],[2870,110,-.09],[3110,70,.08]];
 export const frost={
-  lap, finish:18, step:1.45, offsets:OFFSETS, centerline, jumps:[kicker,crest], snowBanks:true,
+  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps, rolling:true, snowBanks:true,
+  // The corkscrew crosses itself at 1192 and 1624 metres; a railway goes over at 2590.
+  bridges:[[1152,1234]], unders:[330,1624,2590],
   relief(s){
-    const height=4.6*gaussian(s,crest,34)*bump(s,crest,115)+3.4*gaussian(s,kicker,28)*bump(s,kicker,95)
-      +7*gaussian(s,hill,95)*bump(s,hill,235);
-    const lean=bump(s,400,130);
-    return {height:height+1.6*lean,bank:.11*lean};
+    let height=climb(s),bank=0;
+    height+=2.6*gaussian(s,140,27)*bump(s,140,90)+2.0*gaussian(s,1078,27)*bump(s,1078,74)+2.4*gaussian(s,2790,25)*bump(s,2790,85);
+    for(const at of [560,620,1790])height+=1.1*gaussian(s,at,17)*bump(s,at,55);
+    for(const [at,reach,tilt] of lean)bank+=tilt*bump(s,at,reach);
+    return {height,bank};
   },
-  ground:createGround(lap,[[0,"snow"],[1115,"ice"],[1215,"snow"]],[
-    ["ice",300,-3.6,17,4.4],["ice",560,3.8,15,4.4],["ice",690,-4.0,13,4.0],
-    ["ice",930,4.2,14,4.2],["ice",1400,-3.8,15,4.4],["ice",1500,4.2,13,3.8],
-    ["ice",1850,3.8,16,4.4],["ice",2050,-4.0,14,4.2],["ice",2330,3.6,15,4.4],["ice",2500,-4.0,14,4.0]
+  ground:createGround(lap,[[0,"snow"],[2085,"ice"],[2325,"snow"]],[
+    ["ice",290,-3.6,16,4.4],["ice",470,3.8,14,4.2],["ice",760,-4.0,14,4.2],["ice",890,4.2,14,4.2],
+    ["ice",1330,-3.8,15,4.2],["ice",1520,3.9,14,4.2],["ice",1720,-4.0,14,4.2],["ice",1950,3.8,15,4.4],
+    ["ice",2480,-4.0,14,4.2],["ice",2660,4.0,14,4.2],["ice",2960,-3.9,14,4.2]
   ],11)
 };

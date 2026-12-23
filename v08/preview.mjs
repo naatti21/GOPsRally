@@ -1,12 +1,11 @@
 import {createSound} from "./sound.mjs";
-import { createSurface } from "./surface.mjs";
 import { DT } from "./contact.mjs";
 import { createDrive } from "./drive.mjs";
-import { SPEED_SCALE } from "./turnpp.mjs";
+import { SPEED_SCALE } from "./handling.mjs";
 import { createRenderer } from "./renderer.mjs";
 
-import {TRACKS,trackById,courseTrack} from "./tracks.mjs";
-import {THEMES} from "./themes.mjs";
+import {TRACKS,trackById} from "./tracks.mjs";
+import {createCourse} from "./course.mjs";
 import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
   addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,BOARD_SIZE} from "./race.mjs";
 import {encodeReplay,decodeReplay,createPlayer} from "./replay.mjs";
@@ -29,27 +28,15 @@ function start(renderer) {
   $("scene3d").addEventListener("webglcontextrestored",()=>location.reload());
   const params=new URLSearchParams(location.search);
   let course=trackById(params.get("track")??read(COURSE_KEY)), reverse=(params.get("way")??read(WAY_KEY))==="reverse";
-  let surface=createSurface(courseTrack(course.id,reverse));
-  renderer.load(surface,THEMES[course.id]);
+  let built=createCourse(course.id,reverse), {surface}=built;
+  renderer.load(built);
   $("loading").hidden=true;
   const telemetry=$("telemetry");
   const debug=params.get("debug")==="1", qa=params.get("qa")==="1";
   telemetry.hidden=!debug;
-  let classic=true;
-  function setMode(next){
-    classic=next;
-    $("classic").setAttribute("aria-pressed",String(classic));
-    $("contact").setAttribute("aria-pressed",String(!classic));
-    $("instruction").textContent=classic?"Constant steering authority, even over the crest.":"Tyres regain grip gradually after landing.";
-  }
-  const board=()=>boardId(course.id,reverse,classic);
+  const board=()=>boardId(course.id,reverse);
   let best=readBest(store,board());
-  for(const id of ["classic","contact"])$(id).onclick=()=>{
-    commitEntry();
-    setMode(id==="classic");
-    showRecords();
-  };
-  let race=createRace(surface,best,classic), drive=race.drive;
+  let race=createRace(surface,best), drive=race.drive;
   const entry=$("entry"), nick=$("nick");
   let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
   nick.value=cleanName(read(NICK_KEY));
@@ -60,7 +47,7 @@ function start(renderer) {
   }
   function renderBoard(){
     const list=readBoard(store,board());
-    $("board-title").textContent=`TOP ${BOARD_SIZE} · ${classicName(classic)}${reverse?" · REVERSE":""}`;
+    $("board-title").textContent=`TOP ${BOARD_SIZE} · ${course.name.toUpperCase()}${reverse?" · REVERSE":""}`;
     $("board-status").textContent=list.length?"This device only":"";
     $("board").replaceChildren(...Array.from({length:BOARD_SIZE},(_,i)=>{
       const li=document.createElement("li"), rank=document.createElement("b"), name=document.createElement("span"), time=document.createElement("time");
@@ -81,7 +68,6 @@ function start(renderer) {
       return li;
     }));
   }
-  const classicName=value=>value?"TURN++":"CONTACT";
   // Saves the run waiting for a nickname. On page exit it saves at once
   // without a code, since packing the replay is asynchronous.
   function commitEntry(leaving=false){
@@ -113,7 +99,7 @@ function start(renderer) {
     watching=createPlayer(surface,replay);
     race=watching.race;drive=race.drive;renderer.advance(drive.state,drive.body,0);
     running=true;paused=false;countdown=0;accumulator=0;lastLap=0;
-    $("replay-label").textContent="REPLAY · "+name+" · "+(replay.classic?"TURN++":"CONTACT");
+    $("replay-label").textContent="REPLAY · "+name;
     $("replay-bar").hidden=false;
     document.documentElement.classList.add("watching");
     logo.classList.add("hidden");clearInput();
@@ -123,7 +109,7 @@ function start(renderer) {
     watching=null;running=false;
     $("replay-bar").hidden=true;
     document.documentElement.classList.remove("watching");
-    race=createRace(surface,best,classic);drive=race.drive;
+    race=createRace(surface,best);drive=race.drive;
     showMenu();
     logo.classList.remove("hidden");
   }
@@ -157,9 +143,9 @@ function start(renderer) {
     // The loading card needs two frames to be on screen before the build blocks.
     $("loading").hidden=false;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    surface=createSurface(courseTrack(course.id,reverse));
-    renderer.load(surface,THEMES[course.id]);
-    race=createRace(surface,null,classic);drive=race.drive;
+    built=createCourse(course.id,reverse);surface=built.surface;
+    renderer.load(built);
+    race=createRace(surface,null);drive=race.drive;
     renderer.advance(drive.state,drive.body,0);
     drawMap();showRecords();showMenu();
     $("loading").hidden=true;opening=false;
@@ -258,9 +244,8 @@ function start(renderer) {
     startButton.replaceChildren(button,Object.assign(document.createElement("span"),{textContent:"→"}));
     restart.hidden=!showRestart;
     $("end").hidden=!showRestart||!race.laps.length;
-    for(const id of ["modes","courses","directions"])$(id).hidden=showRestart;
-    $("instruction").hidden=showRestart||Boolean(race.finished);
-    $("control-hint").hidden=$("instruction").hidden;
+    for(const id of ["courses","directions"])$(id).hidden=showRestart;
+    $("control-hint").hidden=showRestart||Boolean(race.finished);
     // Short landscape screens show the board only after a run.
     $("board-wrap").classList.toggle("on-menu",!race.finished);
     $("board-wrap").hidden=showRestart;
@@ -269,7 +254,7 @@ function start(renderer) {
   function startRace(){
     if(opening)return;
     commitEntry();screen++;highlight=-1;
-    race=createRace(surface,best,classic);drive=race.drive;renderer.advance(drive.state,drive.body,0);
+    race=createRace(surface,best);drive=race.drive;renderer.advance(drive.state,drive.body,0);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
     $("pause").textContent="PAUSE";
@@ -286,7 +271,7 @@ function start(renderer) {
       return;
     }
     const time=lap.seconds, rank=boardRank(readBoard(store,board()),time);
-    pending={board:board(),course:course.id,reverse,time,ticks:lap.ticks,classic:race.classic,tape:tapeUntil(race.tape,lap.end)};
+    pending={board:board(),course:course.id,reverse,time,ticks:lap.ticks,tape:tapeUntil(race.tape,lap.end)};
     highlight=rank;
     entry.hidden=false;
     $("entry-label").textContent=rank===0?"Your fastest yet! Nickname for the Top list":"Your nickname for the Top list";
@@ -341,12 +326,12 @@ function start(renderer) {
     $("toast").classList.toggle("show",running&&!paused&&now<lapNoticeUntil);
     $("speed").textContent=String(Math.round(state.speed*3.6*SPEED_SCALE));
     const onRoad=state.material==="road"||state.bank>0;
-    $("surface").textContent=onRoad?state.ground.toUpperCase():state.material==="grass"&&THEMES[course.id].bank?"DEEP SNOW":state.material.toUpperCase();
+    $("surface").textContent=onRoad?state.ground.toUpperCase():state.material==="grass"&&built.theme.bank?"DEEP SNOW":state.material.toUpperCase();
     $("surface").classList.toggle("offroad",!onRoad);
     const flying=body.airborne && body.tyreGap>.08;
     $("flight").hidden=!flying||paused||!running;
     if(flying)$("flight").textContent="AIR  "+body.airTime.toFixed(2)+" s   /   "+body.tyreGap.toFixed(1)+" m";
-    const message=state.material==="grass"?"Off course · Recover":classicName(classic);
+    const message=state.material==="grass"?"Off course · Recover":course.name;
     if($("message").textContent!==message)$("message").textContent=message;
     if(debug)telemetry.textContent=`Tyres ${body.contacts}/4 · body clearance ${body.bodyClearance?.toFixed(2)??"—"} m · vY ${body.vy.toFixed(2)} m/s · ${ms.toFixed(1)} ms`;
   }
@@ -413,7 +398,7 @@ function start(renderer) {
 
   if(qa)window.roadlabQA={
     reset(options){
-      race=createRace(surface,best,classic);drive=race.drive=createDrive(surface,options);lastLap=0;
+      race=createRace(surface,best);drive=race.drive=createDrive(surface,options);lastLap=0;
       running=false;paused=false;countdown=0;
       logo.classList.add("hidden");clearInput();lastHud=lastMap=-Infinity;},
     hold(){manualSimulation=true;},

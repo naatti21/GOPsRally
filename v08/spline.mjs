@@ -43,3 +43,31 @@ export function closedSpline(knots) {
 export const gaussian=(s,center,width)=>Math.exp(-(((s-center)/width)**2));
 // A compact, smooth bump, with zero value and derivative at the edges.
 export const bump=(s,center,radius)=>Math.max(0,1-((s-center)/radius)**2)**2;
+
+// A height profile through [s, height] points around the lap, smoothed so that
+// climbs roll over into crests and dips instead of folding.
+export function profile(lap,points,reach=34){
+  const n=Math.ceil(lap/2), step=lap/n;
+  let table=new Float64Array(n);
+  for(let i=0;i<n;i++){
+    const s=i*step;
+    let k=points.findIndex(p=>p[0]>s);
+    if(k<0)k=points.length;
+    const a=points[(k-1+points.length)%points.length],b=points[k%points.length];
+    const from=k===0?a[0]-lap:a[0],to=k===points.length?b[0]+lap:b[0];
+    table[i]=a[1]+(b[1]-a[1])*(s-from)/(to-from);
+  }
+  // Three moving averages are close to a Gaussian.
+  const half=Math.round(reach/2/step);
+  for(let pass=0;pass<3;pass++){
+    const next=new Float64Array(n);
+    let sum=0;
+    for(let k=-half;k<=half;k++)sum+=table[(k+n)%n];
+    for(let i=0;i<n;i++){next[i]=sum/(2*half+1);sum+=table[(i+half+1)%n]-table[(i-half+n)%n];}
+    table=next;
+  }
+  return s=>{
+    const u=((s%lap+lap)%lap)/step,i=Math.floor(u)%n,f=u-Math.floor(u);
+    return table[i]*(1-f)+table[(i+1)%n]*f;
+  };
+}

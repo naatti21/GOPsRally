@@ -1,8 +1,11 @@
 import { ROAD_HALF } from "./surface.mjs";
 import { DT, createContact, stepContact } from "./contact.mjs";
-import { stepTurnPP } from "./turnpp.mjs";
+import { stepHandling } from "./handling.mjs";
+import { stepSolids } from "./solids.mjs";
 import { PLAIN, stepTyre } from "./ground.mjs";
 
+// Bridge rails: the car slides along them and loses a little speed.
+const RAIL=8.4;
 // Snow banks line a winter road. They push the car back softly and slow it,
 // so a wide slide costs time but not the lap. A hard hit still goes through.
 const BANK_FROM=8.7, BANK_DEPTH=2.4, BANK_PUSH=36, BANK_DRAG=9;
@@ -12,16 +15,16 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function createDrive(surface,{s=surface.finish,direction=1,speed=0,lateral=0}={}) {
   const at=surface.sampleRoad(s,lateral);
   const theta=at.theta+(direction<0?Math.PI:0);
-  const state={x:at.x,z:at.z,theta,vx:Math.sin(theta)*speed,vz:Math.cos(theta)*speed,
+  const state={x:at.x,y:at.y+1,z:at.z,theta,vx:Math.sin(theta)*speed,vz:Math.cos(theta)*speed,
     speed,steer:0,yawRate:0,traction:1,sideAccel:0,lap:1,lapTime:0,best:null,safeS:s,
-    material:at.material,ground:surface.groundAt(at.s,lateral),bank:0};
+    material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0};
   return {state,body:createContact(surface,state),tyre:{...PLAIN},camera:{x:state.x,y:at.y,z:state.z},
     scratch:{},road:{},finish:surface.sampleRoad(surface.finish)};
 }
 
-export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=true,classic=false) {
+export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=true) {
   const {state,body,camera,scratch,road,finish}=drive;
-  const before=surface.sample(state.x,state.z,scratch);
+  const before=surface.sample(state.x,state.z,scratch,state.y);
   road.onRoad=Boolean(before && Math.abs(before.lateral)<ROAD_HALF+.6);
   road.theta=before?.theta??state.theta;
   road.bank=before?.bank??0; road.curve=before?.curve??0;
@@ -29,17 +32,10 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
   if (road.onRoad && Math.abs(before.lateral)<ROAD_HALF*.7 && body.grip>0) state.safeS=before.s;
   const acrossFinish=finish.tangent;
   const pre=(state.x-finish.x)*acrossFinish[0]+(state.z-finish.z)*acrossFinish[2];
-  // V11.1 uses the centreline grade over five samples each way and full
-  // planar authority. Both modes use the same wheel contacts for body pose.
-  if(classic && before?.s!=null){
-    const rows=surface.rows, n=rows.length, i=Math.round(before.s*n/surface.lap);
-    const a=rows[(i+n-5)%n], b=rows[(i+5)%n];
-    road.grade=(b.height-a.height)/Math.max(1,Math.hypot(b.x-a.x,b.z-a.z));
-  }
   stepTyre(drive.tyre,body.wheels,dt);
   road.tyre=drive.tyre;
   state.bank=0;
-  if(surface.track.snowBanks && road.onRoad && body.contacts>0){
+  if(surface.track.snowBanks && road.onRoad && !before.deck && body.contacts>0){
     const deep=clamp((Math.abs(before.lateral)-BANK_FROM)/BANK_DEPTH,0,1);
     if(deep>0){
       const push=-Math.sign(before.lateral)*BANK_PUSH*deep*dt, slow=1-BANK_DRAG*deep*dt/Math.max(9,state.speed);
@@ -48,11 +44,25 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
       state.bank=deep;
     }
   }
-  stepTurnPP(state,input,dt,road,classic?1:body.grip,!classic);
+  stepHandling(state,input,dt,road,body.grip);
+  if(before?.deck){
+    const over=Math.abs(before.lateral)-RAIL, side=Math.sign(before.lateral);
+    const rx=Math.cos(before.theta)*side, rz=-Math.sin(before.theta)*side, out=state.vx*rx+state.vz*rz;
+    if(over>0&&out>0){
+      state.vx-=rx*out*1.15;state.vz-=rz*out*1.15;
+      state.vx*=1-.9*dt;state.vz*=1-.9*dt;
+      state.x-=rx*over;state.z-=rz*over;
+      state.hit=Math.max(state.hit,Math.min(1,out/14));
+    }
+  }
+  if(surface.solids)stepSolids(surface.solids,state,body);
+  state.hit=Math.max(0,state.hit-dt*4);
   stepContact(surface,state,body,dt);
+  state.y=body.y;
   state.lapTime+=dt;
-  const after=surface.sample(state.x,state.z,scratch);
+  const after=surface.sample(state.x,state.z,scratch,state.y);
   state.material=after?.material??"grass";
+  state.deck=Boolean(after?.deck);
   state.ground=after?surface.groundAt(after.s,after.lateral):"gravel";
   const post=(state.x-finish.x)*acrossFinish[0]+(state.z-finish.z)*acrossFinish[2];
   if (trackLabLaps && after?.s!=null) {

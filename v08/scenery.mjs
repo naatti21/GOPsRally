@@ -3,13 +3,38 @@
 import {CENTER,HALF} from "./land.mjs";
 import {createRandom,noise} from "./noise.mjs";
 import {createMesh} from "./mesh.mjs";
+import {buildBridges} from "./bridges.mjs";
+
+// What stops the car: [radius, height] of upright cylinders, scaled with the
+// prop. Long things are a row of them: [radius, height, half length].
+// Anything missing here is grass, or light enough to be knocked over.
+const FIRM={
+  spruceTall:[.34,9],spruceWide:[.34,7],pine:[.34,8],birchGold:[.26,7],birchGreen:[.26,7],birchFrost:[.26,7],rowan:[.26,7],
+  rock:[.95,.95],rockMoss:[.95,.95],stump:[.42,.5],bale:[1.0,1.3],logs:[1.5,2.4,2.4],pole:[.25,9],moose:[.8,2.4],cow:[.7,1.6],
+  barn:[4.6,7,5],cottage:[3.3,5,2.6],villa:[3.5,6.5,2.7],shed:[1.9,3.5,1],van:[1.2,2.4,2],tent:[2.1,3],tentOrange:[2.1,3],
+  camper:[1.3,3,2.2],caravan:[1.2,2.5,1.4],parked:[1.0,1.5,1.3],dome:[1.3,1.2],table:[.9,.8],snowman:[.6,2.2],turbine:[.9,30],
+  tower:[2.0,11],tractor:[1.1,2.5,1],arch:null
+};
 
 export function dressCourse(surface,land){
   const {theme,beside,fieldAt,lakeAt}=land, {track}=surface;
-  const lists={}, random=createRandom(97633), solids=[];
+  const lists={}, random=createRandom(97633), solids=[], firm=[], rails=[], runoff=[];
+  for(const [from,to,lat] of theme.runoff??[])for(let s=from;s<=to;s+=8)runoff.push(land.beside(s,lat));
   const pick=list=>list[Math.floor(random()*list.length)];
   function add(type,x,z,{scale=1,angle=random()*6.283,tint=random(),sink=0,y=null}={}){
-    (lists[type]??=[]).push({x,y:(y??land.height(x,z))-sink,z,scale,angle,tint,phase:random()*6.283});
+    const body=FIRM[type];
+    // Nothing of one road's edge lands on another road below a bridge.
+    if(type!=="arch"&&type!=="pebbles"&&land.distance(x,z)<10.2)return;
+    if(body&&runoff.some(p=>Math.hypot(x-p.x,z-p.z)<13))return;
+    const base=(y??land.height(x,z))-sink;
+    (lists[type]??=[]).push({x,y:base,z,scale,angle,tint,phase:random()*6.283});
+    // Solid parts use the height the car is simulated at, not the drawn hills.
+    if(!body||land.clearance(x,z)>90)return;
+    const [r,tall,half=0]=body,steps=half?Math.max(1,Math.ceil(half/r)):0,floor=land.base(x,z);
+    for(let k=-steps;k<=steps;k++){
+      const along=steps?k/steps*half*scale:0;
+      firm.push({x:x+Math.sin(angle)*along,z:z+Math.cos(angle)*along,r:r*scale,top:floor+tall*scale,foot:floor-3});
+    }
   }
   const blocked=(x,z,r)=>solids.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+r)**2);
   function solid(type,x,z,r,options){solids.push({x,z,r});add(type,x,z,options);}
@@ -39,7 +64,46 @@ export function dressCourse(surface,land){
     ["van",44,22.5,.2,3.4],["tent",27,-20.5,0,3.2],["van",36,-22,.1,3.4]]){
     const p=beside(18+ds,lat);solid(type,p.x,p.z,r,{angle:p.theta+turn});
   }
-  {const p=ahead(surface.finish+40,0);add("arch",p.x,p.z,{angle:p.theta,y:0});}
+  {
+    const p=ahead(surface.finish+40,0),y=land.base(p.x,p.z);
+    add("arch",p.x,p.z,{angle:p.theta,y});
+    for(const side of [-1,1]){const leg=ahead(surface.finish+40,side*12.6);firm.push({x:leg.x,z:leg.z,r:.75,top:y+7,foot:y-3});}
+  }
+  // Rock faces are solid, and a guard rail stands at every drop.
+  for(const [from,to,side,rise] of theme.cuts??[]){
+    if(rise>0)for(let s=from;s<=to;s+=5.5){
+      const p=beside(s,side*(17.4+random()*1.6));
+      if(!blocked(p.x,p.z,1))solid(random()<.6?"rock":"rockMoss",p.x,p.z,2.2,{scale:2.1+random()*1.1,angle:random()*6.28,sink:.5});
+    }
+    else rails.push([from,to,side]);
+  }
+  // Rally camps: campers in a row, a fire between them and people around it.
+  for(const [s,lat,count] of theme.camps??[]){
+    const side=Math.sign(lat);
+    for(let i=0;i<count;i++){
+      const at=s+(i-(count-1)/2)*11.5,p=beside(at,lat+random()*2),caravanTurn=random()<.3;
+      if(blocked(p.x,p.z,4))continue;
+      // The awning opens towards the road.
+      solid(caravanTurn?"caravan":"camper",p.x,p.z,4.4,{angle:p.theta+(side>0?Math.PI:0)+(random()-.5)*.24});
+      const q=beside(at+5.4,lat+side*(1.5+random()*4));
+      if(!blocked(q.x,q.z,1.6))solid("dome",q.x,q.z,1.8,{scale:.95+random()*.3});
+      const f=beside(at-1+random()*2,lat-side*6.2);
+      if(land.clearance(f.x,f.z)<14)continue;
+      if(i%2===0)solid("campfire",f.x,f.z,1.2,{scale:1.1});else solid("table",f.x,f.z,1.3,{angle:p.theta+random()});
+      for(let k=0;k<4;k++){
+        const a=random()*6.28,g=[f.x+Math.cos(a)*2.1,f.z+Math.sin(a)*2.1];
+        if(land.clearance(...g)<13.6)continue;
+        add("fan",...g,{scale:1.2+random()*.2,angle:a+Math.PI/2+Math.PI});solids.push({x:g[0],z:g[1],r:.8});
+      }
+    }
+  }
+  for(const [s0,s1,lat] of theme.cars??[])for(let s=s0;s<=s1;s+=3.4){
+    const p=beside(s,lat+random()*.8);
+    if(!blocked(p.x,p.z,1.8)&&random()<.86)solid("parked",p.x,p.z,2,{angle:p.theta+Math.PI/2+(random()-.5)*.12});
+  }
+  for(const [type,s,lat] of theme.things??[]){
+    const p=beside(s,lat);solid(type,p.x,p.z,type==="tower"?4:2.4,{angle:p.theta-Math.sign(lat)*Math.PI/2+(type==="turbine"?.5:0)});
+  }
   // Timber landings and one curious moose.
   for(const [s,lat,a] of theme.logs){
     const p=beside(s,lat);solid("logs",p.x,p.z,4.6,{angle:p.theta+Math.PI/2+(a-1.5)*.08});
@@ -49,7 +113,7 @@ export function dressCourse(surface,land){
   const crowd=(s,lat,n,spread=5)=>{
     for(let i=0;i<n;i++){
       const p=beside(s+(i-(n-1)/2)*1.05+(random()-.5)*.8,lat+Math.sign(lat)*random()*spread);
-      if(land.distance(p.x,p.z)<Math.abs(lat)-.8)continue;
+      if(land.clearance(p.x,p.z)<Math.abs(lat)-.8)continue;
       add(random()<.45?"fanCheer":"fan",p.x,p.z,{scale:1.22+random()*.2,angle:p.theta-Math.sign(lat)*Math.PI/2+(random()-.5)*.7});
       solids.push({x:p.x,z:p.z,r:1});
     }
@@ -97,12 +161,12 @@ export function dressCourse(surface,land){
     if(f.crop==="barley"){
       for(let u=-f.w+1.2;u<f.w;u+=2.3)for(let v=-f.d+1;v<f.d;v+=2.1){
         const [x,z]=at(u,v);
-        if(land.distance(x,z)>84||land.distance(x,z)<13.5||Math.abs((u+f.w)%24-13)<1.7||blocked(x,z,1))continue;
+        if(land.clearance(x,z)>84||land.clearance(x,z)<13.5||Math.abs((u+f.w)%24-13)<1.7||blocked(x,z,1))continue;
         add("crop",x,z,{angle:f.a+(random()-.5)*.3,scale:.95+random()*.25});
       }
     } else for(let i=0;i<(f.crop==="stubble"?20:9);i++){
       const [x,z]=at((random()*1.7-.85)*f.w,(random()*1.7-.85)*f.d);
-      if(land.distance(x,z)<20||blocked(x,z,6)||lakeAt(x,z)>-4)continue;
+      if(land.clearance(x,z)<20||blocked(x,z,6)||lakeAt(x,z)>-4)continue;
       if(f.crop==="stubble")solid("bale",x,z,3,{scale:1.2});
       else solid("cow",x,z,3,{scale:1.25});
     }
@@ -110,7 +174,7 @@ export function dressCourse(surface,land){
   // --- Woodland and ground cover -------------------------------------------
   const step=5.6;
   for(let z=CENTER.z-HALF+20;z<CENTER.z+HALF-20;z+=step)for(let x=CENTER.x-HALF+20;x<CENTER.x+HALF-20;x+=step){
-    const px=x+random()*step,pz=z+random()*step,d=land.distance(px,pz),roll=random();
+    const px=x+random()*step,pz=z+random()*step,d=land.clearance(px,pz),roll=random();
     if(d<15.5||d>200)continue;
     const place=land.section(px+(noise(px*.03,pz*.03)-.5)*60,pz+(noise(px*.03+5,pz*.03)-.5)*60),wood=theme.woods[place];
     // Beyond the first belts everything thickens into forest.
@@ -128,27 +192,27 @@ export function dressCourse(surface,land){
     // Verge grass hugs the shoulder, taller cover further out.
     for(let k=0;k<6;k++){
       if(theme.grass<1&&random()>theme.grass)continue;
-      const lat=side*(k>1?12.6+random()*19:11.1+random()*1.7),p=beside(s+random(),lat),d=land.distance(p.x,p.z);
+      const lat=side*(k>1?12.6+random()*19:11.1+random()*1.7),p=beside(s+random(),lat),d=land.clearance(p.x,p.z);
       if(d<10.9||noise(p.x*.11,p.z*.11)<(k>1?.40:.22)||lakeAt(p.x,p.z)>-1.5||onLane(p.x,p.z,3.2)||fieldAt(p.x,p.z,1))continue;
       add("tuft",p.x,p.z,{scale:.75+random()*.65});
     }
     if(!theme.bank&&random()<.55){const p=beside(s,side*(8.6+random()*3.2));add("pebbles",p.x,p.z,{scale:.7+random()*.8});}
     if(random()<.30){
-      const p=beside(s,side*(15+random()*26)),place=land.section(p.x,p.z),d=land.distance(p.x,p.z);
+      const p=beside(s,side*(15+random()*26)),place=land.section(p.x,p.z),d=land.clearance(p.x,p.z);
       if(d<14||fieldAt(p.x,p.z,1.5)||lakeAt(p.x,p.z)>-2||onLane(p.x,p.z,4)||blocked(p.x,p.z,1.6))continue;
       const kinds=theme.floor[place];
       add(pick(kinds),p.x,p.z,{scale:.55+random()*(place===theme.bigRocks?1.3:.75),sink:.08});
     }
     if(random()<.05&&land.section(beside(s,side*20).x,beside(s,side*20).z)===theme.bigRocks){
       const p=beside(s,side*(21+random()*14));
-      if(land.distance(p.x,p.z)>19)add("rock",p.x,p.z,{scale:2+random()*1.6,sink:.3});
+      if(land.clearance(p.x,p.z)>19)add("rock",p.x,p.z,{scale:2+random()*1.6,sink:.3});
     }
   }
   for(let i=0;i<theme.reeds;i++){
     const x=CENTER.x+(random()-.5)*640,z=CENTER.z+(random()-.5)*640,l=lakeAt(x,z);
-    if(l>-1.6&&l<1.0&&land.distance(x,z)>15&&noise(x*.06,z*.06)>.40&&!blocked(x,z,1.5))add("reeds",x,z,{y:land.level+.1,scale:.8+random()*.6});
+    if(l>-1.6&&l<1.0&&land.clearance(x,z)>15&&noise(x*.06,z*.06)>.40&&!blocked(x,z,1.5))add("reeds",x,z,{y:land.water(x,z)+.1,scale:.8+random()*.6});
   }
-  // --- Power lines: one mesh with sagging wires, poles instanced ------------
+  // --- Bridges and power lines: one mesh with sagging wires, poles instanced ------------
   const wires=createMesh();
   wires.paint([.13,.13,.16]);
   for(const route of theme.wires){
@@ -168,5 +232,6 @@ export function dressCourse(surface,land){
       }
     });
   }
-  return {lists,wires};
+  buildBridges(surface,land,wires,firm,rails);
+  return {lists,fixed:wires,solids:firm};
 }

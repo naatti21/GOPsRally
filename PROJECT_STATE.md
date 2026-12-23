@@ -8,7 +8,7 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Current code
 
-- `v08/` adds courses and surfaces on top of 0.7 (Teemu 2026-12-23), a test version that is not released: Gravel Ridge, Rainy Hollow (asphalt, gravel, mud, puddles) and Frost Lake (snow, ice, snow banks), each also in reverse, CHASE camera only. `ground.mjs` holds factors on the 0.7 gravel handling; gravel is exactly 1 and tested bit for bit against `v07/`. Records per course, direction and mode stay on the device; no server access. Replay version 2 carries course and direction. `v08/README.md` lists files and checks.
+- `v08/` adds courses, surfaces and solid scenery on top of 0.7 (Teemu 2026-12-23), a test version that is not released: Gravel Ridge, Rainy Hollow (3.5 km, asphalt, gravel, mud, puddles, 59 m of climb) and Frost Lake (3.2 km, snow, ice, 49 m), each also in reverse, CHASE camera only. One handling, 0.7's CONTACT (`handling.mjs`); TURN++ is gone at Teemu's request. `ground.mjs` holds factors on that gravel handling; gravel is exactly 1 and tested bit for bit against `v07/`. `course.mjs` builds road, land and scenery together, because trees, rocks, buildings, cars, rails and bridge piers stop the car (`solids.mjs`) and so belong to the simulation and to replays: moving a prop changes old replays. Bridges are a second surface layer that answers only when the car's height is given. Records per course and direction stay on the device; no server access. Replay version 3. `v08/README.md` lists files and checks.
 - `v07/` is the visual overhaul on top of 0.6 (Teemu 2026-12-21), awaiting Codi's review. Simulation files are byte-identical to `v06/` (tested); everything new is drawing: `renderer`, `shaders`, `land`, `scenery`, `props`, `car`, `textures`, `views`, `dust`. All assets are generated in code. Cameras: CLASSIC (unchanged) and CHASE. `v07/README.md` lists files and checks, including `budget.mjs`.
 - `server/leaderboard/` is the shared Top list (Teemu 2026-12-22): Cloudflare Worker + SQLite Durable Object. It imports the `v07/` simulation and re-drives each submitted replay before listing it. `v07/community.mjs` is the client, `v07/banner.mjs` the share picture. Deployed by `.github/workflows/leaderboard.yml` once the two Cloudflare secrets exist in this repo; until then the game shows the local Top 10.
 - `v06/` is the separate Rally Feel experiment. Same physics and replay format as 0.5, separate local records, slip-driven tracks and dust, speed zoom and opt-in Web Audio. Run the same checks below with `v06` substituted for `v05-showcase`.
@@ -40,6 +40,6 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 
 ## Next
 
-Teemu drives `v08/` on his phone (feel of each surface, FPS). Then the shared list needs course and direction in `server/leaderboard` before a release.
+Teemu drives the second `v08/` (climbs, bridges, solid forest) on his phone: feel, FPS. His verdict on the first courses was "generic and boring". Then the shared list needs course and direction in `server/leaderboard` before a release.
 
 v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check. First deploy of the shared list, then the Share button on a real phone (Discord, WhatsApp).

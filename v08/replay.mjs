@@ -5,8 +5,9 @@
 import {TRACKS} from "./tracks.mjs";
 import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS,SESSION_TICKS} from "./race.mjs";
 
-// 1 was 0.5 to 0.7: one course, no surfaces. 2 adds the course and direction.
-const VERSION=2;
+// 1 was 0.5 to 0.7: one course, no surfaces. 2 was the
+// first 0.8 test. 3 has course, direction and solid scenery.
+const VERSION=3;
 // The longest session a lap can count in; also caps the work a code can
 // cause (about two seconds of re-driving on a phone).
 export const MAX_TICKS=SESSION_TICKS;
@@ -92,8 +93,8 @@ export async function decodeReplay(code){
   return {...unpackReplay(bytes),code:match[1]+match[2]};
 }
 
-function packReplay({course,reverse,classic,name,bestTicks,tape}){
-  const out=[VERSION,(classic?1:0)|(reverse?2:0),TRACKS.find(entry=>entry.id===course).number];
+function packReplay({course,reverse,name,bestTicks,tape}){
+  const out=[VERSION,reverse?1:0,TRACKS.find(entry=>entry.id===course).number];
   const nameBytes=encoder.encode(cleanName(name).trim()||"???");
   pushVarint(out,nameBytes.length);out.push(...nameBytes);
   pushVarint(out,bestTicks);
@@ -112,9 +113,9 @@ function unpackReplay(bytes){
     throw Error("Code is damaged or incomplete");
   const at={i:0};
   if(body[at.i++]!==VERSION)throw Error("Code is from another game version");
-  const flags=body[at.i++], classic=Boolean(flags&1), reverse=Boolean(flags&2), number=body[at.i++];
+  const flags=body[at.i++], reverse=flags===1, number=body[at.i++];
   const course=TRACKS.find(entry=>entry.number===number)?.id;
-  if(flags>3||!course)throw Error("Code is from another game version");
+  if(flags>1||!course)throw Error("Code is from another game version");
   const nameLength=readVarint(body,at);
   if(nameLength>64)throw Error("Bad name");
   const name=cleanName(decoder.decode(body.subarray(at.i,at.i+nameLength))).trim()||"???";
@@ -132,7 +133,7 @@ function unpackReplay(bytes){
     tape.push([value,count]);
   }
   if(at.i!==body.length)throw Error("Extra data in code");
-  return {course,reverse,classic,name,bestTicks,tape,ticks:total};
+  return {course,reverse,name,bestTicks,tape,ticks:total};
 }
 
 export function inputFor(value){
@@ -142,7 +143,7 @@ export function inputFor(value){
 // Steps a race along a tape. Returns an iterator so a viewer can play it at
 // any speed; verifyReplay runs it to the end at once.
 export function createPlayer(surface,replay){
-  const race=createRace(surface,null,replay.classic);
+  const race=createRace(surface);
   let run=0,used=0;
   return {
     race,

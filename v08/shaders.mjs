@@ -36,7 +36,7 @@ void main(){vW=aPos;vN=aNormal;vRoad=aRoad;vAway=distance(aPos,uEye);gl_Position
 
 export const groundFS=HEAD+LIGHT+CARSHADOW+WORLD+`
 in vec3 vW; in vec3 vN; in vec4 vRoad; in float vAway; out vec4 frag;
-uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; // length, finish
+uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec4 uDecks; // length, finish; bridges from, to
 void main(){
   vec2 w=vW.xz;
   vec4 broad=texture(uNoise,w*.0071), mid=texture(uNoise,w*.041);
@@ -46,6 +46,10 @@ void main(){
   vec2 light=texture(uLightMap,(w-uCenter)/(uArea.y*2.)+.5).rg;
   float edgeLight=smoothstep(uArea.y,uArea.y-20.,max(abs(w.x-uCenter.x),abs(w.y-uCenter.y)));
   light=mix(vec2(1),light,edgeLight);
+  // The light map holds the ground below a bridge, not its deck.
+  float along=vRoad.y;
+  bool deck=abs(vRoad.x)<13.&&(along>uDecks.x&&along<uDecks.y||along>uDecks.z&&along<uDecks.w);
+  if(deck)light=vec2(1);
   float cloud=mix(.62,1.,smoothstep(.30,.52,texture(uNoise,w*.0017+vec2(uTime*.0009,uTime*.0004)).a));
   float sun=light.r*cloud*carShade(vW,.004);
   vec3 n=normalize(vN);
@@ -62,6 +66,10 @@ void main(){
 
   vec4 grit=texture(uNoise,turned.yx*.21);
   albedo*=mix(.78+.44*grit.b,.93+.14*grit.b,snow);
+  // Steep land is bare rock.
+  float steep=1.-smoothstep(.66,.80,n.y+(fine.g-.5)*.16);
+  if(!deck)albedo=mix(albedo,mix(vec3(.16,.145,.135),vec3(.33,.30,.27),mid.r*.5+grit.b*.5)*(.75+.5*fine.r),steep*.85);
+  else albedo=vec3(.30,.29,.28)*(.8+.4*grit.b);
   float a=abs(vRoad.x);
   if(a<20.){
     float ragged=(mid.r-.5)*2.6+(fine.g-.5)*1.5;
@@ -69,7 +77,7 @@ void main(){
     float road=1.-smoothstep(edge-.55,edge+.35,a);
     float verge=1.-smoothstep(edge+.2,edge+2.8+mid.g*1.6,a);
     vec3 dry=mix(vec3(.15,.095,.052),vec3(.255,.18,.085),fine.g);
-    albedo=mix(albedo,mix(dry*(1.-.35*wet),vec3(.27,.34,.50),snow),verge*mix(.72,.62,snow));
+    albedo=mix(albedo,mix(dry*(1.-.35*wet),vec3(.27,.34,.50),snow),verge*mix(.72,.62,snow)*(deck?.25:1.));
     // Streaks follow the direction of travel.
     float streak=texture(uNoise,vec2(vRoad.x*.115,vRoad.y*.0095)).r;
     float streak2=texture(uNoise,vec2(vRoad.x*.31+.4,vRoad.y*.021)).g;
@@ -194,7 +202,7 @@ void main(){
 export const objectVS=HEAD+WORLD+`
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aColor; layout(location=3) in vec2 aUv;
 layout(location=4) in vec4 aSpot; layout(location=5) in vec4 aTurn;
-uniform mat4 uViewProj,uModel; uniform vec3 uEye; uniform float uTime2; uniform vec3 uSun2; uniform float uCheer;
+uniform mat4 uViewProj,uModel; uniform vec3 uEye; uniform float uTime2; uniform vec3 uSun2; uniform float uCheer,uCrowd,uOpen; uniform vec3 uCarAt;
 uniform sampler2D uGround,uLightMap;
 out vec3 vW; out vec3 vN; out vec3 vC; out vec2 vUv; out float vShade; out float vAway; out vec3 vLocal; flat out int vM;
 void main(){
@@ -209,6 +217,11 @@ void main(){
   }
   if(uCheer>.5)p.y+=max(0.,sin(uTime2*7.+aTurn.w*3.))*.22;
   vec3 q=vec3(p.x*aTurn.x+p.z*aTurn.y,p.y,-p.x*aTurn.y+p.z*aTurn.x)+aSpot.xyz;
+  if(uCrowd>.5){
+    // People get out of the way of the car.
+    vec2 away=aSpot.xz-uCarAt.xz;float gap=max(.01,length(away)),flee=max(0.,5.2-gap)*step(abs(aSpot.y-uCarAt.y),4.);
+    q.xz+=away/gap*flee;q.y+=min(flee,1.)*.35*abs(sin(uTime2*11.+aTurn.w));
+  }
   vec4 w=uModel*vec4(q,1.);
   vec3 n=vec3(aNormal.x*aTurn.x+aNormal.z*aTurn.y,aNormal.y,-aNormal.x*aTurn.y+aNormal.z*aTurn.x);
   vN=mat3(uModel)*n/127.;vW=w.xyz;vM=m;vUv=aUv;
@@ -226,7 +239,7 @@ void main(){
   // Shade from neighbours: read the light map one step towards the sun.
   vec2 spot=w.xz+uSun2.xz*(m==11?.4:2.2*max(1.,aSpot.w));
   float s=texture(uLightMap,(spot-uCenter)/(uArea.y*2.)+.5).r;
-  vShade=mix(mix(.18,1.,s),1.,smoothstep(1.5,8.5,q.y-aSpot.y));
+  vShade=mix(mix(.18,1.,s),1.,max(uOpen,smoothstep(1.5,8.5,q.y-aSpot.y)));
   vAway=distance(w.xyz,uEye);
   gl_Position=uViewProj*w;
 }`;

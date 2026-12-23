@@ -1,6 +1,7 @@
 // Low-poly prop library. Every shape is original and generated in code.
 // Origin is on the ground; +z is the front of anything that faces somewhere.
 import {createMesh,mixColor} from "./mesh.mjs";
+import {camper,caravan,parked,dome,campfire,table,snowman,turbine,tower,tractor} from "./camp.mjs";
 import {createRandom} from "./noise.mjs";
 const BARK=[.30,.21,.16],WOOD=[.52,.37,.24],WHITE=[.95,.91,.82],RED=[.55,.17,.13],ROOF=[.23,.22,.25],DARK=[.09,.10,.12];
 const byHeight=(low,high,y0,y1)=>(p)=>mixColor(low,high,Math.max(0,Math.min(1,(p[1]-y0)/(y1-y0))));
@@ -343,6 +344,16 @@ export function buildProps(){
     cow:{mesh:cow(),shadow:1.1},
     jetty:{mesh:jetty(),shadow:0},
     arch:{mesh:arch(),shadow:0},
+    camper:{mesh:camper(),shadow:3.4},
+    caravan:{mesh:caravan(),shadow:2.6},
+    parked:{mesh:parked(),shadow:2.4},
+    dome:{mesh:dome(),shadow:1.8},
+    campfire:{mesh:campfire(),shadow:.8},
+    table:{mesh:table(),shadow:1.2},
+    snowman:{mesh:snowman(),shadow:1},
+    turbine:{mesh:turbine(),shadow:2},
+    tower:{mesh:tower(),shadow:3.4},
+    tractor:{mesh:tractor(),shadow:2.2},
     stump:{mesh:stump(),shadow:.9}
   };
 }

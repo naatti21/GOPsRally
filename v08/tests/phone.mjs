@@ -18,12 +18,10 @@ try{
   const shot=label=>page.screenshot({path:out+"/"+label+width+".png",scale:"css"});
   await shot("menu");
   // Every choice in the menu fits a thumb, and START RACE is on screen without scrolling.
-  for(const id of ["course-ridge","course-rain","course-frost","forward","reverse","classic","contact","start"]){
+  for(const id of ["course-ridge","course-rain","course-frost","forward","reverse","start"]){
    const b=await page.locator("#"+id).boundingBox();
    assert(b&&b.height>=44&&b.x>=0&&b.y>=0&&b.x+b.width<=width+.1&&b.y+b.height<=height+.1,"menu "+id);
   }
-  await page.tap("#contact");
-  assert.equal(await page.getAttribute("#contact","aria-pressed"),"true");
   await page.tap("#start");
   await page.waitForFunction(()=>window.roadlabQA.raceInfo().lapTicks>0&&!document.querySelector("#countdown").classList.contains("show"));
   await page.evaluate(()=>window.roadlabQA.hold());

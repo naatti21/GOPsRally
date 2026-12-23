@@ -8,7 +8,7 @@ import {createSurface,ROAD_HALF,SHOULDER} from "../surface.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
 const surface=createSurface(circuit);
-const A=boardId("ridge",false,false), B=boardId("ridge",false,true);
+const A=boardId("ridge",false), B=boardId("ridge",true);
 const round=n=>Number(n.toFixed(5));
 
 test("all circuit rows, including the seam, meet the road and both grass boundaries",()=>{
@@ -153,7 +153,7 @@ test("no gates: finish camping and reversing never count, a short grass cut stil
   assert.equal(cut.drive.state.speed,0);
 });
 
-test("arcade top 10 keeps the ten fastest with initials, per mode",()=>{
+test("arcade top 10 keeps the ten fastest with names, per board",()=>{
   const values=new Map();
   const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
   assert.equal(cleanName(" Teemu <b>N"),"Teemu bN");
@@ -167,7 +167,7 @@ test("arcade top 10 keeps the ten fastest with initials, per mode",()=>{
   assert.equal(boardRank(board,48),0);
   assert.equal(addToBoard(storage,A,"zz",80).rank,-1);
   assert.deepEqual(readBoard(storage,B),[]);
-  values.set("gops.rally08.top10.v1."+A+"","{bad");
+  values.set("gops.rally08.top10.v2."+A+"","{bad");
   assert.deepEqual(readBoard(storage,A),[]);
   const denied={getItem(){throw Error();},setItem(){throw Error();}};
   assert.deepEqual(readBoard(denied,A),[]);
@@ -187,55 +187,13 @@ test("best lap in local storage survives restarts and invalid storage is safe",(
   assert.doesNotThrow(()=>saveBest(denied,50,A));
 });
 
-test("TURN++ drives the same course and keeps a separate record",()=>{
-  const race=createRace(surface,null,true);
-  for(let i=0;i<20000&&!race.laps.length;i++){
-    stepRace(surface,race,raceButtons(surface,race.drive.state));
-  }
-  assert.equal(race.laps.length,1);
-  assert.equal(race.drive.body.landings,2);
-  const values=new Map();
-  const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
-  saveBest(storage,race.best,B);
-  assert.equal(readBest(storage,A),null);
-  assert.equal(readBest(storage,B),race.best);
-  recoverRace(surface,race);
-  assert.equal(race.classic,true);
-});
-
-test("contact mode slides a little more than TURN++ over a driven lap",()=>{
-  const mean={};
-  for(const classic of [true,false]){
-    const race=createRace(surface,null,classic);
-    let sum=0,n=0;
-    for(let i=0;i<20000&&!race.laps.length;i++){
-      stepRace(surface,race,raceButtons(surface,race.drive.state));
-      const {state}=race.drive,fx=Math.sin(state.theta),fz=Math.cos(state.theta);
-      if(state.speed>15){sum+=Math.abs(state.vx*fz-state.vz*fx)/state.speed;n++;}
-    }
-    assert.equal(race.laps.length,1);
-    mean[classic?"turnpp":"contact"]=sum/n;
-  }
-  assert(mean.contact>mean.turnpp);
-  assert(mean.contact<mean.turnpp*1.4,"only a touch more slide");
-  console.log("mean slip ratio",{turnpp:round(mean.turnpp),contact:round(mean.contact)});
-});
-
-test("contact mode releases steering in flight, classic maintains authority",()=>{
-  const a=createDrive(surface,{s:circuit.crest-62,speed:48});
-  const b=createDrive(surface,{s:circuit.crest-62,speed:48});
-  for(let i=0;i<300&&!a.body.airborne;i++){
-    stepDrive(surface,a,{},undefined,true,false,false);
-    stepDrive(surface,b,{},undefined,true,false,true);
-  }
-  assert(a.body.airborne&&b.body.airborne);
-  const before=a.state.yawRate;
-  for(let i=0;i<12;i++){
-    stepDrive(surface,a,{right:true},undefined,true,false,false);
-    stepDrive(surface,b,{right:true},undefined,true,false,true);
-  }
-  assert.equal(a.state.yawRate,before);
-  assert(b.state.yawRate>.5);
+test("steering rests in flight",()=>{
+  const drive=createDrive(surface,{s:circuit.crest-62,speed:48});
+  for(let i=0;i<300&&!drive.body.airborne;i++)stepDrive(surface,drive,{},undefined,true,false);
+  assert(drive.body.airborne);
+  const before=drive.state.yawRate;
+  for(let i=0;i<12;i++)stepDrive(surface,drive,{right:true},undefined,true,false);
+  assert.equal(drive.state.yawRate,before);
 });
 
 test("dust needs contact, expires and clears on recovery",async()=>{
@@ -263,7 +221,7 @@ test("five laps at most, best lap counts, flying laps are faster, early end keep
 });
 
 test("replay code round trip re-drives to the same best lap, fast",async()=>{
-  const race=createRace(surface,null,false);
+  const race=createRace(surface);
   for(let i=0;i<30000&&race.laps.length<2;i++){
     if(i===2500)recoverRace(surface,race);
     stepRace(surface,race,raceButtons(surface,race.drive.state));
@@ -272,7 +230,7 @@ test("replay code round trip re-drives to the same best lap, fast",async()=>{
   const best=bestLap(race);
   const tape=tapeUntil(race.tape,best.end);
   assert.equal(tape.reduce((n,[v,c])=>n+(v===8?0:c),0),best.end);
-  const code=await encodeReplay({course:"ridge",reverse:false,classic:false,name:"Teemu N ÄÖ",bestTicks:best.ticks,tape});
+  const code=await encodeReplay({course:"ridge",reverse:false,name:"Teemu N ÄÖ",bestTicks:best.ticks,tape});
   assert.match(code,/^z[A-Za-z0-9_-]+$/);
   const replay=await decodeReplay("GOPs Rally replay: https://example.test/v05/#"+code);
   assert.equal((await decodeReplay("[▶ GOPs Rally replay · A · 00:44.15](https://example.test/#"+code+")")).bestTicks,best.ticks);
@@ -293,14 +251,14 @@ test("replay code round trip re-drives to the same best lap, fast",async()=>{
 
 test("a slow session's late best lap still fits a replay code; laps past 15 min do not count",async()=>{
   assert.equal(MAX_TICKS,SESSION_TICKS);
-  const race=createRace(surface,null,false);
+  const race=createRace(surface);
   // Four slow laps, then a normal one: the best lap ends past 6 minutes.
   for(let i=0;i<SESSION_TICKS&&race.laps.length<5;i++)
     stepRace(surface,race,raceButtons(surface,race.drive.state,race.laps.length<4?18:53));
   const best=bestLap(race);
   assert.equal(best.lap,5);
   assert(best.end>45000,"best lap ends late in the session");
-  const code=await encodeReplay({course:"ridge",reverse:false,classic:false,name:"Slow",bestTicks:best.ticks,tape:tapeUntil(race.tape,best.end)});
+  const code=await encodeReplay({course:"ridge",reverse:false,name:"Slow",bestTicks:best.ticks,tape:tapeUntil(race.tape,best.end)});
   const result=verifyReplay(surface,await decodeReplay(code));
   assert.equal(result.ok,true);
   assert.equal(result.ticks,best.ticks);
@@ -321,25 +279,22 @@ test("a slow session's late best lap still fits a replay code; laps past 15 min 
 });
 
 test("tampered, cut, foreign and oversized replay codes are rejected",async()=>{
-  const race=createRace(surface,null,true);
+  const race=createRace(surface);
   for(let i=0;i<20000&&!race.laps.length;i++)stepRace(surface,race,raceButtons(surface,race.drive.state));
   const best=bestLap(race), tape=tapeUntil(race.tape,best.end);
-  const code=await encodeReplay({course:"ridge",reverse:false,classic:true,name:"A",bestTicks:best.ticks,tape});
+  const code=await encodeReplay({course:"ridge",reverse:false,name:"A",bestTicks:best.ticks,tape});
   await assert.rejects(decodeReplay(code.slice(0,-20)));
   await assert.rejects(decodeReplay("hello there"));
   // A false claimed time fails the re-drive even with a valid checksum.
-  const liar=await decodeReplay(await encodeReplay({course:"ridge",reverse:false,classic:true,name:"B",bestTicks:best.ticks-600,tape}));
+  const liar=await decodeReplay(await encodeReplay({course:"ridge",reverse:false,name:"B",bestTicks:best.ticks-600,tape}));
   assert.equal(verifyReplay(surface,liar).ok,false);
-  // Same inputs in the other mode do not reproduce the time.
-  const swapped=await decodeReplay(await encodeReplay({course:"ridge",reverse:false,classic:false,name:"C",bestTicks:best.ticks,tape}));
-  assert.equal(verifyReplay(surface,swapped).ok,false);
   // Changed inputs: hold brake for one second in the middle of the lap.
   const edited=tape.map(([v,c])=>[v,c]);
   const middle=Math.floor(edited.length/2);
   edited.splice(middle,0,[4,120]);
-  const cheat=await decodeReplay(await encodeReplay({course:"ridge",reverse:false,classic:true,name:"D",bestTicks:best.ticks,tape:edited}));
+  const cheat=await decodeReplay(await encodeReplay({course:"ridge",reverse:false,name:"D",bestTicks:best.ticks,tape:edited}));
   assert.equal(verifyReplay(surface,cheat).ok,false);
-  await assert.rejects(decodeReplay(await encodeReplay({course:"ridge",reverse:false,classic:true,name:"E",bestTicks:1,tape:[[0,MAX_TICKS+1]]})),/too long/);
+  await assert.rejects(decodeReplay(await encodeReplay({course:"ridge",reverse:false,name:"E",bestTicks:1,tape:[[0,MAX_TICKS+1]]})),/too long/);
   // A compressed bomb (16 MiB of zeros) is cut off while inflating.
   const zeros=new Uint8Array(16*1024*1024);
   const bombBytes=new Uint8Array(await new Response(new Blob([zeros]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());

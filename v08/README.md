@@ -5,20 +5,25 @@ Kolme rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät lait
 | Rata | Pinnat | Pituus |
 |---|---|---|
 | Gravel Ridge | sora (0.7:n rata, sama numerolleen) | 2,2 km |
-| Rainy Hollow | asfaltti, sora, muta ja 12 lätäkköä | 2,4 km |
-| Frost Lake | lumi, jäinen lahden ylitys, 10 jäälaikkua ja lumipenkat | 2,7 km |
+| Rainy Hollow | asfaltti, sora, muta ja lätäköt; serpentiini ylös, maasilta alemman tien yli, harju ja syöksy mutamonttuun, nousua 59 m | 3,5 km |
+| Frost Lake | lumi, jäälaikut, lumipenkat ja jäärata järven yli; metsänousu, tunturi, silmukka joka ylittää itsensä, ratasilta tien yllä, nousua 49 m | 3,2 km |
 
 ## Pinnat
 
 - `ground.mjs`: jokaisen pinnan luvut ovat kertoimia 0.7:n soraan. Soran kertoimet ovat 1, joten Gravel Ridge ajaa bitilleen kuten 0.7 (testi valvoo). Neljän pyörän pinnat keskiarvotetaan, ja muutos tulee noin kymmenesosasekunnissa. Ilmassa mikään ei muutu.
 - Asfaltti pitää eniten, muta hidastaa, lumi antaa pitkän luiston ja jää pitää vähiten. Lätäkkö hidastaa ja vie pitoa. Nokka kääntyy napista kaikilla pinnoilla.
-- Jokaisen lätäkön ja jäälaikun ohi pääsee kuivaa tai lumista linjaa. Vain Frost Laken lahden ylitys (100 m) on kokonaan jäätä.
+- Jokaisen lätäkön ja jäälaikun ohi pääsee kuivaa tai lumista linjaa. Vain Frost Laken järven ylitys on kokonaan jäätä.
 - Lumipenkka työntää auton pehmeästi takaisin ja hidastaa. Kovasta osumasta mennään läpi.
 
 ## Radat
 
-- `circuit.mjs`, `rain.mjs`, `frost.mjs`: muoto, korkeudet ja pinnat. `tracks.mjs`: ratalista ja vastasuunta, joka peilaa saman radan. Uusintakoodissa on radan numero ja suunta (versio 2), joten numeroita ei saa vaihtaa.
-- `themes.mjs`: valo, sää, maasto ja esineet. Ei vaikuta ajoon.
+- `circuit.mjs`, `rain.mjs`, `frost.mjs`: muoto, korkeudet ja pinnat. `tracks.mjs`: ratalista ja vastasuunta, joka peilaa saman radan. Uusintakoodissa on radan numero ja suunta (versio 3), joten numeroita ei saa vaihtaa.
+- `course.mjs` kokoaa radan, maaston ja esineet. Peli, uusinnat ja testit käyttävät samaa kokoonpanoa.
+- `terrain.mjs`: maaston korkeus teiden ympärillä. `surface.mjs`: sillat ovat toinen kerros, joka vastaa vain, kun kysyjän korkeus annetaan.
+- `solids.mjs`: puut, kivet, rakennukset, autot, kaiteet ja siltapilarit pysäyttävät auton. Merkit, nauhat, liput ja pensaat eivät. Yleisö väistää.
+- `themes.mjs`: valo, sää, maasto ja esineet. Kiinteän esineen siirto muuttaa ajoa, joten vanha uusinta ei enää toistu samana.
+- `bridges.mjs`, `camp.mjs`: sillat ja kaiteet, asuntoautot, teltat ja muu leiri.
+- Ajotapoja on yksi, 0.7:n CONTACT (`handling.mjs`).
 - `renderer.mjs` rakentaa valitun radan samaan piirtopintaan (`load`) ja vapauttaa edellisen.
 - Vain CHASE-kamera.
 

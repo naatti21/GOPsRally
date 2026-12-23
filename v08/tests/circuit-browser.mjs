@@ -19,7 +19,7 @@ try {
   await page.goto(base);
   await page.waitForFunction(()=>document.documentElement.classList.contains("menu"));
   assert.equal(await page.evaluate(()=>window.roadlabQA),undefined);
-  assert.equal(await page.locator("#camera,#cam-classic").count(),0,"one camera only");
+  assert.equal(await page.locator("#camera,#modes").count(),0,"one camera, one way to steer");
   await page.goto(base+"?qa=1&quality=6");
   const race=()=>page.evaluate(()=>window.roadlabQA.raceInfo());
   const open=async id=>{
@@ -71,7 +71,7 @@ try {
   assert.equal(await page.locator("#panel-title").textContent(),"Rainy Hollow");
   const best=await page.locator("#best").textContent();
   assert.match(best,/^\d\d:/);
-  // The other direction and the other mode start empty; coming back finds the time.
+  // The other direction starts empty; coming back finds the time.
   await open("forward");
   await page.waitForFunction(()=>document.querySelector("#best").textContent==="—");
   assert.equal(await page.locator("#board li:not(.empty)").count(),0);
@@ -80,8 +80,6 @@ try {
   assert.equal(await page.locator("#panel-title").textContent(),"Rainy Hollow","the last course is remembered");
   await open("reverse");
   await page.waitForFunction(best=>document.querySelector("#best").textContent===best,best);
-  await page.locator("#contact").tap();
-  assert.equal(await page.locator("#board li:not(.empty)").count(),0);
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>!key.startsWith("gops.rally08."))),[]);
   assert.deepEqual(errors,[]);
   assert.deepEqual(requests,[],"the test version talks to no server");

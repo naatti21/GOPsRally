@@ -7,29 +7,32 @@ import {TRACKS,courseTrack} from "../tracks.mjs";
 import {GROUNDS,PLAIN} from "../ground.mjs";
 import {createSurface,ROAD_HALF} from "../surface.mjs";
 import {createDrive,stepDrive} from "../drive.mjs";
-import {stepTurnPP} from "../turnpp.mjs";
+import {stepHandling} from "../handling.mjs";
+import {createCourse} from "../course.mjs";
+import {createSolids,stepSolids} from "../solids.mjs";
 import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,boardId} from "../race.mjs";
 import {encodeReplay,decodeReplay,verifyReplay} from "../replay.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
-const DT=1/120, surfaces=new Map();
-const surfaceOf=(id,reverse)=>{
+const DT=1/120, courses=new Map();
+const courseOf=(id,reverse)=>{
   const key=id+reverse;
-  if(!surfaces.has(key))surfaces.set(key,createSurface(courseTrack(id,reverse)));
-  return surfaces.get(key);
+  if(!courses.has(key))courses.set(key,createCourse(id,reverse));
+  return courses.get(key);
 };
+const surfaceOf=(id,reverse)=>courseOf(id,reverse).surface;
 const every=TRACKS.flatMap(({id})=>[[id,false],[id,true]]);
 
-test("Gravel Ridge drives bit for bit as in 0.7, in both modes",()=>{
-  const before=oldSurface(old), now=surfaceOf("ridge",false);
+test("Gravel Ridge drives bit for bit like Contact in 0.7 where nothing solid is touched",()=>{
+  const before=oldSurface(old), now=surfaceOf("ridge",false), open=createSurface(courseTrack("ridge"));
   assert.equal(now.lap,before.lap);
-  for(const classic of [true,false]){
-    const a=oldRace(before,null,classic),b=createRace(now,null,classic);
+  for(const [surface,wander] of [[now,false],[open,true]]){
+    const a=oldRace(before,null,false),b=createRace(surface);
     for(let i=0;i<20000&&!a.laps.length;i++){
       const input=raceButtons(before,a.drive.state);
       // Wander over the grass now and then, too.
-      if(i%2400<50)input.left=true;
-      oldStep(before,a,input);stepRace(now,b,input);
+      if(wander&&i%2400<50)input.left=true;
+      oldStep(before,a,input);stepRace(surface,b,input);
       for(const key of ["x","z","theta","vx","vz","yawRate","traction"])assert.equal(b.drive.state[key],a.drive.state[key],key+" at "+i);
       assert.equal(b.drive.body.y,a.drive.body.y);
     }
@@ -38,23 +41,81 @@ test("Gravel Ridge drives bit for bit as in 0.7, in both modes",()=>{
   }
 });
 
-test("every course can be driven both ways in both modes, and never overlaps itself",()=>{
+test("every course can be driven both ways without touching anything or leaving the road",()=>{
   for(const [id,reverse] of every){
-    const surface=surfaceOf(id,reverse),{rows}=surface;
-    for(let i=0;i<rows.length;i+=6)for(let j=i;j<rows.length;j+=6){
-      const gap=Math.abs(rows[i].s-rows[j].s);
-      if(Math.min(gap,surface.lap-gap)<170)continue;
-      assert(Math.hypot(rows[i].x-rows[j].x,rows[i].z-rows[j].z)>84,`${id} road ribbons meet`);
+    const surface=surfaceOf(id,reverse),race=createRace(surface);
+    let off=0,top=-1e9,low=1e9;
+    for(let i=0;i<40000&&race.laps.length<2;i++){
+      stepRace(surface,race,raceButtons(surface,race.drive.state));
+      const {state}=race.drive;
+      if(id!=="ridge"&&state.material==="grass")off++;
+      assert.equal(state.hit,0,`${id} ${reverse} hit something at ${surface.sample(state.x,state.z,{},state.y).s}`);
+      top=Math.max(top,state.y);low=Math.min(low,state.y);
     }
-    const times=[];
-    for(const classic of [true,false]){
-      const race=createRace(surface,null,classic);
-      for(let i=0;i<20000&&!race.laps.length;i++)stepRace(surface,race,raceButtons(surface,race.drive.state));
-      assert.equal(race.laps.length,1,`${id} ${reverse} ${classic}`);
-      times.push(+race.laps[0].toFixed(2));
-    }
-    console.log(id,reverse?"reverse":"forward",times.join(" / "));
+    assert.equal(race.laps.length,2,`${id} ${reverse}`);
+    assert.equal(off,0);
+    if(id!=="ridge")assert(top-low>45,"real climbs");
+    console.log(id,reverse?"reverse":"forward",race.laps.map(n=>n.toFixed(2)).join(" / "),"climbs",(top-low).toFixed(0),"m");
   }
+});
+
+test("roads come close to each other only at a bridge, with room to drive under it",()=>{
+  for(const {id} of TRACKS){
+    const surface=surfaceOf(id,false),{rows}=surface;
+    let crossings=0;
+    for(let i=0;i<rows.length;i+=6)for(let j=i;j<rows.length;j+=6){
+      const a=rows[i],b=rows[j],gap=Math.abs(a.s-b.s),d=Math.hypot(a.x-b.x,a.z-b.z);
+      if(Math.min(gap,surface.lap-gap)<170||d>54)continue;
+      assert(id!=="ridge",`${id}: roads meet at ${a.s.toFixed()} and ${b.s.toFixed()}`);
+      if(d<6){crossings++;assert(a.deck!==b.deck&&Math.abs(a.height-b.height)>7,`${id}: ${Math.abs(a.height-b.height).toFixed(1)} m of clearance`);}
+    }
+    assert.equal(crossings>0,id!=="ridge");
+  }
+});
+
+test("a bridge carries the car above and lets it pass below",()=>{
+  for(const [id,over,under] of [["rain",1547,2773],["frost",1193,1624]]){
+    const surface=surfaceOf(id,false),top=surface.sampleRoad(over),bottom=surface.sampleRoad(under);
+    assert(top.deck&&!bottom.deck);
+    assert(!surface.sample(top.x,top.z).deck,"without a height the land answers");
+    for(const [s,deck] of [[over,true],[under,false]]){
+      const drive=createDrive(surface,{s:s-45,speed:30});
+      let seen=false;
+      for(let i=0;i<360;i++){
+        stepDrive(surface,drive,raceButtons(surface,drive.state));
+        if(Math.abs(surface.sample(drive.state.x,drive.state.z,{},drive.state.y).s-s)<3)seen=drive.state.deck===deck;
+      }
+      assert(seen,`${id} ${s}`);
+    }
+    // The rails hold a car that slides into them.
+    const drive=createDrive(surface,{s:over-20,speed:26,lateral:5}),{state}=drive;
+    state.vx+=Math.cos(state.theta)*9;state.vz-=Math.sin(state.theta)*9;
+    let hit=0;
+    for(let i=0;i<110;i++){stepDrive(surface,drive,{right:i<25});hit=Math.max(hit,state.hit);assert(state.deck,"still on the bridge");}
+    assert(hit>.2);
+  }
+});
+
+test("nothing solid stands on any road, and trees and houses really stop a car",()=>{
+  for(const [id,reverse] of every){
+    const surface=surfaceOf(id,reverse);
+    assert(surface.solids.list.length>1000);
+    for(let s=0;s<surface.lap;s+=3)for(let lateral=-9;lateral<=9;lateral+=3){
+      const p=surface.sampleRoad(s,lateral);
+      for(const o of surface.solids.at(p.x,p.z)??[])
+        assert(Math.hypot(p.x-o.x,p.z-o.z)>o.r+1.5||p.y>o.top||p.y+2<o.foot,`${id} ${reverse}: ${s} ${lateral}`);
+    }
+  }
+  const run=(offset,speed)=>{
+    const solids=createSolids([{x:offset,z:20,r:.4,top:9,foot:-1}]);
+    const state={x:0,z:0,theta:0,vx:0,vz:speed,speed,yawRate:0,hit:0},body={y:1};
+    for(let i=0;i<180;i++){state.x+=state.vx*DT;state.z+=state.vz*DT;stepSolids(solids,state,body);}
+    return state;
+  };
+  const straight=run(0,30),glance=run(1.7,30),miss=run(2.2,30);
+  assert(straight.z<18&&straight.vz<0&&straight.hit===1);
+  assert(glance.z>30&&glance.speed<30&&glance.yawRate!==0);
+  assert(miss.speed===30&&miss.hit===0);
 });
 
 test("reverse is the same road: heights, ground and puddles mirror exactly",()=>{
@@ -91,7 +152,7 @@ test("each ground has its own character, and the car always answers the button",
   const road={onRoad:true,grade:0,bank:0,curve:0,theta:0};
   const run=(kind,input,speed=36,ticks=120)=>{
     const state={x:0,z:0,theta:0,vx:0,vz:speed,speed,steer:0,yawRate:0,traction:1};
-    for(let i=0;i<ticks;i++)stepTurnPP(state,input,DT,{...road,tyre:GROUNDS[kind]},1,false);
+    for(let i=0;i<ticks;i++)stepHandling(state,input,DT,{...road,tyre:GROUNDS[kind]},1);
     return state;
   };
   const turned=kind=>{const s=run(kind,{right:true});return Math.atan2(s.vx,s.vz);};
@@ -141,18 +202,18 @@ test("the handling follows the ground within a moment and rests in the air",()=>
 });
 
 test("replays carry the course and direction, and only that course reproduces the time",async()=>{
-  const surface=surfaceOf("rain",true),race=createRace(surface,null,false);
+  const surface=surfaceOf("rain",true),race=createRace(surface);
   for(let i=0;i<20000&&!race.laps.length;i++){
     if(i===2500)recoverRace(surface,race);
     stepRace(surface,race,raceButtons(surface,race.drive.state));
   }
   endRace(race);
   const best=bestLap(race);
-  const replay=await decodeReplay(await encodeReplay({course:"rain",reverse:true,classic:false,name:"A",bestTicks:best.ticks,tape:tapeUntil(race.tape,best.end)}));
-  assert.deepEqual([replay.course,replay.reverse,replay.classic],["rain",true,false]);
+  const replay=await decodeReplay(await encodeReplay({course:"rain",reverse:true,name:"A",bestTicks:best.ticks,tape:tapeUntil(race.tape,best.end)}));
+  assert.deepEqual([replay.course,replay.reverse],["rain",true]);
   assert.equal(verifyReplay(surface,replay).ok,true);
   assert.equal(verifyReplay(surfaceOf("rain",false),replay).ok,false);
-  assert.equal(new Set(every.flatMap(([id,reverse])=>[true,false].map(classic=>boardId(id,reverse,classic)))).size,12);
+  assert.equal(new Set(every.map(([id,reverse])=>boardId(id,reverse))).size,6);
   const {encodeReplay:encodeOld}=await import("../../v07/replay.mjs");
   await assert.rejects(decodeReplay(await encodeOld({classic:false,name:"A",bestTicks:1,tape:[[0,2000]]})),/another game version/);
 });

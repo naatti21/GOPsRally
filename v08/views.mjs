@@ -43,7 +43,7 @@ export function createViews(){
     }
   }
   function chase(state,height,ground,aspect,far=250){
-    const tall=aspect<1, back=(tall?23.5:17.5)+push*4.5, rise=(tall?14.5:8.6)+push*1.2;
+    const tall=aspect<1, back=(tall?23.5:17.5)+push*4.5, high=(tall?14.5:8.6)+push*1.2, rise=high+(5.3-high)*ground.duck;
     const fx=Math.sin(angle),fz=Math.cos(angle),lead=tall?11:9;
     const jolt=shake*Math.sin(clock*47);
     view.eye[0]=state.x-fx*back;view.eye[2]=state.z-fz*back;

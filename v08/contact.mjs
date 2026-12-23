@@ -24,7 +24,7 @@ function posePoint(state,body,side,height,front,out) {
 }
 
 export function createContact(surface,state) {
-  const h=surface.sample(state.x,state.z);
+  const h=surface.sample(state.x,state.z,undefined,state.y);
   const fx=Math.sin(state.theta), fz=Math.cos(state.theta);
   const forward=h ? h.gx*fx+h.gz*fz : 0;
   const across=h ? h.gx*fz-h.gz*fx : 0;
@@ -42,7 +42,7 @@ function measure(surface,state,body) {
   for (let i=0;i<WHEELS.length;i++) {
     const [side,front]=WHEELS[i];
     const p=posePoint(state,body,side,MOUNT,front,mountPoint);
-    const floor=surface.sample(p.x,p.z,hit);
+    const floor=surface.sample(p.x,p.z,hit,body.y);
     const length=floor ? clamp(p.y-floor.y-TYRE_RADIUS,.045,TRAVEL) : TRAVEL;
     const wheel=body.wheels[i];
     wheel.x=p.x; wheel.y=p.y-length; wheel.z=p.z;
@@ -52,7 +52,7 @@ function measure(surface,state,body) {
   }
   for (const [side,front] of CORNERS) {
     const p=posePoint(state,body,side,BODY_FLOOR,front,cornerPoint);
-    const floor=surface.sample(p.x,p.z,hit);
+    const floor=surface.sample(p.x,p.z,hit,body.y);
     if (floor) bodyClearance=Math.min(bodyClearance,p.y-floor.y);
   }
   body.tyreGap=Number.isFinite(tyreGap)?Math.max(0,tyreGap):null;
@@ -67,7 +67,7 @@ export function stepContact(surface,state,body,dt=DT) {
   for (let i=0;i<WHEELS.length;i++) {
     const [side,front]=WHEELS[i];
     const p=posePoint(state,body,side,MOUNT,front,mountPoint);
-    const floor=surface.sample(p.x,p.z,hit);
+    const floor=surface.sample(p.x,p.z,hit,body.y);
     const length=floor ? p.y-floor.y-TYRE_RADIUS : Infinity;
     const x=p.x-state.x, z=p.z-state.z;
     const floorV=floor ? floor.gx*(state.vx+state.yawRate*z)+floor.gz*(state.vz-state.yawRate*x) : 0;

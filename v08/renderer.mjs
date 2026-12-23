@@ -1,6 +1,5 @@
 import {createDust} from "./dust.mjs";
-import {createLand,HALF,CENTER,smooth} from "./land.mjs";
-import {dressCourse} from "./scenery.mjs";
+import {HALF,CENTER,smooth} from "./land.mjs";
 import {buildProps} from "./props.mjs";
 import {buildCar,buildWheel,WHEEL_VISUAL} from "./car.mjs";
 import {STRIDE,packVertices} from "./mesh.mjs";
@@ -14,6 +13,7 @@ const LIGHT_HALF=340, CELL=40, CELLS=Math.ceil(HALF*2/CELL), CAR_MAP=512;
 // The car is drawn a touch larger than its physics box so it reads on a phone.
 const CAR_SCALE=1.12;
 const LATERALS=[0,3.2,6.5,9.5,10.3,11.2,12,13,14.6,15.8,18,20.5,23.5,27,31,36,42];
+const DECK_EDGE=11.98;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // One renderer lives as long as the page; load() builds a course into it.
@@ -74,7 +74,8 @@ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 // --- Ground: the road ribbon plus a wide landscape grid ----------------------
 function buildGround(){
   const pos=[],road=[],index=[],parts=[];
-  const lats=[...LATERALS.slice(1).map(n=>-n).reverse(),...LATERALS], cols=lats.length;
+  const reach=land.reach, half=LATERALS.filter(n=>n<=reach);
+  const lats=[...half.slice(1).map(n=>-n).reverse(),...half], cols=lats.length;
   const rows=surface.rows, stride=2, count=Math.floor(rows.length/stride);
   const curve=k=>rows[((Math.round(k)%rows.length)+rows.length)%rows.length].curve;
   const average=(k,reach)=>{let t=0;for(let i=-6;i<=6;i++)t+=clamp(curve(k+i*reach/6)/.0125,-1.2,1.2);return t/13;};
@@ -83,9 +84,11 @@ function buildGround(){
     const k=r===count?0:r*stride,row=rows[k],s=r===count?surface.lap:row.s;
     const near=average(k,26),line=near*4.3-average(k,95)*2.4,wear=Math.min(1,Math.abs(near)*1.1);
     for(const lat of lats){
-      const p=surface.sampleRoad(row.s,clamp(lat,-41.999,41.999)),rise=Math.abs(lat)<land.flat?0:land.relief(p.x,p.z);
-      const depth=land.level-p.y-rise;
-      vertex(p.x,depth>0?land.level:p.y+rise,p.z,lat,s,line,Math.abs(lat)<20?wear:Math.min(0,-depth));
+      // On a bridge only the deck is drawn here; the land below is the grid's.
+      const side=row.deck?DECK_EDGE:reach-.001;
+      const p=surface.sampleRoad(row.s,clamp(lat,-side,side)),rise=Math.abs(lat)<land.flat||row.deck?0:land.relief(p.x,p.z);
+      const level=row.deck?-1e3:land.water(p.x,p.z),depth=level-p.y-rise;
+      vertex(p.x,depth>0?level:p.y+rise,p.z,lat,s,line,Math.abs(lat)<20?wear:Math.max(-20,Math.min(0,-depth)));
     }
   }
   const part=(from,to,build)=>{
@@ -101,20 +104,24 @@ function buildGround(){
   const face=(a,b,c,d)=>index.push(a,c,b,a,d,c); // a,b near row; d,c far row
   for(let r=0;r<count;r+=16)part(0,0,()=>{
     for(let i=r;i<Math.min(count,r+16);i++)for(let c=0;c<cols-1;c++){
+      const deck=rows[i*stride].deck||rows[(i+1)%count*stride].deck;
+      if(deck&&(lats[c]<-12||lats[c+1]>12))continue;
       const a=i*cols+c;face(a,a+1,a+cols+1,a+cols);
     }
   });
-  const step=6,n=HALF*2/step,first=pos.length/3,near=new Float32Array((n+1)*(n+1));
+  const under={},step=6,n=HALF*2/step,first=pos.length/3,near=new Float32Array((n+1)*(n+1));
   for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
-    const x=CENTER.x-HALF+i*step,z=CENTER.z-HALF+j*step,d=land.distance(x,z);
+    const x=CENTER.x-HALF+i*step,z=CENTER.z-HALF+j*step;
+    // How far inside the ribbon this point is; beside a bridge it is outside.
+    const d=surface.decks.length?Math.abs(surface.sample(x,z,under).lateral):land.distance(x,z);
     near[j*(n+1)+i]=d;
-    const base=land.base(x,z),y=base+land.relief(x,z),depth=d>30?land.level-y:-1;
-    vertex(x,(depth>0?land.level:y)-1.7*(1-smooth(35,41.5,d)),z,999,0,0,Math.min(0,-depth));
+    const y=land.base(x,z)+land.relief(x,z),level=land.water(x,z),depth=d>reach-12?level-y:-1;
+    vertex(x,(depth>0?level:y)-1.7*(1-smooth(reach-7,reach-.5,d)),z,999,0,0,Math.max(-20,Math.min(0,-depth)));
   }
   for(let J=0;J<n;J+=10)for(let I=0;I<n;I+=10)part(0,0,()=>{
     for(let j=J;j<Math.min(n,J+10);j++)for(let i=I;i<Math.min(n,I+10);i++){
       const k=j*(n+1)+i;
-      if(Math.max(near[k],near[k+1],near[k+n+1],near[k+n+2])<33)continue;
+      if(Math.max(near[k],near[k+1],near[k+n+1],near[k+n+2])<reach-9)continue;
       face(first+k,first+k+1,first+k+n+2,first+k+n+1);
     }
   });
@@ -186,7 +193,7 @@ for(const [name,items] of Object.entries(lists)){
     const buffer=gl.createBuffer(),model=upload(shape.verts);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
     instanceSlots(model.vao,buffer);
-    props.push({name,lod,...model,verts:model.buffer,buffer,data,runs,total:items.length,live:0,shadow,flat,thin:flat||name==="reeds",cheer:name==="fanCheer",packed:new Float32Array(data.length)});
+    props.push({name,lod,...model,verts:model.buffer,buffer,data,runs,total:items.length,live:0,shadow,flat,thin:flat||name==="reeds",cheer:name==="fanCheer",crowd:name.startsWith("fan"),packed:new Float32Array(data.length)});
   }
 }
 }
@@ -209,6 +216,8 @@ function bakeLight(){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   gl.useProgram(bake.p);gl.uniform1f(bake.u.uCells,cells);gl.colorMask(true,false,false,false);
   for(const p of props)if(!p.flat&&p.lod!=="far"&&p.name!=="reeds"){gl.bindVertexArray(p.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,p.count,p.total);}
+  // Bridges shade what lies under them.
+  gl.bindVertexArray(wireMesh.vao);gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,0,0);gl.drawArrays(gl.TRIANGLES,0,wireMesh.count);
   const square=gl.createBuffer(),vao=gl.createVertexArray();
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,square);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -233,7 +242,8 @@ function bakeLight(){
 }
 
 // --- Particles and tracks -----------------------------------------------------
-const lift=(x,z)=>land.distance(x,z)<land.flat?0:land.extra(x,z);
+let onDeck=false;
+const lift=(x,z)=>onDeck||land.distance(x,z)<land.flat?0:land.extra(x,z);
 dust=createDust(lift);
 const corners=gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -252,12 +262,13 @@ const puffs=pool(corners,(dust.data.length+dust.stones.length)/9), tracks=pool(s
 // GPU objects made for one course are listed here and freed before the next.
 let courseTextures=[],courseLook=null;
 function freeMesh(vao,...buffers){gl.deleteVertexArray(vao);for(const buffer of buffers)gl.deleteBuffer(buffer);}
-function load(nextSurface,theme){
+function load(course){
+  const {theme,lists,fixed:standing}=course;
   for(const t of courseTextures)gl.deleteTexture(t);
   if(ground)freeMesh(ground.vao,...ground.buffers);
   if(wireMesh)freeMesh(wireMesh.vao,wireMesh.buffer);
   for(const p of props)freeMesh(p.vao,p.verts,p.buffer);
-  surface=nextSurface;land=createLand(surface,theme);courseLook=theme.look;
+  surface=course.surface;land=course.land;courseLook=theme.look;
   courseTextures=[
     texture(1,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,paintGround(land,mapSize)),{wrap:gl.CLAMP_TO_EDGE}),
     texture(4,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,paintAtlas(theme.sign)),{wrap:gl.CLAMP_TO_EDGE})
@@ -266,8 +277,7 @@ function load(nextSurface,theme){
   courseTextures.push(texture(7,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ROAD_MAP.width,ROAD_MAP.height,0,gl.RGBA,gl.UNSIGNED_BYTE,paintRoad(surface))));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   ground=buildGround();
-  const {lists,wires}=dressCourse(surface,land);
-  plant(lists);wireMesh=upload(wires.verts);
+  plant(lists);wireMesh=upload(standing.verts);
   courseTextures.push(bakeLight());
   dust.reset(theme.look);life.owner=null;dirty=true;
   const look=theme.look;
@@ -278,6 +288,7 @@ function load(nextSurface,theme){
     if(u.uWeather)gl.uniform2f(u.uWeather,look.snow,look.wet);
     if(u.uCloud)gl.uniform4f(u.uCloud,...look.cloud,look.cover);
     if(u.uLap)gl.uniform2f(u.uLap,surface.lap,surface.finish);
+    if(u.uDecks){const [a=[-9,-9],b=[-9,-9]]=surface.track.bridges??[];gl.uniform4f(u.uDecks,...a,...b);}
   }
   Object.assign(stats,{terrainTriangles:ground.triangles,batches:ground.parts.length,instances:props.reduce((n,p)=>n+(p.lod==="far"?0:p.total),0)});
 }
@@ -297,7 +308,8 @@ const I=identity(), carLight=new Float32Array(16), wheelModels=[null,null,null,n
 // --- Car life: everything here is drawing only ----------------------------------
 const views=createViews(), life={owner:null,spin:0,steer:0,lean:0,squat:0,brake:0,dirt:0,speed:0,time:0};
 function advance(state,body,dt){
-  dust.step(state,body,dt);views.step(state,dt,dust.impact);
+  onDeck=Boolean(state.deck);
+  dust.step(state,body,dt);views.step(state,dt,Math.max(dust.impact,state.hit*.8));
   if(life.owner!==state){Object.assign(life,{owner:state,spin:0,steer:0,lean:0,squat:0,brake:0,speed:state.speed});}
   if(!dt)return;
   const fx=Math.sin(state.theta),fz=Math.cos(state.theta),forward=state.vx*fx+state.vz*fz,side=state.vx*fz-state.vz*fx;
@@ -393,7 +405,16 @@ function aimCarLight(x,y,z){
   carLight[13]=-(UP_X*x+UP_Y*y+UP_Z*z)/LIGHT_BOX;
   carLight[14]=(SUN[0]*x+SUN[1]*y+SUN[2]*z)/LIGHT_DEPTH;
 }
-const heights={car:0,eye:(x,z)=>land.height(x,z)};
+// The camera drops low where something crosses above the road.
+function duckAt(s){
+  let low=0;
+  if(s!=null)for(const at of surface.track.unders??[]){
+    const d=(s-at+surface.lap*1.5)%surface.lap-surface.lap/2;
+    low=Math.max(low,smooth(-78,-34,d)*(1-smooth(34,70,d)));
+  }
+  return low;
+}
+const below={}, heights={car:0,duck:0,eye:(x,z)=>land.height(x,z)};
 
 function render(state,body,mode="chase",now=performance.now()){
   const w=window.innerWidth,h=window.innerHeight,ratio=Math.min(TOP,LADDER[rung][0]);
@@ -401,10 +422,12 @@ function render(state,body,mode="chase",now=performance.now()){
   if(canvas.width!==dw||canvas.height!==dh){canvas.width=dw;canvas.height=dh;}
   const time=now/1000%3600,aspect=w/h;
   cursor=1;stats.drawCalls=0;stats.vertices=0;stats.quality=ratio;
+  onDeck=Boolean(state.deck);
   let up=0;
   for(let i=0;i<4;i++)up+=lift(body.wheels[i].x,body.wheels[i].z)/4;
   const y=body.y+up+Math.sin(life.time*61)*.010*clamp(state.speed/30,0,1)*(body.airborne?0:1);
-  heights.car=land.base(state.x,state.z)+up+1;
+  const place=surface.sample(state.x,state.z,below,body.y);
+  heights.car=(place?.y??body.y)+up+1;heights.duck=duckAt(place?.s);
   if(mode==="hero")views.hero(state,y,heights,aspect,time);
   else views.chase(state,y,heights,aspect,LADDER[rung][2]);
   const view=views.view;
@@ -426,16 +449,19 @@ function render(state,body,mode="chase",now=performance.now()){
 
   // Objects first: they hide much of the more expensive ground shader.
   const u=frame(P.object,view,time);
-  gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,life.dirt);gl.uniform1f(u.uBrake,life.brake);gl.uniform1f(u.uCheer,0);
+  gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,life.dirt);gl.uniform1f(u.uBrake,life.brake);gl.uniform1f(u.uCheer,0);gl.uniform1f(u.uCrowd,0);
+  gl.uniform1f(u.uOpen,onDeck?1:0);gl.uniform3f(u.uCarAt,state.x,y,state.z);
   gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
   drawCar(P.object,pose);
-  gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
+  gl.uniform1f(u.uOpen,0);gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
   draw(wireMesh);
   for(const p of props){
     if(!p.live)continue;
     if(p.thin)gl.disable(gl.CULL_FACE);else gl.enable(gl.CULL_FACE);
     if(p.cheer)gl.uniform1f(u.uCheer,1);
+    if(p.crowd)gl.uniform1f(u.uCrowd,1);
     draw(p,p.live);
+    if(p.crowd)gl.uniform1f(u.uCrowd,0);
     if(p.cheer)gl.uniform1f(u.uCheer,0);
   }
   gl.enable(gl.CULL_FACE);

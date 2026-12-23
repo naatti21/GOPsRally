@@ -1,0 +1,908 @@
+{
+ "0.7 TURN++": {
+  "steer": {
+   "yawTo63ms": 33,
+   "yawPeak": 1.85,
+   "settleMs": 508,
+   "overshoot": 0.11,
+   "peakSlip": 20.4
+  },
+  "brakeInCorner": {
+   "latCoast": 34,
+   "latBraking": -1.8,
+   "brakeStraight": 38.3,
+   "brakeTurning": 49.8,
+   "frontLoadPct": 50,
+   "slipCoast": 46.2,
+   "slipBraking": 144
+  },
+  "gravelToGrass": {
+   "twoWheels": {
+    "speedLoss": -6.8,
+    "pullDeg": 0
+   },
+   "fourWheels": {
+    "speedLoss": 0.4,
+    "pullDeg": 0
+   },
+   "returnSlip": 6.5,
+   "maxYawStep": 0.085
+  },
+  "jump": {
+   "airTime": 1.92,
+   "yawGainedInAir": 0.53,
+   "settleMs": 0,
+   "landingSlip": 0,
+   "speedLostInFlight": -6.7
+  },
+  "human": {
+   "12": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 63.99,
+    "spread": 0.42,
+    "best": 63.34,
+    "grassPct": 0,
+    "slidePct": 44.7,
+    "spinSeconds": 0
+   },
+   "16": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 58.85,
+    "spread": 0.46,
+    "best": 57.88,
+    "grassPct": 0,
+    "slidePct": 43,
+    "spinSeconds": 0
+   },
+   "20": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 55.79,
+    "spread": 0.83,
+    "best": 54.91,
+    "grassPct": 0.3,
+    "slidePct": 43.7,
+    "spinSeconds": 0
+   },
+   "24": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 55.58,
+    "spread": 2.95,
+    "best": 52.72,
+    "grassPct": 3.6,
+    "slidePct": 47.6,
+    "spinSeconds": 0
+   }
+  },
+  "laps": {
+   "12/10": {
+    "laps": [
+     60.275,
+     58.242,
+     58.225,
+     58.225,
+     58.225
+    ],
+    "grassPct": 0,
+    "slidePct": 2.4,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 13,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "12/14": {
+    "laps": [
+     59.042,
+     56.967,
+     56.967,
+     56.975,
+     56.983
+    ],
+    "grassPct": 0,
+    "slidePct": 3.3,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "12/20": {
+    "laps": [
+     58.008,
+     55.917,
+     55.908,
+     55.917,
+     55.908
+    ],
+    "grassPct": 0,
+    "slidePct": 5.2,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "20/10": {
+    "laps": [
+     51.858,
+     49.708,
+     49.7,
+     49.708,
+     49.708
+    ],
+    "grassPct": 0,
+    "slidePct": 21,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 13,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "20/14": {
+    "laps": [
+     51.033,
+     48.867,
+     48.867,
+     48.867,
+     48.858
+    ],
+    "grassPct": 0,
+    "slidePct": 22.2,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "20/20": {
+    "laps": [
+     50.308,
+     48.133,
+     48.142,
+     48.117,
+     48.125
+    ],
+    "grassPct": 0,
+    "slidePct": 23.9,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "24/10": {
+    "laps": [
+     49.442,
+     47.242,
+     47.258,
+     47.258,
+     47.242
+    ],
+    "grassPct": 0,
+    "slidePct": 24.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "24/14": {
+    "laps": [
+     48.75,
+     46.558,
+     46.533,
+     46.542,
+     46.542
+    ],
+    "grassPct": 0,
+    "slidePct": 26.4,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "24/20": {
+    "laps": [
+     48.158,
+     45.95,
+     45.95,
+     45.942,
+     45.958
+    ],
+    "grassPct": 0,
+    "slidePct": 27.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "28/10": {
+    "laps": [
+     47.65,
+     45.433,
+     45.442,
+     45.417,
+     45.425
+    ],
+    "grassPct": 0,
+    "slidePct": 28.5,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.13,
+    "lost": false
+   },
+   "28/14": {
+    "laps": [
+     47.042,
+     44.825,
+     44.833,
+     44.817,
+     44.833
+    ],
+    "grassPct": 0,
+    "slidePct": 30.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.13,
+    "lost": false
+   },
+   "28/20": {
+    "laps": [
+     46.592,
+     44.342,
+     44.35,
+     44.35,
+     44.35
+    ],
+    "grassPct": 0,
+    "slidePct": 31.6,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.13,
+    "lost": false
+   },
+   "34/10": {
+    "laps": [
+     45.692,
+     43.45,
+     43.433,
+     43.442,
+     43.442
+    ],
+    "grassPct": 0,
+    "slidePct": 32.8,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.13,
+    "lost": false
+   },
+   "34/14": {
+    "laps": [
+     45.258,
+     43,
+     43,
+     43,
+     43
+    ],
+    "grassPct": 0,
+    "slidePct": 33.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.14,
+    "lost": false
+   },
+   "34/20": {
+    "laps": [
+     44.925,
+     42.642,
+     42.642,
+     42.642,
+     42.658
+    ],
+    "grassPct": 0,
+    "slidePct": 33.9,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.14,
+    "lost": false
+   }
+  }
+ },
+ "0.7 CONTACT": {
+  "steer": {
+   "yawTo63ms": 33,
+   "yawPeak": 1.85,
+   "settleMs": 533,
+   "overshoot": 0.11,
+   "peakSlip": 20.8
+  },
+  "brakeInCorner": {
+   "latCoast": 34,
+   "latBraking": -2.5,
+   "brakeStraight": 38.3,
+   "brakeTurning": 49.5,
+   "frontLoadPct": 50,
+   "slipCoast": 47.1,
+   "slipBraking": 142.8
+  },
+  "gravelToGrass": {
+   "twoWheels": {
+    "speedLoss": -6.8,
+    "pullDeg": 0
+   },
+   "fourWheels": {
+    "speedLoss": 0.4,
+    "pullDeg": 0
+   },
+   "returnSlip": 6.5,
+   "maxYawStep": 0.085
+  },
+  "jump": {
+   "airTime": 1.92,
+   "yawGainedInAir": 0,
+   "settleMs": 767,
+   "landingSlip": 46.2,
+   "speedLostInFlight": 16.9
+  },
+  "human": {
+   "12": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 68.11,
+    "spread": 1.28,
+    "best": 65.78,
+    "grassPct": 2.3,
+    "slidePct": 48.8,
+    "spinSeconds": 55.9
+   },
+   "16": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 63.53,
+    "spread": 1.33,
+    "best": 60.12,
+    "grassPct": 3.8,
+    "slidePct": 48.4,
+    "spinSeconds": 49.7
+   },
+   "20": {
+    "lapsDriven": 23,
+    "lostRuns": 2,
+    "meanLap": 61.46,
+    "spread": 2.05,
+    "best": 58.3,
+    "grassPct": 5.4,
+    "slidePct": 49.5,
+    "spinSeconds": 51.4
+   },
+   "24": {
+    "lapsDriven": 19,
+    "lostRuns": 3,
+    "meanLap": 61.97,
+    "spread": 3.06,
+    "best": 56.84,
+    "grassPct": 8.5,
+    "slidePct": 52.8,
+    "spinSeconds": 48.6
+   }
+  },
+  "laps": {
+   "12/10": {
+    "laps": [
+     61.5,
+     59.367,
+     59.817,
+     59.65,
+     59.383
+    ],
+    "grassPct": 0,
+    "slidePct": 7.5,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 20,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "12/14": {
+    "laps": [
+     60.583,
+     58.325,
+     58.675,
+     58.667,
+     58.317
+    ],
+    "grassPct": 0.2,
+    "slidePct": 8.6,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 17,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "12/20": {
+    "laps": [
+     59.683,
+     57.308,
+     57.725,
+     57.342,
+     57.3
+    ],
+    "grassPct": 0.3,
+    "slidePct": 9.3,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 15,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "20/10": {
+    "laps": [
+     55.208,
+     54.1,
+     54.175,
+     54.058,
+     53.417
+    ],
+    "grassPct": 7,
+    "slidePct": 28.4,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 15,
+    "maxAir": 2.08,
+    "lost": false
+   },
+   "20/14": {
+    "laps": [
+     54.542,
+     52.458,
+     52.433,
+     53.183,
+     52.475
+    ],
+    "grassPct": 5.8,
+    "slidePct": 28.6,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 17,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "20/20": {
+    "laps": [
+     53.925,
+     52.933,
+     53.108,
+     53.225,
+     53.042
+    ],
+    "grassPct": 7.8,
+    "slidePct": 31.1,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 18,
+    "maxAir": 2.09,
+    "lost": false
+   },
+   "24/10": {
+    "laps": [
+     53.35,
+     52.125,
+     51.942,
+     52.3,
+     51.342
+    ],
+    "grassPct": 7.6,
+    "slidePct": 31.6,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 19,
+    "maxAir": 2.08,
+    "lost": false
+   },
+   "24/14": {
+    "laps": [
+     53,
+     51.7,
+     51.45,
+     51.617,
+     51.358
+    ],
+    "grassPct": 8.1,
+    "slidePct": 33.2,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 16,
+    "maxAir": 2.07,
+    "lost": false
+   },
+   "24/20": {
+    "laps": [
+     52.233,
+     50.45,
+     50.242,
+     50.95,
+     50.55
+    ],
+    "grassPct": 7,
+    "slidePct": 32.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 15,
+    "maxAir": 2.09,
+    "lost": false
+   },
+   "28/10": {
+    "laps": [
+     52.45,
+     50.642,
+     49.983,
+     50.175,
+     49.992
+    ],
+    "grassPct": 7.8,
+    "slidePct": 35.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 16,
+    "maxAir": 2.09,
+    "lost": false
+   },
+   "28/14": {
+    "laps": [
+     52.208,
+     50.083,
+     50.042,
+     49.725,
+     50.025
+    ],
+    "grassPct": 8.5,
+    "slidePct": 36.6,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 13,
+    "maxAir": 2.08,
+    "lost": false
+   },
+   "28/20": {
+    "laps": [
+     52.158,
+     50.217,
+     49.875,
+     49.158,
+     49.733
+    ],
+    "grassPct": 9,
+    "slidePct": 37.3,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 15,
+    "maxAir": 2.08,
+    "lost": false
+   },
+   "34/10": {
+    "laps": [
+     51.367,
+     48.992,
+     49.45,
+     49.583,
+     49.092
+    ],
+    "grassPct": 10,
+    "slidePct": 38.1,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 15,
+    "maxAir": 2.07,
+    "lost": false
+   },
+   "34/14": {
+    "laps": [
+     50.683,
+     48.958,
+     49.083,
+     48.542,
+     48.642
+    ],
+    "grassPct": 9.5,
+    "slidePct": 38.1,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 16,
+    "maxAir": 2.07,
+    "lost": false
+   },
+   "34/20": {
+    "laps": [
+     50.842,
+     48.708,
+     48.092,
+     48.692,
+     48.267
+    ],
+    "grassPct": 9.5,
+    "slidePct": 38.2,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 14,
+    "maxAir": 2.09,
+    "lost": false
+   }
+  }
+ },
+ "TYRES": {
+  "steer": {
+   "yawTo63ms": 58,
+   "yawPeak": 1.7,
+   "settleMs": 633,
+   "overshoot": 0.09,
+   "peakSlip": 8
+  },
+  "brakeInCorner": {
+   "latCoast": 32.2,
+   "latBraking": 23.8,
+   "brakeStraight": 38.3,
+   "brakeTurning": 37.7,
+   "frontLoadPct": 64,
+   "slipCoast": 9.7,
+   "slipBraking": 9.7
+  },
+  "gravelToGrass": {
+   "twoWheels": {
+    "speedLoss": -5.4,
+    "pullDeg": 2.8
+   },
+   "fourWheels": {
+    "speedLoss": 0.4,
+    "pullDeg": 0
+   },
+   "returnSlip": 3.9,
+   "maxYawStep": 0.077
+  },
+  "jump": {
+   "airTime": 1.89,
+   "yawGainedInAir": 0,
+   "settleMs": 0,
+   "landingSlip": 0,
+   "speedLostInFlight": 14.7
+  },
+  "human": {
+   "12": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 65.5,
+    "spread": 0.44,
+    "best": 64.52,
+    "grassPct": 0.6,
+    "slidePct": 16.1,
+    "spinSeconds": 0
+   },
+   "16": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 60.59,
+    "spread": 0.45,
+    "best": 59.73,
+    "grassPct": 0.7,
+    "slidePct": 22.4,
+    "spinSeconds": 0
+   },
+   "20": {
+    "lapsDriven": 30,
+    "lostRuns": 0,
+    "meanLap": 57.61,
+    "spread": 0.51,
+    "best": 56.68,
+    "grassPct": 1.4,
+    "slidePct": 27.2,
+    "spinSeconds": 0
+   },
+   "24": {
+    "lapsDriven": 14,
+    "lostRuns": 4,
+    "meanLap": 57.38,
+    "spread": 2.04,
+    "best": 54.66,
+    "grassPct": 6.6,
+    "slidePct": 29.5,
+    "spinSeconds": 0
+   }
+  },
+  "laps": {
+   "12/10": {
+    "laps": [
+     61.175,
+     59.075,
+     59.075,
+     59.075,
+     59.125
+    ],
+    "grassPct": 0,
+    "slidePct": 0.3,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 13,
+    "maxAir": 2.07,
+    "lost": false
+   },
+   "12/14": {
+    "laps": [
+     60.075,
+     57.975,
+     57.992,
+     58.025,
+     58.008
+    ],
+    "grassPct": 0,
+    "slidePct": 0.3,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 13,
+    "maxAir": 2.07,
+    "lost": false
+   },
+   "12/20": {
+    "laps": [
+     59.083,
+     57,
+     57,
+     56.983,
+     57.033
+    ],
+    "grassPct": 0,
+    "slidePct": 0.4,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.08,
+    "lost": false
+   },
+   "20/10": {
+    "laps": [
+     52.883,
+     50.767,
+     50.7,
+     50.733,
+     50.775
+    ],
+    "grassPct": 0,
+    "slidePct": 0.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.09,
+    "lost": false
+   },
+   "20/14": {
+    "laps": [
+     52.225,
+     50.083,
+     50.058,
+     50.042,
+     50.033
+    ],
+    "grassPct": 0,
+    "slidePct": 0.8,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "20/20": {
+    "laps": [
+     51.592,
+     49.4,
+     49.408,
+     49.417,
+     49.425
+    ],
+    "grassPct": 0,
+    "slidePct": 0.8,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.09,
+    "lost": false
+   },
+   "24/10": {
+    "laps": [
+     50.567,
+     48.375,
+     48.383,
+     48.325,
+     48.433
+    ],
+    "grassPct": 0,
+    "slidePct": 0.9,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.11,
+    "lost": false
+   },
+   "24/14": {
+    "laps": [
+     49.958,
+     47.792,
+     47.825,
+     47.842,
+     47.808
+    ],
+    "grassPct": 0,
+    "slidePct": 0.9,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "24/20": {
+    "laps": [
+     49.558,
+     47.392,
+     47.392,
+     47.375,
+     47.5
+    ],
+    "grassPct": 0,
+    "slidePct": 0.9,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.1,
+    "lost": false
+   },
+   "28/10": {
+    "laps": [
+     49.417,
+     47.117,
+     46.858,
+     47.1,
+     47.183
+    ],
+    "grassPct": 1.2,
+    "slidePct": 0.9,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 11,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "28/14": {
+    "laps": [
+     48.533,
+     46.308,
+     46.508,
+     46.542,
+     46.35
+    ],
+    "grassPct": 0,
+    "slidePct": 1,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 12,
+    "maxAir": 2.12,
+    "lost": false
+   },
+   "28/20": {
+    "laps": [
+     51.475,
+     49.283,
+     49.108,
+     49.492,
+     48.667
+    ],
+    "grassPct": 8.7,
+    "slidePct": 2.4,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 15,
+    "maxAir": 2.11,
+    "lost": false
+   },
+   "34/10": {
+    "laps": [
+     51.975,
+     49.683,
+     49.892,
+     49.708,
+     49.817
+    ],
+    "grassPct": 13.5,
+    "slidePct": 2.3,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 16,
+    "maxAir": 2.07,
+    "lost": false
+   },
+   "34/14": {
+    "laps": [],
+    "grassPct": 4.5,
+    "slidePct": 3.8,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 9,
+    "maxAir": 1.85,
+    "lost": true
+   },
+   "34/20": {
+    "laps": [],
+    "grassPct": 3.8,
+    "slidePct": 4.7,
+    "spinTicks": 0,
+    "steerFlipsPerLap": 9,
+    "maxAir": 1.85,
+    "lost": true
+   }
+  }
+ }
+}

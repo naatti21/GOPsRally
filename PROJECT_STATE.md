@@ -1,6 +1,6 @@
 # PROJECT_STATE: GOPsRally
 
-Updated: 2026-12-22 · Rules: `AGENTS.md`
+Updated: 2026-12-23 · Rules: `AGENTS.md`
 
 ## What it is
 
@@ -8,6 +8,7 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Current code
 
+- `v08-tyres/` is a separate handling experiment on top of 0.7 (Teemu 2026-12-23), not a release: per-wheel grip from the suspension's wheel loads, in TURN++'s place in the menu, next to the unchanged Contact mode. No server access, own storage keys and replay version. `tests/compare.mjs` measures it against the real 0.7 files. If it does not feel better on Teemu's phone, delete the folder.
 - `v07/` is the visual overhaul on top of 0.6 (Teemu 2026-12-21), awaiting Codi's review. Simulation files are byte-identical to `v06/` (tested); everything new is drawing: `renderer`, `shaders`, `land`, `scenery`, `props`, `car`, `textures`, `views`, `dust`. All assets are generated in code. Cameras: CLASSIC (unchanged) and CHASE. `v07/README.md` lists files and checks, including `budget.mjs`.
 - `server/leaderboard/` is the shared Top list (Teemu 2026-12-22): Cloudflare Worker + SQLite Durable Object. It imports the `v07/` simulation and re-drives each submitted replay before listing it. `v07/community.mjs` is the client, `v07/banner.mjs` the share picture. Deployed by `.github/workflows/leaderboard.yml` once the two Cloudflare secrets exist in this repo; until then the game shows the local Top 10.
 - `v06/` is the separate Rally Feel experiment. Same physics and replay format as 0.5, separate local records, slip-driven tracks and dust, speed zoom and opt-in Web Audio. Run the same checks below with `v06` substituted for `v05-showcase`.
@@ -34,5 +35,7 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 2026-12-22: long replay links filled the chat and did not work in practice, and pictures drown among about 20 drivers. Hence one shared list that fills by itself when a nickname is saved, and a small banner only for a driver's own best.
 
 ## Next
+
+Teemu drives `v08-tyres` against Contact on his phone (feel and FPS), then keep or delete it.
 
 v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check. First deploy of the shared list, then the Share button on a real phone (Discord, WhatsApp).

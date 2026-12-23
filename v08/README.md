@@ -1,0 +1,40 @@
+# GOPs Rally 0.8: radat ja pinnat
+
+Kolme rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät laitteelle, eikä peli ota yhteyttä palvelimeen. 0.7 ja sen Top-lista ovat ennallaan.
+
+| Rata | Pinnat | Pituus |
+|---|---|---|
+| Gravel Ridge | sora (0.7:n rata, sama numerolleen) | 2,2 km |
+| Rainy Hollow | asfaltti, sora, muta ja 12 lätäkköä | 2,4 km |
+| Frost Lake | lumi, jäinen lahden ylitys, 10 jäälaikkua ja lumipenkat | 2,7 km |
+
+## Pinnat
+
+- `ground.mjs`: jokaisen pinnan luvut ovat kertoimia 0.7:n soraan. Soran kertoimet ovat 1, joten Gravel Ridge ajaa bitilleen kuten 0.7 (testi valvoo). Neljän pyörän pinnat keskiarvotetaan, ja muutos tulee noin kymmenesosasekunnissa. Ilmassa mikään ei muutu.
+- Asfaltti pitää eniten, muta hidastaa, lumi antaa pitkän luiston ja jää pitää vähiten. Lätäkkö hidastaa ja vie pitoa. Nokka kääntyy napista kaikilla pinnoilla.
+- Jokaisen lätäkön ja jäälaikun ohi pääsee kuivaa tai lumista linjaa. Vain Frost Laken lahden ylitys (100 m) on kokonaan jäätä.
+- Lumipenkka työntää auton pehmeästi takaisin ja hidastaa. Kovasta osumasta mennään läpi.
+
+## Radat
+
+- `circuit.mjs`, `rain.mjs`, `frost.mjs`: muoto, korkeudet ja pinnat. `tracks.mjs`: ratalista ja vastasuunta, joka peilaa saman radan. Uusintakoodissa on radan numero ja suunta (versio 2), joten numeroita ei saa vaihtaa.
+- `themes.mjs`: valo, sää, maasto ja esineet. Ei vaikuta ajoon.
+- `renderer.mjs` rakentaa valitun radan samaan piirtopintaan (`load`) ja vapauttaa edellisen.
+- Vain CHASE-kamera.
+
+## Tarkistukset
+
+Palvelin repon juuresta: `python3 -m http.server 4173 --bind 127.0.0.1`, peli osoitteessa http://127.0.0.1:4173/v08/. Selaintestit yksi kerrallaan, muuttujat kuten `v07/README.md`:ssä. `SIZES=390x844` ajaa puhelintestin yhdellä koolla. `?track=rain&way=reverse` avaa radan suoraan.
+
+```sh
+node --test v08/tests/*.test.mjs
+node v08/tests/phone.mjs
+node v08/tests/circuit-browser.mjs
+node v08/tests/budget.mjs
+```
+
+Testikuljettajan luvut eivät kerro ajotuntumaa. Se pitää kokeilla puhelimella.
+
+## Ennen julkaisua
+
+Yhteinen Top-lista tuntee vain 0.7:n radan. Se tarvitsee radan ja suunnan palvelimelle, ja palvelin päivittyy itse, kun muutos yhdistetään `main`iin.

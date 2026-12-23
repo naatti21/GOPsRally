@@ -8,6 +8,7 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Current code
 
+- `v08/` adds courses and surfaces on top of 0.7 (Teemu 2026-12-23), a test version that is not released: Gravel Ridge, Rainy Hollow (asphalt, gravel, mud, puddles) and Frost Lake (snow, ice, snow banks), each also in reverse, CHASE camera only. `ground.mjs` holds factors on the 0.7 gravel handling; gravel is exactly 1 and tested bit for bit against `v07/`. Records per course, direction and mode stay on the device; no server access. Replay version 2 carries course and direction. `v08/README.md` lists files and checks.
 - `v07/` is the visual overhaul on top of 0.6 (Teemu 2026-12-21), awaiting Codi's review. Simulation files are byte-identical to `v06/` (tested); everything new is drawing: `renderer`, `shaders`, `land`, `scenery`, `props`, `car`, `textures`, `views`, `dust`. All assets are generated in code. Cameras: CLASSIC (unchanged) and CHASE. `v07/README.md` lists files and checks, including `budget.mjs`.
 - `server/leaderboard/` is the shared Top list (Teemu 2026-12-22): Cloudflare Worker + SQLite Durable Object. It imports the `v07/` simulation and re-drives each submitted replay before listing it. `v07/community.mjs` is the client, `v07/banner.mjs` the share picture. Deployed by `.github/workflows/leaderboard.yml` once the two Cloudflare secrets exist in this repo; until then the game shows the local Top 10.
 - `v06/` is the separate Rally Feel experiment. Same physics and replay format as 0.5, separate local records, slip-driven tracks and dust, speed zoom and opt-in Web Audio. Run the same checks below with `v06` substituted for `v05-showcase`.
@@ -19,6 +20,10 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 ## Done
 
 Two-thumb controls LEFT·BRAKE·RIGHT (#36/#37); no checkpoints, a lap counts when the car crosses the line having driven at least 80 % of the track on the road; up to 5 laps, best counts (lap 1 standing, rest flying, can end early); TURN++ and Contact drive modes (Contact a bit looser, `CONTACT_LOOSENESS`); local Top 10 per mode with nicknames up to 12 characters (v07: shared list); replay codes (deflate + base64url, ~3 000 chars) that a friend's browser re-drives headless and accepts only on an exact lap-time match, watchable at 1×/2×/4×; "Copy for Discord" short masked link (#38). Replay links use `#<code>`.
+
+## Failed approaches
+
+- Per-wheel tyre grip from suspension loads (`v08-tyres`, PR #48, closed 2026-12-23): measured steadier than 0.7 with a test driver, but on Teemu's phone the steering felt unreliable. Test-driver numbers do not predict feel. Code is in that PR's history.
 
 ## Known issues
 
@@ -34,5 +39,7 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 2026-12-22: long replay links filled the chat and did not work in practice, and pictures drown among about 20 drivers. Hence one shared list that fills by itself when a nickname is saved, and a small banner only for a driver's own best.
 
 ## Next
+
+Teemu drives `v08/` on his phone (feel of each surface, FPS). Then the shared list needs course and direction in `server/leaderboard` before a release.
 
 v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check. First deploy of the shared list, then the Share button on a real phone (Discord, WhatsApp).

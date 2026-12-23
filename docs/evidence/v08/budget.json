@@ -1,0 +1,66 @@
+{
+  "390": {
+    "ridge": {
+      "buildMs": 519,
+      "lapDriven": true,
+      "verticesP50": 281190,
+      "verticesMax": 585398,
+      "drawCallsMax": 75,
+      "scriptMsP50": 0.2,
+      "scriptMsP95": 1.9,
+      "glError": 0
+    },
+    "rain": {
+      "buildMs": 589,
+      "lapDriven": true,
+      "verticesP50": 343317,
+      "verticesMax": 495003,
+      "drawCallsMax": 73,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 0.8,
+      "glError": 0
+    },
+    "frost": {
+      "buildMs": 739,
+      "lapDriven": true,
+      "verticesP50": 340131,
+      "verticesMax": 501917,
+      "drawCallsMax": 70,
+      "scriptMsP50": 0.1,
+      "scriptMsP95": 0.3,
+      "glError": 0
+    }
+  },
+  "1280": {
+    "ridge": {
+      "buildMs": 667,
+      "lapDriven": true,
+      "verticesP50": 450058,
+      "verticesMax": 907270,
+      "drawCallsMax": 98,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 3.7,
+      "glError": 0
+    },
+    "rain": {
+      "buildMs": 664,
+      "lapDriven": true,
+      "verticesP50": 587958,
+      "verticesMax": 850679,
+      "drawCallsMax": 96,
+      "scriptMsP50": 0.2,
+      "scriptMsP95": 0.3,
+      "glError": 0
+    },
+    "frost": {
+      "buildMs": 445,
+      "lapDriven": true,
+      "verticesP50": 581033,
+      "verticesMax": 827563,
+      "drawCallsMax": 94,
+      "scriptMsP50": 0.2,
+      "scriptMsP95": 0.6,
+      "glError": 0
+    }
+  }
+}

@@ -9,7 +9,10 @@ const OFFROAD_FORCE = 13;
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const lerp = (a,b,k) => a+(b-a)*k;
 
-export function stepHandling(state,input,dt,roadInfo,grip=1) {
+// What a car adds to the released handling. These values add nothing.
+export const STOCK={air:1,rough:1,align:1,tail:0,tuck:0};
+
+export function stepHandling(state,input,dt,roadInfo,grip=1,car=STOCK) {
   const {onRoad:road, grade, bank, curve, theta:roadHeading, tyre=PLAIN} = roadInfo;
   const tune = TUNE;
   const turn = Number(Boolean(input.right))-Number(Boolean(input.left));
@@ -23,13 +26,16 @@ export function stepHandling(state,input,dt,roadInfo,grip=1) {
   // Backing up at walking pace: the wheels point the same way, so the nose
   // swings the other way and the car backs towards the pressed side.
   const gear=oldForward<-.3&&speed<9&&Math.abs(oldSide)<-oldForward?-1:1;
-  const correctiveYaw=tune.align*clamp(oldSlip,-.52,.52)*(1-.85*Math.abs(state.steer));
+  // Rear drive steps out while it pulls, front drive tucks in under braking.
+  const push=Math.abs(state.steer)*clamp(speed/14,0,1), slideOut=input.brake?0:car.tail*push;
+  const swing=1+slideOut+(input.brake?car.tuck*push:0);
+  const correctiveYaw=tune.align*car.align*clamp(oldSlip,-.52,.52)*(1-.85*Math.abs(state.steer));
   const steerYaw=state.steer*(.96+.36*clamp(speed/25,0,1))
-    *speedAuthority*clamp(speed/3,0,1)*(road?1:.82)*tune.yawGain;
+    *speedAuthority*clamp(speed/3,0,1)*(road?1:.82)*tune.yawGain*swing;
   const capForce=road?tune.sideForce*tyre.side:OFFROAD_FORCE;
   const yawCap=road ? Math.min(tune.yawMax,.30+tune.yawReserve*tyre.yaw/Math.max(17,speed))
     : Math.min(1.9,.20+capForce/Math.max(17,speed));
-  const targetYaw=clamp(gear*(steerYaw+correctiveYaw),-yawCap,yawCap);
+  const targetYaw=clamp(gear*(steerYaw+correctiveYaw),-yawCap*swing,yawCap*swing);
   const countersteering=state.yawRate*state.steer<-.06;
   const yawResponse=speed<9?24:Math.abs(state.steer)<.05?7.2
     :countersteering?28:tune.yawResponse;
@@ -48,21 +54,21 @@ export function stepHandling(state,input,dt,roadInfo,grip=1) {
   const targetTraction=road?1-tune.breakaway*Math.max(overload,sliding):.76;
   const gripResponse=targetTraction<state.traction?3:2.2;
   state.traction=lerp(state.traction,targetTraction,1-Math.exp(-dt*gripResponse));
-  const sideCap=(capForce*state.traction+(road?banking*.3:0))*grip;
+  const sideCap=(capForce*state.traction+(road?banking*.3:0))*grip*(1-.6*slideOut);
   state.sideAccel=clamp(-lateral*(road?tune.damping*tyre.damping:1.7),-sideCap,sideCap);
   vx+=state.sideAccel*rX*dt; vz+=state.sideAccel*rZ*dt;
   speed=Math.hypot(vx,vz);
   const goingForward=Math.cos(state.theta-roadHeading);
   const forwardSpeed=vx*fX+vz*fZ;
   // Keep the original operation order when the tyres carry full load.
-  const drag=AERO*speed*speed*Math.sign(forwardSpeed||1);
+  const drag=AERO*car.air*speed*speed*Math.sign(forwardSpeed||1);
   const gradeForce=grade*13*goingForward;
   const drive=input.brake?-32.3*tyre.brake:17*tyre.drive;
   const wade=tyre.drag*clamp(forwardSpeed/20,-1,1);
   const a=drive*grip-drag-gradeForce*grip-wade*grip;
   vx+=fX*a*dt; vz+=fZ*a*dt;
   if (!road) {
-    const slow=Math.max(0,1-13*dt*grip/Math.max(.001,Math.hypot(vx,vz)));
+    const slow=Math.max(0,1-13*car.rough*dt*grip/Math.max(.001,Math.hypot(vx,vz)));
     vx*=slow; vz*=slow;
   }
   if (input.brake&&grip>0) {

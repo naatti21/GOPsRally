@@ -6,6 +6,7 @@ import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil} from "../race
 import {encodeReplay,decodeReplay,verifyReplay} from "../replay.mjs";
 import {CARS,TYRES,carById} from "../cars.mjs";
 import {GROUNDS} from "../ground.mjs";
+import {STOCK,stepHandling} from "../handling.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
 const {surface}=createCourse("frost",false);
@@ -24,6 +25,9 @@ test("KETTU drives on the released numbers themselves",()=>{
   assert.equal(TYRES.kettu,GROUNDS);
   assert.equal(createRace(surface).car,"kettu");
   assert.equal(carById("nobody").id,"kettu");
+  for(const key of Object.keys(STOCK))assert.equal(CARS[0][key],STOCK[key]);
+  // This lap was measured with the released game.
+  assert.equal(drive("kettu").run.bestTicks,10425);
 });
 
 test("every car's replay names it and drives to the same time",async()=>{
@@ -38,10 +42,26 @@ test("every car's replay names it and drives to the same time",async()=>{
     assert.equal(verifyReplay(surface,{...replay,car:other}).ok,false,other);
   }
   assert.equal(times.size,CARS.length);
-  assert(Math.max(...times)/Math.min(...times)<1.06,"no car is far ahead");
+  assert(Math.max(...times)/Math.min(...times)<1.2,"no car is hopeless");
+});
+
+test("SUSI steps out under power, and every car straightens again",()=>{
+  const slides={};
+  for(const {id} of CARS){
+    const {drive:{state}}=createRace(surface,null,id),road={onRoad:true,grade:0,bank:0,curve:0,theta:0,tyre:TYRES[id].gravel};
+    Object.assign(state,{theta:0,vx:0,vz:30,speed:30});
+    const slip=()=>Math.abs(Math.sin(Math.atan2(state.vx,state.vz)-state.theta));
+    let most=0;
+    for(let i=0;i<80;i++){stepHandling(state,{right:true},1/120,road,1,carById(id));most=Math.max(most,slip());}
+    for(let i=0;i<240;i++)stepHandling(state,{},1/120,road,1,carById(id));
+    assert(slip()<.05,id);
+    slides[id]=most;
+  }
+  assert(slides.susi>slides.kettu*1.15);
+  assert(slides.karhu<slides.kettu);
 });
 
 test("cars' numbers are frozen: listed runs depend on them",()=>{
-  const {kettu,...others}=TYRES;
-  assert.equal(createHash("sha256").update(JSON.stringify(others)).digest("hex").slice(0,16),"c00d09eef1cddc8a");
+  const {kettu,...grounds}=TYRES,others=[grounds,CARS.slice(1).map(car=>Object.keys(STOCK).map(key=>car[key]))];
+  assert.equal(createHash("sha256").update(JSON.stringify(others)).digest("hex").slice(0,16),"35c00c5e129cfa38");
 });

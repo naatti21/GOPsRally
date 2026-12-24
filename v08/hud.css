@@ -226,3 +226,9 @@ html.menu .cues{visibility:hidden}
 }
 .board li small{font-size:9px;font-weight:900;letter-spacing:.06em;opacity:.7;align-self:center}
 .board.away{display:none}
+/* What the chosen car is good at, in place of the medal times. */
+.specs{display:flex;gap:10px;margin:0 0 12px}
+.specs[hidden]{display:none}
+.specs span{flex:1;font-size:9px;font-weight:900;letter-spacing:.08em;color:#b8c1d4}
+.specs i{display:block;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(#ffb24c,#ffb24c) 0/var(--full) 100% no-repeat #ffffff1f}
+@media(max-height:520px){.specs{margin-bottom:6px}}

@@ -83,8 +83,18 @@ function start(renderer) {
     if(!race.finished){race=createRace(surface,best,car.id);drive=race.drive;renderer.advance(drive.state,drive.body,0);}
     // The list makes room, so the car is in sight while choosing.
     $("board-wrap").classList.toggle("away",!race.finished);
-    $("control-hint").textContent=`${car.name}: ${car.about}`;$("control-hint").hidden=false;
+    showSpecs();
+    $("control-hint").textContent=`${car.name} · ${car.type} · ${car.about}`;$("control-hint").hidden=false;
   });
+  function showSpecs(on=true){
+    const names=["SPEED","CORNERS","SLIPPERY"];
+    $("specs").hidden=!on;$("medals").hidden=on;
+    $("specs").setAttribute("aria-label",names.map((name,i)=>`${name.toLowerCase()} ${car.bars[i]} of 5`).join(", "));
+    $("specs").replaceChildren(...names.map((name,i)=>{
+      const box=document.createElement("span"),bar=document.createElement("i");
+      bar.style.setProperty("--full",car.bars[i]*20+"%");box.append(name,bar);return box;
+    }));
+  }
   const METAL=["#c98452","#c9d3e0","#ffc93c"];
   function showMedals(){
     const won=medalFor(course.id,best);
@@ -120,7 +130,8 @@ function start(renderer) {
       if(code===ghostCode){ghost.rename(name);ghostOption.note();return;}
       ghost.set(null);ghostCode="";ghostOption.note("LOADING…");
       const lap=await lapFromReplay(surface,await decodeReplay(code),here);
-      if(!lap||!here())return;
+      if(!here())return;
+      if(!lap){ghostOption.note("NONE YET");return;}
       ghost.set(lap,name);ghostCode=code;ghostOption.note();
     } catch { if(here()){ghost.set(null);ghostCode="";ghostOption.note("OUT OF REACH");} }
   }
@@ -360,6 +371,7 @@ function start(renderer) {
   $("replay-stop").addEventListener("click",stopWatching);
   function showMenu(){
     $("board-wrap").classList.remove("away");
+    showSpecs(false);
     setPanel(course.name,`${course.about} · ${(surface.lap/1000).toFixed(1)} km · best of up to ${RACE_LAPS} laps`,"START RACE");
     title.replaceChildren(course.words[0]+" ",Object.assign(document.createElement("em"),{textContent:course.words[1]}));
   }
@@ -497,6 +509,7 @@ function start(renderer) {
     commitEntry();screen++;highlight=-1;notice="";hideShare();
     race=createRace(surface,best,car.id);drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();spoken=null;startMedal=medalFor(course.id,best);
     $("board-wrap").classList.remove("away");
+    showSpecs(false);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
     $("pause").textContent="PAUSE";

@@ -45,7 +45,7 @@ Kaikki tämä on pelkkää piirtämistä. Ajo ei lue siitä mitään, joten ajat
 
 ## Autot
 
-`cars.mjs` sisältää neljä autoa ja `car.mjs` niiden korit. KETTU on julkaistun 0.8:n auto täsmälleen ennallaan. Muut ovat kertoimia siihen: SUSI on nopein suoralla mutta kääntyy hitaammin, ILVES jarruttaa ja kääntyy paremmin mutta kiihtyy heikommin, ja KARHU on vahvin mudassa, lumella ja jäällä. Alusta ja törmäysmitat ovat kaikilla samat.
+`cars.mjs` sisältää neljä autoa ja `car.mjs` niiden korit. KETTU on julkaistun 0.8:n auto täsmälleen ennallaan. Muut ovat kertoimia siihen. SUSI on tehokas takaveto, jonka perä irtoaa kaasulla ja kokoontuu jarrulla. ILVES on ketterä etuveto, joka kääntyy jyrkemmin jarruttaen. KARHU on raskas neliveto, joka on vahvin lumella ja jäällä ja laiska asfaltilla. Testiajurilla ILVES on nopein Gravel Ridgellä, SUSI Salmonsnake Taililla ja KARHU Frost Lakella. Rainy Hollow'lla erot ovat pienet. Alusta ja törmäysmitat ovat kaikilla samat.
 
 Kaikki autot ajavat samalle listalle, ja auton nimi näkyy rivillä. Uusintakoodi kertoo auton (versio 4). KETTU kirjoitetaan yhä versiona 3. Julkaisun jälkeen autojen lukuja ei saa muuttaa, koska listatut ajot ajetaan niillä uudelleen. `tests/cars.test.mjs` valvoo tätä.
 

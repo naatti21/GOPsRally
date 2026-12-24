@@ -3,7 +3,7 @@ import { DT, createContact, stepContact } from "./contact.mjs";
 import { stepHandling } from "./handling.mjs";
 import { stepSolids } from "./solids.mjs";
 import { stepTyre } from "./ground.mjs";
-import { TYRES } from "./cars.mjs";
+import { TYRES, carById } from "./cars.mjs";
 
 // Bridge rails: the car slides along them and loses a little speed.
 const RAIL=8.4;
@@ -24,7 +24,7 @@ export function createDrive(surface,{s=surface.finish,direction=1,speed=0,latera
     speed,steer:0,yawRate:0,traction:1,sideAccel:0,lap:1,lapTime:0,best:null,safeS:s,
     material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0,wade:0,afloat:0};
   const grounds=TYRES[car];
-  return {state,car,grounds,body:createContact(surface,state),tyre:{...grounds.gravel},camera:{x:state.x,y:at.y,z:state.z},
+  return {state,car,grounds,spec:carById(car),body:createContact(surface,state),tyre:{...grounds.gravel},camera:{x:state.x,y:at.y,z:state.z},
     scratch:{},road:{},finish:surface.sampleRoad(surface.finish)};
 }
 
@@ -72,7 +72,7 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
     state.afloat+=dt;
     drift(state,dt);
   }else{
-    stepHandling(state,input,dt,road,body.grip);
+    stepHandling(state,input,dt,road,body.grip,drive.spec);
     if(state.wade>0)slow(state,WATER_DRAG*state.wade/FLOATS*dt);
   }
   if(before?.deck){

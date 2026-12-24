@@ -2,20 +2,26 @@
 // change, or the runs already listed stop matching. The others are factors on it.
 //   drive  throttle      brake  braking      side     grip in corners
 //   yaw    turn-in       damping how fast a slide settles
-//   slick  share of the loss on mud, snow, ice and water it does not suffer
+//   slick  share of the loss on mud, snow, ice and water it does not suffer;
+//          below zero it suffers more
 //   tarmac share of the extra grip on asphalt it gets
-//   wade   drag of mud and water
+//   wade   drag of mud and water       rough  drag of grass
+//   air    air drag: less means a higher top speed
+//   tail   how far the rear steps out under power
+//   tuck   how much braking helps it turn     align  how eagerly it straightens
 // A listed run is driven again with these, so once released they are frozen too.
 import {GROUNDS,KEYS} from "./ground.mjs";
+import {STOCK} from "./handling.mjs";
 
+// bars: speed, corners and slippery ground out of five, for the menu.
 export const CARS=[
-  {id:"kettu",number:0,name:"KETTU",about:"The all-rounder. Nothing to learn twice."},
-  {id:"susi",number:1,name:"SUSI",about:"Long saloon. Fastest on the straights, slow to turn in.",
-    drive:1.06,brake:.95,side:.97,yaw:.93,damping:.95,slick:0,tarmac:1,wade:1},
-  {id:"ilves",number:2,name:"ILVES",about:"Light and eager. Brakes late, short of power.",
-    drive:.95,brake:1.12,side:1.05,yaw:1.07,damping:1.08,slick:0,tarmac:1,wade:1},
-  {id:"karhu",number:3,name:"KARHU",about:"Pickup. At home in mud, snow and ice, lazy on asphalt.",
-    drive:1,brake:.97,side:.98,yaw:.97,damping:1,slick:.10,tarmac:.5,wade:.5}
+  {...STOCK,id:"kettu",number:0,name:"KETTU",type:"4WD",about:"The all-rounder. Good everywhere, best nowhere.",bars:[3,3,3]},
+  {...STOCK,id:"susi",number:1,name:"SUSI",type:"RWD",about:"Most power. The tail steps out: countersteer or tap the brake.",bars:[5,2,1],
+    drive:1.14,brake:.9,side:.93,yaw:.98,damping:.9,slick:-.25,tarmac:1.3,wade:1.1,air:.96,tail:.2,align:.75},
+  {...STOCK,id:"ilves",number:2,name:"ILVES",type:"FWD",about:"Light and sharp. Brake as you turn in and it tucks into the bend.",bars:[1,5,2],
+    drive:.96,brake:1.25,side:1.11,yaw:1.12,damping:1.2,slick:-.08,tarmac:1,wade:1.1,air:1.18,tuck:.22},
+  {...STOCK,id:"karhu",number:3,name:"KARHU",type:"4X4",about:"Heavy pickup. Shrugs off mud, snow, ice and grass, lazy on asphalt.",bars:[2,1,5],
+    drive:.92,brake:.86,side:.89,yaw:.9,damping:1.1,slick:.3,tarmac:.2,wade:.4,rough:.9,air:1.1}
 ];
 export const carById=id=>CARS.find(car=>car.id===id)??CARS[0];
 

@@ -20,7 +20,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // One renderer lives as long as the page; load() builds a course into it.
 export function createRenderer(canvas){
-const gl=canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
+const gl=canvas.getContext("webgl2",{antialias:false,alpha:false,powerPreference:"high-performance"});
 if(!gl)return null;
 let surface,land,ground,props=[],wireMesh,dust;
 const touch=matchMedia("(pointer:coarse)").matches;
@@ -40,7 +40,7 @@ function program(vs,fs){
   }
   // Fixed texture units and world constants.
   gl.useProgram(p);
-  [["uNoise",0],["uGround",1],["uLightMap",2],["uCarMap",3],["uAtlas",4],["uHeight",5],["uMap",6],["uRoadMap",7]].forEach(([n,k])=>u[n]&&gl.uniform1i(u[n],k));
+  [["uNoise",0],["uGround",1],["uLightMap",2],["uCarMap",3],["uAtlas",4],["uHeight",5],["uMap",6],["uRoadMap",7],["uImage",8],["uGlowMap",9]].forEach(([n,k])=>u[n]&&gl.uniform1i(u[n],k));
   if(u.uArea)gl.uniform3f(u.uArea,HALF,LIGHT_HALF,0);
   if(u.uCenter)gl.uniform2f(u.uCenter,CENTER.x,CENTER.z);
   for(const n of ["uSun","uSun2"])if(u[n])gl.uniform3fv(u[n],SUN);
@@ -49,7 +49,8 @@ function program(vs,fs){
 let P;
 try{
   P={ground:program(glsl.groundVS,glsl.groundFS),object:program(glsl.objectVS,glsl.objectFS),depth:program(glsl.depthVS,glsl.depthFS),
-    mark:program(glsl.markVS,glsl.markFS),puff:program(glsl.puffVS,glsl.puffFS),sky:program(glsl.skyVS,glsl.skyFS),flake:program(glsl.flakeVS,glsl.flakeFS)};
+    mark:program(glsl.markVS,glsl.markFS),puff:program(glsl.puffVS,glsl.puffFS),sky:program(glsl.skyVS,glsl.skyFS),flake:program(glsl.flakeVS,glsl.flakeFS),
+    glow:program(glsl.glowVS,glsl.glowFS),mix:program(glsl.mixVS,glsl.mixFS)};
 }catch(error){console.error("WebGL2 initialization failed",error);return null;}
 
 // --- Textures ---------------------------------------------------------------
@@ -224,7 +225,7 @@ const carMesh=upload(buildCar().verts), wheelMesh=upload(buildWheel().verts);
 
 // Static shadows and contact shade for the whole course, rendered once.
 function bakeLight(){
-  const size=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),touch?2048:3072);
+  const size=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),touch?3072:4096);
   const bake=program(glsl.bakeVS,glsl.bakeFS),disc=program(glsl.discVS,glsl.discFS),blur=program(glsl.blurVS,glsl.blurFS);
   const cells=241,heights=new Float32Array(cells*cells);
   for(let j=0;j<cells;j++)for(let i=0;i<cells;i++)
@@ -287,7 +288,10 @@ const puffs=pool(corners,(dust.data.length+dust.stones.length)/9+SMOKE), tracks=
 
 // --- Courses -------------------------------------------------------------------
 // GPU objects made for one course are listed here and freed before the next.
-let courseTextures=[],courseLook=null;
+let courseTextures=[],courseLook=null,night=false;
+// Moonlight for any course: the same land with other light.
+const MOON={sun:[.17,.24,.42],sky:[.050,.072,.145],ground:[.030,.036,.060],fogNear:[.030,.044,.090],fogFar:[.055,.085,.165],
+  zenith:[.010,.018,.050],glow:[.02,.03,.07],cloud:[.045,.06,.11]};
 function freeMesh(vao,...buffers){gl.deleteVertexArray(vao);for(const buffer of buffers)gl.deleteBuffer(buffer);}
 function load(course){
   const {theme,lists,fixed:standing}=course;
@@ -308,11 +312,20 @@ function load(course){
   courseTextures.push(bakeLight());
   dust.reset(theme.look);life.owner=null;
   wreck.load(lists,(x,z)=>Math.max(land.height(x,z),land.water(x,z)));alive.load(course);dirty=true;
-  const look=theme.look;
+  light(night);
+  Object.assign(stats,{terrainTriangles:ground.triangles,batches:ground.parts.length,instances:props.reduce((n,p)=>n+(p.lod==="far"?0:p.total),0)});
+}
+
+// Day or night, on the course that is loaded.
+function light(on){
+  night=on;
+  const {theme}=land,look=on?{...theme.look,...MOON,sky:MOON.sky.map(v=>v*(theme.look.snow?1.5:1))}:theme.look;
   for(const {p,u} of Object.values(P)){
     gl.useProgram(p);
+
     for(const [name,value] of [["uSunC",look.sun],["uSkyC",look.sky],["uGroundC",look.ground],["uFogNear",look.fogNear],["uFogFar",look.fogFar],
       ["uZenith",look.zenith],["uGlow",look.glow],["uDirtC",look.dirt]])if(u[name])gl.uniform3fv(u[name],value);
+    if(u.uNight)gl.uniform1f(u.uNight,on?1:0);
     if(u.uWeather)gl.uniform2f(u.uWeather,look.snow,look.wet);
     if(u.uCloud)gl.uniform4f(u.uCloud,...look.cloud,look.cover);
     if(u.uLap)gl.uniform2f(u.uLap,surface.lap,surface.finish);
@@ -322,7 +335,48 @@ function load(course){
     if(u.uShoal)gl.uniform3fv(u.uShoal,look.shoal??[.17,.19,.10]);
     if(u.uDecks){const [a=[-9,-9],b=[-9,-9]]=surface.track.bridges??[];gl.uniform4f(u.uDecks,...a,...b);}
   }
-  Object.assign(stats,{terrainTriangles:ground.triangles,batches:ground.parts.length,instances:props.reduce((n,p)=>n+(p.lod==="far"?0:p.total),0)});
+}
+
+// --- The picture is drawn aside first, then glows and streaks on its way out ------
+const screen={width:0,height:0,samples:Math.min(4,gl.getParameter(gl.MAX_SAMPLES)),drawn:gl.createFramebuffer(),flat:gl.createFramebuffer(),
+  color:gl.createRenderbuffer(),depth:gl.createRenderbuffer(),image:null,glow:[0,1].map(()=>({frame:gl.createFramebuffer(),image:null}))};
+function sizeScreen(width,height){
+  if(screen.width===width&&screen.height===height)return;
+  Object.assign(screen,{width,height});
+  const plain={wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR};
+  gl.bindFramebuffer(gl.FRAMEBUFFER,screen.drawn);
+  for(const [store,format,slot] of [[screen.color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[screen.depth,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){
+    gl.bindRenderbuffer(gl.RENDERBUFFER,store);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,screen.samples,format,width,height);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,slot,gl.RENDERBUFFER,store);
+  }
+  gl.deleteTexture(screen.image);screen.image=texture(8,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,width,height),plain);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,screen.flat);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,screen.image,0);
+  screen.w=Math.max(2,width>>2);screen.h=Math.max(2,height>>2);
+  for(const half of screen.glow){
+    gl.deleteTexture(half.image);half.image=texture(9,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,screen.w,screen.h),plain);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,half.frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,half.image,0);
+  }
+}
+function showScreen(rush){
+  const {width,height,w,h,glow}=screen,rich=LADDER[rung][3];
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,screen.drawn);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,screen.flat);
+  gl.blitFramebuffer(0,0,width,height,0,0,width,height,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]);
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.bindVertexArray(null);
+  gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,screen.image);
+  if(rich){
+    const {u}=P.glow;gl.useProgram(P.glow.p);gl.viewport(0,0,w,h);
+    const pass=(source,target,x,y,keep)=>{
+      gl.bindTexture(gl.TEXTURE_2D,source);gl.bindFramebuffer(gl.FRAMEBUFFER,target.frame);
+      gl.uniform2f(u.uStep,x,y);gl.uniform1f(u.uKeep,keep);gl.drawArrays(gl.TRIANGLES,0,3);stats.drawCalls++;
+    };
+    pass(screen.image,glow[0],1/width,1/height,night?.55:.80);
+    for(const reach of [1,2.3]){pass(glow[0].image,glow[1],reach/w,0,0);pass(glow[1].image,glow[0],0,reach/h,0);}
+    gl.bindTexture(gl.TEXTURE_2D,screen.image);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,glow[0].image);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);
+  gl.useProgram(P.mix.p);gl.uniform1f(P.mix.u.uRush,rich?rush:0);gl.uniform1f(P.mix.u.uShine,rich?(night?.95:.24):0);
+  gl.drawArrays(gl.TRIANGLES,0,3);stats.drawCalls++;
 }
 
 // --- Matrices (reused, never allocated while driving) --------------------------
@@ -406,10 +460,11 @@ function celebrate(){
 
 // --- Adaptive quality ------------------------------------------------------------
 // Controls stay at full CSS resolution; only the drawing buffer,
-// cover density and chase draw distance change: [pixel ratio, cover, metres].
-const TOP=Math.min(window.devicePixelRatio||1,2), LADDER=[[2,1,250],[1.75,1,250],[1.5,1,235],[1.25,.8,210],[1,.6,185],[.85,.35,160],[.7,.15,140]];
+// cover density and draw distances change:
+// [pixel ratio, cover, metres in the chase view, glow, metres of full trees].
+const TOP=Math.min(window.devicePixelRatio||1,2.5), LADDER=[[2.5,1,300,1,115],[2,1,300,1,115],[1.75,.85,280,1,100],[1.5,.7,250,1,90],[1.25,.5,225,1,80],[1,.36,200,0,70],[.85,.2,170,0,60],[.7,.1,140,0,50]];
 const fixed=new URLSearchParams(location.search).get("quality");
-let rung=fixed!==null?clamp(Number(fixed)||0,0,LADDER.length-1):touch?2:TOP>1.5?1:3, ceiling=0;
+let rung=fixed!==null?clamp(Number(fixed)||0,0,LADDER.length-1):touch?2:TOP>1.5?1:2, ceiling=0;
 let samples=0,late=0,quick=0,calm=0;
 function sampleFrame(ms){
   if(fixed!==null||ms<=0||ms>250)return;
@@ -435,7 +490,7 @@ function inside(x,z,r,view,reach){
 function cull(view){
   for(let j=0;j<CELLS;j++)for(let i=0;i<CELLS;i++){
     const x=CENTER.x-HALF+(i+.5)*CELL,z=CENTER.z-HALF+(j+.5)*CELL,k=j*CELLS+i,r=CELL*.72;
-    const a=inside(x,z,r,view,view.far)?1:0,b=a&&inside(x,z,r,view,80)?1:0;
+    const a=inside(x,z,r,view,view.far)?1:0,b=a&&inside(x,z,r,view,LADDER[rung][4])?1:0;
     if(a!==seen[k]||b!==close[k]){seen[k]=a;close[k]=b;dirty=true;}
   }
   if(!dirty)return;
@@ -459,6 +514,7 @@ function frame(shader,view,time){
   gl.useProgram(shader.p);const u=shader.u;
   if(u.uViewProj)gl.uniformMatrix4fv(u.uViewProj,false,view.matrix);
   if(u.uEye)gl.uniform3fv(u.uEye,view.eye);
+  if(u.uLamp){gl.uniform4fv(u.uLamp,lamp);gl.uniform3fv(u.uLampDir,beam);}
   if(u.uTime)gl.uniform1f(u.uTime,time);if(u.uTime2)gl.uniform1f(u.uTime2,time);
   if(u.uCarLight)gl.uniformMatrix4fv(u.uCarLight,false,carLight);
   if(u.uRight)gl.uniform3fv(u.uRight,view.right);if(u.uUp)gl.uniform3fv(u.uUp,view.up);
@@ -495,6 +551,7 @@ function duckAt(s){
   return low;
 }
 let ghost=null;
+const lamp=new Float32Array(4), beam=new Float32Array(3);
 const below={}, heights={car:0,duck:0,eye:(x,z)=>land.height(x,z)};
 
 function render(state,body,mode="chase",now=performance.now()){
@@ -518,6 +575,9 @@ function render(state,body,mode="chase",now=performance.now()){
   else views.chase(state,y,heights,aspect,LADDER[rung][2]);
   const view=views.view;
   cull(view);
+  const fx=Math.sin(state.theta),fz=Math.cos(state.theta),dip=-.085+Math.sin(body.pitch*(1-swim))*-.8,flat=Math.hypot(1,dip);
+  lamp[0]=state.x+fx*2.6;lamp[1]=y+.35;lamp[2]=state.z+fz*2.6;lamp[3]=night?5.2:0;
+  beam[0]=fx/flat;beam[1]=dip/flat;beam[2]=fz/flat;
 
   const pose=multiply(multiply(translate(state.x,y+(CAR_SCALE-1)*1.03,state.z),grow(yaw(state.theta))),multiply(roll(body.roll*(1-swim)+life.lean+swim*Math.sin(life.time*2.1)*.06),pitch(body.pitch*(1-swim)+life.squat+swim*(.05+Math.sin(life.time*1.7+1)*.05))));
   for(let i=0;i<4;i++){
@@ -529,7 +589,8 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.bindFramebuffer(gl.FRAMEBUFFER,carTarget);gl.viewport(0,0,CAR_MAP,CAR_MAP);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.CULL_FACE);
   gl.useProgram(P.depth.p);gl.uniformMatrix4fv(P.depth.u.uCarLight,false,carLight);drawCar(P.depth,pose);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,dw,dh);
+  sizeScreen(dw,dh);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,screen.drawn);gl.viewport(0,0,dw,dh);
   gl.clearColor(.62,.48,.38,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.CULL_FACE);
 
@@ -594,6 +655,7 @@ function render(state,body,mode="chase",now=performance.now()){
     gl.uniform1f(f.uScale,canvas.height);gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,count);stats.drawCalls++;stats.vertices+=count;
   }
   gl.depthMask(true);gl.disable(gl.BLEND);
+  showScreen(mode==="hero"?0:smooth(26,58,state.speed));
 }
 // The ghost is glass: its nearest faces first go to the depth buffer, then its colour once.
 function drawGhost(pose,state,view,time){
@@ -649,5 +711,5 @@ function fillPuffs(time){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,setGhost(pose){ghost=pose;},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
+return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

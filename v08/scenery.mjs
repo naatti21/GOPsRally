@@ -214,6 +214,29 @@ export function dressCourse(surface,land){
     const x=CENTER.x+(random()-.5)*640,z=CENTER.z+(random()-.5)*640,l=lakeAt(x,z);
     if(l>-1.6&&l<1.0&&land.clearance(x,z)>15&&noise(x*.06,z*.06)>.40&&!blocked(x,z,1.5))add("reeds",x,z,{y:land.water(x,z)+.1,scale:.8+random()*.6});
   }
+  // --- Richer ground, from a seed of its own: nothing here is solid, so the
+  // simulated course stays exactly what it was ----------------------------------
+  {
+    const extra=createRandom(5113);
+    const sow=(type,x,z,scale,tint=extra())=>(lists[type]??=[]).push({x,y:land.height(x,z),z,scale,angle:extra()*6.283,tint,phase:extra()*6.283});
+    const free=(x,z,near)=>land.clearance(x,z)>near&&land.distance(x,z)>near&&lakeAt(x,z)<-1.5&&!onLane(x,z,3)&&!fieldAt(x,z,1);
+    for(let s=0;s<surface.lap;s+=1.15)for(const side of [-1,1]){
+      for(let k=0;k<4;k++){
+        if(theme.grass<1&&extra()>theme.grass)continue;
+        const p=beside(s+extra(),side*(11.3+extra()*extra()*22));
+        if(free(p.x,p.z,11)&&noise(p.x*.11,p.z*.11)>.30)sow("tuft",p.x,p.z,.55+extra()*.75);
+      }
+      // Flowers grow in patches.
+      if(theme.flowers&&extra()<.55){
+        const p=beside(s+extra(),side*(12+extra()*15));
+        if(free(p.x,p.z,11.6)&&noise(p.x*.05+60,p.z*.05)>.54)sow("flowers",p.x,p.z,.8+extra()*.6);
+      }
+      if(theme.ferns&&extra()<.40){
+        const p=beside(s+extra(),side*(14+extra()*16));
+        if(free(p.x,p.z,13)&&theme.woods[land.section(p.x,p.z)]?.[0]>.6)sow("fern",p.x,p.z,.7+extra()*.7);
+      }
+    }
+  }
   // --- Bridges and power lines: one mesh with sagging wires, poles instanced ------------
   const wires=createMesh();
   wires.paint([.13,.13,.16]);

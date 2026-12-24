@@ -54,7 +54,7 @@ function start(renderer) {
     notes=writeNotes(surface);spoken=null;callGhost();
   }
   // --- Options: each button steps through its choices ---------------------------
-  const GHOSTS=[["best","MY BEST"],["leader","LEADER"],["off","OFF"]], READERS=[["notes","NOTES"],["voice","NOTES + VOICE"],["off","OFF"]];
+  const GHOSTS=[["best","MY BEST"],["leader","LEADER"],["off","OFF"]], READERS=[["notes","NOTES"],["voice","VOICE"],["off","OFF"]];
   function option(id,key,choices,changed){
     const button=$(id);
     let at=Math.max(0,choices.findIndex(([value])=>value===read(key)));
@@ -64,6 +64,8 @@ function start(renderer) {
     return {get value(){return choices[at][0];},note(text){button.lastElementChild.textContent=text??choices[at][1];}};
   }
   const ghostOption=option("ghost","gops.rally08.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally08.codriver",READERS,()=>{});
+  const daytime=option("daytime","gops.rally08.time",[["day","DAY"],["night","NIGHT"]],()=>renderer.setNight(daytime.value==="night"));
+  renderer.setNight((params.get("time")??daytime.value)==="night");
   // --- The ghost car --------------------------------------------------------------
   const ghost=createGhost(), trace=createTrace();
   let ghostCall=0, ghostCode="";

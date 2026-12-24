@@ -51,10 +51,10 @@ await Promise.all([[390,844],[1280,800]].map(async([width,height])=>{
 console.log(JSON.stringify(report,null,2));
 await writeFile(join(folder,"budget.json"),JSON.stringify(report,null,2)+"\n");
 for(const [width,result] of Object.entries(report))for(const [id,r] of Object.entries(result)){
-  const limit=Number(width)<1000?620000:1000000;
+  const limit=Number(width)<1000?950000:1500000;
   assert(r.lapDriven,"full lap");
   assert.equal(r.glError,0);
   assert(r.verticesMax<limit,`${width} ${id} vertices ${r.verticesMax}`);
-  assert(r.drawCallsMax<130,`${width} ${id} draw calls ${r.drawCallsMax}`);
+  assert(r.drawCallsMax<175,`${width} ${id} draw calls ${r.drawCallsMax}`);
   assert(r.scriptMsP95<8,`${width} ${id} script ${r.scriptMsP95} ms`);
 }

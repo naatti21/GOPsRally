@@ -1,10 +1,15 @@
-// Shared Top list for Gravel Ridge. The game sends a replay code and nothing
-// else: name, mode and lap time are read from it, and the whole run is
+// Shared Top lists: Gravel Ridge in 0.7, one list for each handling, and every
+// course and direction in 0.8. The game sends a replay code and nothing
+// else: name, list and lap time are read from it, and the whole run is
 // re-driven here with the game's own simulation before it is listed.
 import {createSurface} from "../../v07/surface.mjs";
 import {circuit} from "../../v07/circuit.mjs";
 import {bestLap,RACE_LAPS} from "../../v07/race.mjs";
 import {decodeReplay,createPlayer} from "../../v07/replay.mjs";
+import {createCourse} from "../../v08/course.mjs";
+import {TRACKS} from "../../v08/tracks.mjs";
+import {bestLap as bestLap08,boardId} from "../../v08/race.mjs";
+import {decodeReplay as decodeReplay08,createPlayer as createPlayer08} from "../../v08/replay.mjs";
 
 // workerd accepts only handlers and classes as exports of this file.
 const LIST_SIZE=20;
@@ -25,18 +30,33 @@ function newId(){
   return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>ALPHABET[b%32]).join("");
 }
 
-let surface;
+let ridge;
+// Building a 0.8 course takes about half a second. Only the latest one stays
+// in memory, so the object keeps well inside its limit.
+let built={};
+function courseSurface(id,reverse){
+  const mode=boardId(id,reverse);
+  if(built.mode!==mode)built={mode,surface:createCourse(id,reverse).surface};
+  return built.surface;
+}
+// How each version of the game reads a code, names its list and drives a run.
+const GAMES={
+  "/run":{decode:decodeReplay,bestLap,mode:replay=>replay.classic?"turnpp":"contact",
+    player:replay=>createPlayer(ridge??=createSurface(circuit),replay)},
+  "/v08/run":{decode:decodeReplay08,bestLap:bestLap08,mode:replay=>boardId(replay.course,replay.reverse),
+    player:replay=>createPlayer08(courseSurface(replay.course,replay.reverse),replay)}
+};
+const MODES=new Set(["turnpp","contact",...TRACKS.flatMap(({id})=>[boardId(id,false),boardId(id,true)])]);
 // Re-drives the run and returns the lap time measured here.
-async function checkRun(code){
+async function checkRun(code,game){
   let replay;
-  try { replay=await decodeReplay(code); }
+  try { replay=await game.decode(code); }
   catch (error) { throw new Refused(422,error.message); }
   if(replay.name==="???")throw new Refused(422,"A nickname is needed");
-  return {replay,measure(){
-    surface??=createSurface(circuit);
-    const player=createPlayer(surface,replay);
+  return {replay,mode:game.mode(replay),measure(){
+    const player=game.player(replay);
     while(!player.done())player.step();
-    const best=bestLap(player.race);
+    const best=game.bestLap(player.race);
     if(!best||player.race.laps.length>RACE_LAPS||Math.abs(best.ticks-replay.bestTicks)>TOLERANCE)
       throw new Refused(422,"Lap time does not match the replay");
     return best.ticks;
@@ -79,11 +99,11 @@ export class Board {
     if(!row)throw new Refused(404,"This run is no longer on the list");
     return {...row,...this.standing(row)};
   }
-  async add(code,caller,dry){
+  async add(code,game,caller,dry){
     this.limit(caller);
-    const {replay,measure}=await checkRun(code);
+    const {replay,mode,measure}=await checkRun(code,game);
     if(dry)return {ok:true,ticks:measure()};
-    const mode=replay.classic?"turnpp":"contact", key=nameKey(replay.name);
+    const key=nameKey(replay.name);
     const find=()=>this.rows("SELECT id,mode,name,ticks,at FROM runs WHERE mode=? AND name_key=?",mode,key)[0];
     let row=find();
     // Only a claimed improvement is worth re-driving.
@@ -119,13 +139,13 @@ export class Board {
     try {
       if(request.method==="GET"&&url.pathname==="/board"){
         const mode=url.searchParams.get("mode");
-        if(mode!=="turnpp"&&mode!=="contact")throw new Refused(400,"Unknown mode");
+        if(!MODES.has(mode))throw new Refused(400,"Unknown mode");
         return Response.json(this.list(mode));
       }
       if(request.method==="GET"&&id)return Response.json(this.run(id));
       if(request.method==="DELETE"&&id)return Response.json(this.remove(id,request.headers.get("x-admin-key")));
-      if(request.method==="POST"&&url.pathname==="/run")
-        return Response.json(await this.add(await request.text(),request.headers.get("cf-connecting-ip")??"",url.searchParams.has("dry")));
+      if(request.method==="POST"&&Object.hasOwn(GAMES,url.pathname))
+        return Response.json(await this.add(await request.text(),GAMES[url.pathname],request.headers.get("cf-connecting-ip")??"",url.searchParams.has("dry")));
       throw new Refused(404,"Not found");
     } catch (error) {
       if(!(error instanceof Refused)){console.error(error);error=new Refused(500,"Server error");}

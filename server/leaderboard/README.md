@@ -1,16 +1,20 @@
-# Gravel Ridgen yhteinen Top-lista
+# Yhteiset Top-listat
 
-Cloudflare Worker ja yksi SQLite-pohjainen Durable Object. Peli lähettää uusintakoodin, ja palvelin lukee siitä nimimerkin, ajotilan ja ajan. Se ajaa ajon läpi pelin omalla simulaatiolla (`v07/`) ennen kuin aika pääsee listalle.
+Cloudflare Worker ja yksi SQLite-pohjainen Durable Object. Peli lähettää uusintakoodin, ja palvelin lukee siitä nimimerkin, ajotilan ja ajan. Se ajaa ajon läpi pelin omalla simulaatiolla (`v07/` tai `v08/`) ennen kuin aika pääsee listalle.
 
 | Kutsu | Mitä tekee |
 | --- | --- |
-| `GET /board?mode=turnpp` tai `contact` | 20 nopeinta ja ajajien määrä |
+| `GET /board?mode=turnpp` tai `contact` | 0.7:n lista: 20 nopeinta ja ajajien määrä |
+| `GET /board?mode=salmon.reverse` | 0.8:n lista: rata ja suunta (`forward` tai `reverse`) |
 | `GET /run/<id>` | yhden ajajan paras ajo ja sen uusinta |
-| `POST /run` | tarkistaa ja tallentaa uusinnan (runko on koodi) |
-| `POST /run?dry=1` | tarkistaa tallentamatta |
+| `POST /run` | tarkistaa ja tallentaa 0.7:n uusinnan (runko on koodi) |
+| `POST /v08/run` | sama 0.8:n uusinnalle, rata ja suunta luetaan koodista |
+| `?dry=1` | tarkistaa tallentamatta |
 | `DELETE /run/<id>` | poistaa ajon, vaatii `x-admin-key`-otsakkeen |
 
-Tallennettavat tiedot: nimimerkki, ajotila, kierrosaika, tallennusaika ja uusinta. IP-osoitetta käytetään vain muistissa lähetysten rajaamiseen (8 minuutissa), eikä sitä tallenneta. Ajotilaa kohti säilytetään 500 nopeinta ajajaa.
+0.8:ssa kiinteät esineet kuuluvat ajoon. Jos `v08/`-radan muotoa, esineitä tai fysiikkaa muutetaan julkaisun jälkeen, listalla olevat uusinnat eivät enää toistu samoina.
+
+Tallennettavat tiedot: nimimerkki, lista, kierrosaika, tallennusaika ja uusinta. IP-osoitetta käytetään vain muistissa lähetysten rajaamiseen (8 minuutissa), eikä sitä tallenneta. Listaa kohti säilytetään 500 nopeinta ajajaa.
 
 ## Käyttöönotto
 

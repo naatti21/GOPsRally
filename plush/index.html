@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beat the Stuffing</title>
+<meta name="claude:search" content="Beat the Stuffing is a 3D arena brawler for phone and desktop browsers. The player picks three plush toys, each with two physical skills such as hugging, drop kicking or fish slapping, and fights another trio inside a claw machine with a grabbing claw, a tilting floor and a prize chute.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f2a2e">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="The fight"></canvas>
+
+<section id="load"><h1>Beat the<br>Stuffing</h1><p id="loadMsg">Sewing the toys</p><div class="bar"><span id="loadBar"></span></div></section>
+
+<section id="title">
+  <div class="logo"><div id="faces"></div><h1>Beat the<br>Stuffing</h1><p>Three plush toys against three, locked in a claw machine.</p></div>
+  <div class="menu">
+    <button id="cupBtn" class="big">Play the cup<small>Five teams, one machine</small></button>
+    <button id="quickBtn" class="big alt">Quick fight<small>Random opponents</small></button>
+    <div class="row"><button class="sound plain">Sound on</button><button id="full" class="plain">Full screen</button></div>
+  </div>
+</section>
+
+<section id="pick">
+  <header><button id="back" class="plain">Back</button><div id="against"></div></header>
+  <div id="card" aria-live="polite"></div>
+  <footer><div id="grid"></div><div class="go"><div id="slots"></div><button id="ready" class="big">Fight!</button></div></footer>
+</section>
+
+<section id="hud">
+  <div id="pad"></div><div id="nub"><i></i></div>
+  <div id="us"></div>
+  <div id="mid"><div id="pips"></div><b id="clock">75</b><button id="bPause" aria-label="Pause"><i></i><i></i></button></div>
+  <div id="them"></div>
+  <div id="acts">
+    <button id="bB" class="act"><img alt=""><em></em></button>
+    <button id="bA" class="act"><img alt=""><em></em></button>
+    <button id="bDodge" class="act" aria-label="Roll"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M37 24a13 13 0 1 1-5-10.2M34 6v9h-9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><em>Roll</em></button>
+    <button id="bAtk" class="act"><img alt=""><em></em></button>
+  </div>
+  <div id="mash" hidden>Mash to wriggle free<span></span></div>
+</section>
+<div id="say" role="status"></div><div id="hint" role="status"></div><div id="fps"></div>
+
+<section id="pause" hidden><div class="felt"><h2>Paused</h2><button id="resume" class="big">Keep fighting</button><div class="row"><button class="sound plain">Sound on</button><button class="plain" data-go="title">Leave the fight</button></div></div></section>
+
+<section id="end"><div class="felt"><h2 id="endTitle"></h2><p id="endText"></p><ul id="endRows"></ul><button id="again" class="big"></button><div class="row"><button id="swap" class="plain">Change team</button><button class="plain" data-go="title">Main menu</button></div></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

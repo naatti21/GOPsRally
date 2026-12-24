@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><body style="margin:0"><script type=module>
+// Contact sheet: ?kind=bear renders every state and move of one toy at a few moments.
+import * as THREE from '../vendor/three.module.min.js';
+import {Plush,setShells} from '../js/plush.js'; import {Animator} from '../js/anim.js'; import {TOYS} from '../js/toys.js'; import {ACTS} from '../js/skills.js';
+const q=new URLSearchParams(location.search),kinds=(q.get('kind')||'bear').split(','),cell=140,rows=[];
+for(const k of kinds){const d=TOYS[k];rows.push([k,['run','jab1','jab2','heavy']],[k,['dodge',d.a,d.b,'!stun','!tumble','!air','!out','!cheer','!claw','!stuck']]);}
+const cols=16,W=cols*cell;const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,rows.length*170);r.toneMapping=THREE.ACESFilmicToneMapping;document.body.append(r.domElement);r.setScissorTest(true);
+const s=new THREE.Scene();s.background=new THREE.Color('#e9c9a2');const c=new THREE.PerspectiveCamera(24,cell/170,.1,50);c.position.set(3.4,2.6,5.6);c.lookAt(0,.85,0);
+s.add(new THREE.HemisphereLight('#fff2dd','#8a5a4a',1.6));const d=new THREE.DirectionalLight('#fff',2.4);d.position.set(3,6,5);s.add(d);s.add(new THREE.Mesh(new THREE.CircleGeometry(1.2,30).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#c98e5f'})));
+setShells(8);
+rows.forEach(([kind,list],y)=>{let x=0;const t=new Plush(kind);s.add(t.group);
+ for(const name of list){const a=new Animator(t),moves=name[0]!=='!'&&name!=='run',A=moves?ACTS[name]:null,dur=A?A.dur:.6,shots=name==='run'?4:name[0]==='!'?1:list[0]==='run'?4:name==='dodge'?3:4;let n=0;
+  const base={speed:0,vx:0,vz:0,vy:0,yaw:0,state:'free',ground:true,hp:1,fury:0};for(let i=0;i<30;i++)a.update(1/60,{...base});
+  const T=name[0]==='!'?.9:dur;for(let i=0;i<=T*60;i++){const tt=i/60,m={...base};if(name==='run')Object.assign(m,{speed:5,vz:5});else if(name==='!cheer')m.cheer=true;else if(name[0]==='!'){m.state=name.slice(1);if(m.state==='out')m.hp=0;}else{Object.assign(m,{act:name,at:tt/dur,t:tt,hold:(name==='hug'||name==='chomp')&&tt>.35,ground:!((name==='flop'&&tt>.22&&tt<.95)||(name==='dropkick'&&tt>.16&&tt<.7)),len:name==='yank'?(tt<.2?0:Math.min(3,(tt-.2)*20)):0,fury:name==='flip'&&tt>.25?1:0});}
+   a.update(1/60,m);if(n<shots&&i>=Math.round((n+.75)/shots*T*60)){n++;r.setViewport(x*cell,(rows.length-1-y)*170,cell,170);r.setScissor(x*cell,(rows.length-1-y)*170,cell,170);r.render(s,c);x++;}}}
+ s.remove(t.group)});window.done=1;
+</script>

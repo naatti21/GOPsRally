@@ -190,3 +190,24 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
 .courses [aria-pressed=true]{border-color:#ffb24c;color:#ffce85;background:#ff713d2e}
 .choice{margin-bottom:8px}
 @media(max-height:520px){.courses button{min-height:44px;padding:3px}.courses{margin-bottom:6px}.choice{margin-bottom:6px}}
+
+/* Gap to the ghost and the co-driver's notes, between the map and the buttons. */
+.cues{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 100px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:2}
+#gap{padding:3px 10px;border-radius:6px;background:#141d33c4;font-size:19px;font-weight:900;font-style:italic;font-variant-numeric:tabular-nums;color:#fff}
+#gap.ahead{color:#7ee6a0}#gap.behind{color:#ff9b7a}#gap[hidden]{display:none}
+#notes{display:flex;align-items:flex-end;gap:6px}
+.note{display:grid;justify-items:center;min-width:58px;padding:5px 8px 6px;border-radius:8px;background:#141d33d1;border:1px solid #ffffff2e;color:#fff3d8}
+.note svg{width:38px;height:38px;display:block}
+.note path{fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.note b{font-size:20px;font-weight:950;line-height:1}
+.note small{font-size:8px;font-weight:900;letter-spacing:.08em;margin-top:2px}
+.note+.note{opacity:.72;transform:scale(.74);transform-origin:left bottom}
+.note.tight{color:#ff8a5c;border-color:#ff8a5c88}.note.flat{color:#a9efc0}
+@media(max-height:520px){.cues{top:calc(env(safe-area-inset-top) + 48px);flex-direction:row;align-items:flex-start}.note svg{width:28px;height:28px}.note b{font-size:15px}.note{min-width:46px;padding:3px 6px 4px}}
+html.menu .cues{visibility:hidden}
+.options{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:0 0 10px}
+.options[hidden]{display:none}
+.options button{min-height:44px;padding:4px;background:#ffffff0d;color:#ffce85;border:1px solid #ffffff38;border-radius:4px;cursor:pointer}
+.options small{display:block;font-size:9px;font-weight:900;letter-spacing:.1em;color:#b8c1d4}
+.options b{display:block;margin-top:2px;font-size:12px;font-weight:900}
+@media(max-height:520px){.options{margin-bottom:6px}.options button{min-height:40px}}

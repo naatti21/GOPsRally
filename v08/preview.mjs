@@ -10,6 +10,8 @@ import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveB
   addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,FLOAT_SECONDS} from "./race.mjs";
 import {encodeReplay,decodeReplay,createPlayer} from "./replay.mjs";
 import {TOP,loadBoard,loadRun,sameName,sendRun,sendWaiting,sharedBoard} from "./community.mjs";
+import {createGhost,createTrace,lapFromReplay} from "./ghost.mjs";
+import {writeNotes,notesAhead} from "./notes.mjs";
 import {drawBanner} from "./banner.mjs";
 
 export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v08/";
@@ -49,6 +51,82 @@ function start(renderer) {
   function showRecords(){
     highlight=-1;best=readBest(store,board());race.best=best;
     renderBoard();refreshBoard();lastHud=-Infinity;
+    notes=writeNotes(surface);spoken=null;callGhost();
+  }
+  // --- Options: each button steps through its choices ---------------------------
+  const GHOSTS=[["best","MY BEST"],["leader","LEADER"],["off","OFF"]], READERS=[["notes","NOTES"],["voice","NOTES + VOICE"],["off","OFF"]];
+  function option(id,key,choices,changed){
+    const button=$(id);
+    let at=Math.max(0,choices.findIndex(([value])=>value===read(key)));
+    const show=()=>{button.lastElementChild.textContent=choices[at][1];};
+    button.addEventListener("click",()=>{at=(at+1)%choices.length;write(key,choices[at][0]);show();changed();});
+    show();
+    return {get value(){return choices[at][0];},note(text){button.lastElementChild.textContent=text??choices[at][1];}};
+  }
+  const ghostOption=option("ghost","gops.rally08.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally08.codriver",READERS,()=>{});
+  // --- The ghost car --------------------------------------------------------------
+  const ghost=createGhost(), trace=createTrace();
+  let ghostCall=0, ghostCode="";
+  // Finds the lap to race against and prepares it while the menu is open.
+  async function callGhost(){
+    const call=++ghostCall, wanted=ghostOption.value, list=board(), here=()=>call===ghostCall&&list===board();
+    let code=null, name="";
+    try {
+      if(wanted==="best"){const own=readBoard(store,list).find(row=>row.code);code=own?.code;name="your best";}
+      else if(wanted==="leader"){
+        const first=(sharedBoard(list)??await loadBoard(list)).runs[0];
+        if(!here())return;
+        if(first){const run=await loadRun(first.id);code=run.code;name=run.name;}
+      }
+      if(!here())return;
+      if(!code){ghost.set(null);ghostCode="";ghostOption.note(wanted==="off"?null:"NO LAP YET");return;}
+      if(code===ghostCode){ghostOption.note();return;}
+      ghost.set(null);ghostCode="";ghostOption.note("LOADING…");
+      const lap=await lapFromReplay(surface,await decodeReplay(code),here);
+      if(!lap||!here())return;
+      ghost.set(lap,name);ghostCode=code;ghostOption.note();
+    } catch { if(here()){ghost.set(null);ghostCode="";ghostOption.note("OUT OF REACH");} }
+  }
+  // A better lap than the ghost's becomes the ghost at once.
+  function traceLap(){
+    const lap=trace.follow(race);
+    if(lap){
+      if(!watching&&ghostOption.value==="best"&&(!ghost.ticks||lap.ticks<ghost.ticks)){ghost.set(lap,"your best");ghostCode="";ghostCall++;}
+      ghost.restart();
+    }
+  }
+  // --- The co-driver ------------------------------------------------------------------
+  let notes=writeNotes(surface), spoken=null, shownNotes="";
+  const nextNotes=[];
+  const ARROWS={1:"M12 44V20a10 10 0 0 1 20 0V34M24 27l8 8 8-8",2:"M14 44V24a8 8 0 0 1 8-8H38M30 8l9 8-9 8",3:"M14 44V32L34 14M20 12H36V28",4:"M16 44V30L31 13M18 13H32V27",
+    5:"M19 44V28L29 11M18 14l12-5 4 12",6:"M22 44V26L27 9M17 16L27 7l8 11",jump:"M6 38Q22 34 26 18M36 38H44M18 20l9-6 7 9",bridge:"M4 30Q24 10 44 30M4 38H44M14 24V38M34 24V38",
+    tunnel:"M8 42V26a16 16 0 0 1 32 0V42M17 42V28a7 7 0 0 1 14 0V42",ground:"M4 18q7-8 13 0t13 0 13 0M4 32q7-8 13 0t13 0 13 0"};
+  function card(note){
+    const box=document.createElement("div"),svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path"),
+      head=document.createElement("b"),tail=document.createElement("small");
+    box.className="note"+(note.turn&&note.grade<3?" tight":note.grade>4?" flat":"");
+    svg.setAttribute("viewBox","0 0 48 48");path.setAttribute("d",ARROWS[note.icon??note.grade]);
+    if(note.turn<0)path.setAttribute("transform","matrix(-1 0 0 1 48 0)");
+    svg.append(path);box.append(svg);
+    if(note.turn){head.textContent=note.grade;box.append(head);}
+    if(note.word||note.more){tail.textContent=note.word??note.more;box.append(tail);}
+    return box;
+  }
+  function readNotes(s){
+    const {state}=drive;
+    if(reader.value==="off"||s==null||!running||paused)nextNotes.length=0;
+    else notesAhead(notes,s,surface.lap,Math.max(55,state.speed*3.4+18),nextNotes);
+    const look=nextNotes.slice(0,2).map(note=>note.s).join();
+    if(look!==shownNotes){shownNotes=look;$("notes").replaceChildren(...nextNotes.slice(0,2).map(card));}
+    const next=nextNotes[0];
+    if(next&&next!==spoken&&reader.value==="voice"&&sound.on&&countdown<=0&&state.speed>6){
+      spoken=next;
+      try {
+        const words=new SpeechSynthesisUtterance(next.say);
+        words.lang="en-GB";words.rate=1.35;words.volume=1;
+        speechSynthesis.cancel();speechSynthesis.speak(words);
+      } catch { /* No voice on this device. */ }
+    }
   }
   // Everyone's list when the server answers, otherwise this phone's own.
   function renderBoard(){
@@ -172,6 +250,7 @@ function start(renderer) {
       // A later run or another course may already be on screen: then only the list changes.
       if(shown===screen&&run.board===board())highlight=rank;
       if(!code){renderBoard();return;}
+      if(run.board===board()&&ghostOption.value==="best"&&!ghost.ticks)callGhost();
       return publish({board:run.board,name,ticks:run.ticks,code},shown);
     });
   }
@@ -216,7 +295,7 @@ function start(renderer) {
     if(replay.course!==course.id||replay.reverse!==reverse)return;
     commitEntry();clearTimeout(endTimer);
     watching=createPlayer(surface,replay);
-    race=watching.race;drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);
+    race=watching.race;drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();
     running=true;paused=false;countdown=0;accumulator=0;lastLap=0;
     $("replay-label").textContent="REPLAY · "+name;
     $("replay-bar").hidden=false;
@@ -363,7 +442,7 @@ function start(renderer) {
     startButton.replaceChildren(button,Object.assign(document.createElement("span"),{textContent:"→"}));
     restart.hidden=!showRestart;
     $("end").hidden=!showRestart||!race.laps.length;
-    for(const id of ["courses","directions"])$(id).hidden=showRestart;
+    for(const id of ["courses","directions","options"])$(id).hidden=showRestart;
     $("control-hint").hidden=showRestart||Boolean(race.finished);
     // Short landscape screens show the board only after a run.
     $("board-wrap").classList.toggle("on-menu",!race.finished);
@@ -374,7 +453,7 @@ function start(renderer) {
   function startRace(){
     if(opening)return;
     commitEntry();screen++;highlight=-1;notice="";hideShare();
-    race=createRace(surface,best);drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);
+    race=createRace(surface,best);drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();spoken=null;
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
     $("pause").textContent="PAUSE";
@@ -440,6 +519,14 @@ function start(renderer) {
     }
     if(now-lastHud<90)return;
     lastHud=now;
+    const gap=running&&!watching&&!race.finished?ghost.gap(race.progress,race.lapTicks):null;
+    $("gap").hidden=gap===null;
+    if(gap!==null){
+      const text=`${gap>0?"+":"−"}${Math.abs(gap*DT).toFixed(2)}`;
+      if($("gap").textContent!==text)$("gap").textContent=text;
+      $("gap").className=gap>0?"behind":"ahead";
+    }
+    readNotes(race.lastS);
     $("time").textContent=clock(race.finished?race.laps.at(-1):race.lapTicks*DT);
     $("best").textContent=clock(best);
     $("lap").textContent=`${Math.min(race.laps.length+(race.finished?0:1),RACE_LAPS)}/${RACE_LAPS}`;
@@ -469,6 +556,7 @@ function start(renderer) {
       best=race.best;
       saveBest(store,best,board());
     }
+    traceLap();
     if(race.laps.length!==lastLap)renderer.celebrate();
     if(race.finished){completeRace();return;}
     if(race.laps.length!==lastLap){
@@ -478,6 +566,7 @@ function start(renderer) {
     }
   }
 
+  const around={cheer:0,rain:false,heli:null};
   function tick(now){
     const ms=Math.max(0,now-last);last=now;
     if(frame>0){intervals[(frame-1)%intervals.length]=ms;maxFrame=Math.max(maxFrame,ms);}
@@ -513,7 +602,12 @@ function start(renderer) {
       }
     }
     if(running&&!paused&&!manualSimulation)renderer.sampleFrame(ms);
-    sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip);
+    around.cheer=renderer.alive.cheer;around.rain=built.theme.look.air==="rain";
+    const {heli}=renderer.alive;
+    around.heli=heli?Math.hypot(heli.x-drive.state.x,heli.z-drive.state.z):null;
+    sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip,around,input.brake&&!watching);
+    for(const name of renderer.wreck.events.splice(0).slice(0,3))sound.play(name);
+    renderer.setGhost(running&&!watching&&countdown<=0?ghost.pose(race.lapTicks):null);
     const menu=!running&&!logo.classList.contains("hidden");
     document.documentElement.classList.toggle("menu",menu);
     if(bannerJob){renderer.render(drive.state,drive.body,"chase");finishBanner();}
@@ -522,7 +616,7 @@ function start(renderer) {
     requestAnimationFrame(tick);
   }
   markCourse();drawMap();$("board-wrap").classList.add("on-menu");showMenu();
-  openLink();
+  callGhost();openLink();
   sendWaiting().then(sent=>refreshBoard(sent>0));
   requestAnimationFrame(tick);
 
@@ -540,7 +634,7 @@ function start(renderer) {
       }
       lastHud=lastMap=-Infinity;
     },
-    get surface(){return surface;},
+    get surface(){return surface;},alive:renderer.alive,ghost,
     raceInfo(){return {laps:[...race.laps],progress:race.progress,finished:race.finished,lapTicks:race.lapTicks};},
     snapshot(){return {state:{...drive.state},body:structuredClone(drive.body),camera:{...drive.camera},mode:"fixed",debug};},
     clearTiming(){frame=0;maxFrame=0;},

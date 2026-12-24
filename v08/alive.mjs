@@ -73,7 +73,7 @@ export function createAlive(){
   const slots=n=>({data:new Float32Array(n*8),count:0});
   const groups={crow:slots(BIRDS),gull:slots(BIRDS),deer:slots(HERD),reindeer:slots(HERD),hare:slots(4),goat:slots(HERD),heli:slots(1),rotor:slots(1)};
   const smoke=[], heli={x:0,y:0,z:0,angle:0,show:0,ready:false};
-  let flocks=[],herds=[],hares=[],soaring=[],crowds=[],flights=[],course=null,time=0,cheer=0,owner=null;
+  let flocks=[],herds=[],hares=[],soaring=[],crowds=[],flights=[],course=null,time=0,cheer=0,startled=false;
   const put=(group,x,y,z,scale,angle,mode,phase)=>{
     if((group.count+1)*8>group.data.length)return;
     group.data.set([x,y,z,scale,Math.cos(angle),Math.sin(angle),mode,phase],group.count++*8);
@@ -139,7 +139,7 @@ export function createAlive(){
     for(const flock of flocks){
       const d=Math.hypot(flock.x-x,flock.z-z);
       if(d>REACH){flock.age=-1;continue;}
-      if(flock.age<0&&(d<20||Math.hypot(flock.x-px,flock.z-pz)<24)&&state.speed>3)flock.age=0;
+      if(flock.age<0&&(d<20||Math.hypot(flock.x-px,flock.z-pz)<24)&&state.speed>3){flock.age=0;startled=true;}
       if(flock.age>=0)flock.age+=dt;
       if(flock.age>9)continue;
       for(const b of flock.members){
@@ -191,17 +191,19 @@ export function createAlive(){
     const on=s!=null&&flights.some(([a,b])=>s>a&&s<b);
     heli.show=clamp(heli.show+(on?dt*.35:-dt*.35),0,1);
     if(!heli.show){heli.ready=false;return;}
-    const lap=surface.lap,ahead=surface.track.centerline(((s??0)+62+lap)%lap),k=ease(heli.show);
-    const side=26+(1-k)*170,tx=ahead.x+Math.cos(ahead.theta)*side,tz=ahead.z-Math.sin(ahead.theta)*side;
-    const ty=Math.max(land.height(tx,tz),state.y)+17+(1-k)*30;
+    const lap=surface.lap,ahead=surface.track.centerline(((s??0)+88+lap)%lap),k=ease(heli.show);
+    const side=24+(1-k)*90,tx=ahead.x+Math.cos(ahead.theta)*side,tz=ahead.z-Math.sin(ahead.theta)*side;
+    const ty=Math.max(land.height(tx,tz),state.y)+12+(1-k)*30;
     if(!heli.ready)Object.assign(heli,{x:tx,y:ty,z:tz,angle:ahead.theta,ready:true});
-    const pull=1-Math.exp(-dt*1.1);
+    const pull=1-Math.exp(-dt*1.6);
     heli.x+=(tx-heli.x)*pull;heli.y+=(ty-heli.y)*pull;heli.z+=(tz-heli.z)*pull;
     // It turns its nose, and the camera, to the car.
     const look=Math.atan2(state.x-heli.x,state.z-heli.z),wanted=ahead.theta+Math.atan2(Math.sin(look-ahead.theta),Math.cos(look-ahead.theta))*.55;
     heli.angle+=Math.atan2(Math.sin(wanted-heli.angle),Math.cos(wanted-heli.angle))*(1-Math.exp(-dt*1.6));
     const y=heli.y+Math.sin(time*1.3)*.5;
-    put(groups.heli,heli.x,y,heli.z,1.25,heli.angle,0,0);put(groups.rotor,heli.x,y,heli.z,1.25,heli.angle,0,0);
+    put(groups.heli,heli.x,y,heli.z,1.5,heli.angle,0,0);put(groups.rotor,heli.x,y,heli.z,1.5,heli.angle,0,0);
   }
-  return {groups,smoke,load,mend,step,get cheer(){return cheer;},get heli(){return heli.show?heli:null;},get crowds(){return crowds;}};
+  // True once after a flock took off.
+  function took(){const was=startled;startled=false;return was;}
+  return {groups,smoke,took,load,mend,step,get cheer(){return cheer;},get heli(){return heli.show?heli:null;},get crowds(){return crowds;}};
 }

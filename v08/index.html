@@ -37,6 +37,10 @@
     <span class="map-note" id="map-length">2.2 KM</span>
   </aside>
 
+  <div id="cues" class="cues" aria-hidden="true">
+    <output id="gap" hidden></output>
+    <div id="notes"></div>
+  </div>
   <div id="flight" hidden></div>
   <div class="speed"><strong id="speed">0</strong><div><span>KM/H</span></div></div>
 
@@ -77,6 +81,10 @@
         <span>DIRECTION</span>
         <button type="button" id="forward" aria-pressed="true">FORWARD</button>
         <button type="button" id="reverse" aria-pressed="false">REVERSE</button>
+      </div>
+      <div id="options" class="options" role="group" aria-label="Options">
+        <button type="button" id="ghost"><small>GHOST</small><b></b></button>
+        <button type="button" id="codriver"><small>CO-DRIVER</small><b></b></button>
       </div>
       <button id="start" class="start-button" type="button">START RACE <span>→</span></button>
       <button id="end" class="secondary-button" type="button" hidden>End session · keep best lap</button>

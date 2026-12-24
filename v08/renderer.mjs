@@ -13,7 +13,7 @@ import {TYRE_RADIUS} from "./contact.mjs";
 const SUN=(()=>{const v=[-.80,.50,-.34],d=Math.hypot(...v);return v.map(n=>n/d);})();
 const LIGHT_HALF=340, CELL=40, CELLS=Math.ceil(HALF*2/CELL), CAR_MAP=512;
 // The car is drawn a touch larger than its physics box so it reads on a phone.
-const CAR_SCALE=1.12;
+const CAR_SCALE=1.12, WHEEL_X=1.47, WHEEL_Z=2.2;
 const LATERALS=[0,3.2,6.5,9.5,10.3,11.2,12,13,14.6,15.8,18,20.5,23.5,27,31,36,42];
 const DECK_EDGE=11.98;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -326,7 +326,7 @@ function load(course){
 }
 
 // --- Matrices (reused, never allocated while driving) --------------------------
-const matrices=Array.from({length:32},()=>new Float32Array(16));
+const matrices=Array.from({length:72},()=>new Float32Array(16));
 let cursor=0;
 function identity(){const m=matrices[cursor++];m.fill(0);m[0]=m[5]=m[10]=m[15]=1;return m;}
 function multiply(a,b){const o=matrices[cursor++];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
@@ -347,7 +347,7 @@ function advance(state,body,dt){
   knock(state,body);wreck.step(dt);
   life.clock+=dt;
   // Birds and beasts need no more than 60 steps a second.
-  if(life.clock>=1/61){alive.step(state,surface.sample(state.x,state.z,below,body.y)?.s,life.clock);life.clock=0;snap(state);}
+  if(life.clock>=1/61){alive.step(state,surface.sample(state.x,state.z,below,body.y)?.s,life.clock);life.clock=0;snap(state);if(alive.took())wreck.events.push("birds");}
   const fx=Math.sin(state.theta),fz=Math.cos(state.theta),forward=state.vx*fx+state.vz*fz,side=state.vx*fz-state.vz*fx;
   const push=(state.speed-life.speed)/dt;life.speed=state.speed;life.time+=dt;
   life.spin=(life.spin+forward/WHEEL_VISUAL*dt)%(Math.PI*2);
@@ -494,6 +494,7 @@ function duckAt(s){
   }
   return low;
 }
+let ghost=null;
 const below={}, heights={car:0,duck:0,eye:(x,z)=>land.height(x,z)};
 
 function render(state,body,mode="chase",now=performance.now()){
@@ -581,6 +582,7 @@ function render(state,body,mode="chase",now=performance.now()){
     gl.uniform3fv(s.uForward,view.forward);gl.uniform2f(s.uTan,view.tanX,view.tanY);
     gl.bindVertexArray(null);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.drawArrays(gl.TRIANGLES,0,3);stats.drawCalls++;
   }
+  if(ghost)drawGhost(ghost,state,view,time);
   gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   let n=fillTracks();
   if(n){frame(P.mark,view,time);sprites(tracks,n);}
@@ -592,6 +594,24 @@ function render(state,body,mode="chase",now=performance.now()){
     gl.uniform1f(f.uScale,canvas.height);gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,count);stats.drawCalls++;stats.vertices+=count;
   }
   gl.depthMask(true);gl.disable(gl.BLEND);
+}
+// The ghost is glass: its nearest faces first go to the depth buffer, then its colour once.
+function drawGhost(pose,state,view,time){
+  const away=Math.hypot(pose.x-state.x,pose.z-state.z);
+  if(away>220||away<1.5)return;
+  const up=pose.deck?0:Math.max(lift(pose.x,pose.z),0),y=pose.y+up;
+  const base=multiply(multiply(translate(pose.x,y+(CAR_SCALE-1)*1.03,pose.z),grow(yaw(pose.theta))),multiply(roll(pose.roll),pitch(pose.pitch)));
+  for(let i=0;i<4;i++){
+    const left=i%2===0,spin=life.time*24%6.283;
+    wheelModels[i]=multiply(base,multiply(multiply(translate(left?-WHEEL_X:WHEEL_X,WHEEL_VISUAL-1.03,i>1?WHEEL_Z:-WHEEL_Z),yaw(left?Math.PI:0)),pitch(left?-spin:spin)));
+  }
+  const u=frame(P.object,view,time);
+  gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,0);gl.uniform1f(u.uBrake,0);gl.uniform1f(u.uOpen,1);
+  gl.uniform1f(u.uGhost,.14+.50*smooth(3,14,away));
+  gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
+  gl.enable(gl.CULL_FACE);gl.colorMask(false,false,false,false);drawCar(P.object,base);
+  gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);drawCar(P.object,base);
+  gl.disable(gl.BLEND);gl.uniform1f(u.uGhost,0);gl.uniform1f(u.uOpen,0);
 }
 function sprites(target,n){
   gl.bindVertexArray(target.vao);gl.bindBuffer(gl.ARRAY_BUFFER,target.buffer);
@@ -629,5 +649,5 @@ function fillPuffs(time){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
+return {load,render,advance,setGhost(pose){ghost=pose;},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

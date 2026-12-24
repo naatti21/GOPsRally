@@ -87,7 +87,7 @@ export function createWreck(kinds){
     const c=Math.cos(o.item.angle),s=Math.sin(o.item.angle),steps=Math.max(1,Math.ceil(o.half/.6));
     for(let k=-steps;k<=steps;k++){
       const along=k/steps*o.half,dx=o.item.x+c*along-x,dz=o.item.z-s*along-z;
-      if(Math.abs(dx*fx+dz*fz)<2.45&&Math.abs(dx*fz-dz*fx)<1.28)return true;
+      if(Math.abs(dx*fx+dz*fz)<2.8&&Math.abs(dx*fz-dz*fx)<1.65)return true;
     }
     return false;
   }

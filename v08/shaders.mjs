@@ -264,7 +264,7 @@ void main(){
 
 export const objectFS=HEAD+LIGHT+CARSHADOW+`
 in vec3 vW; in vec3 vN; in vec3 vC; in vec2 vUv; in float vShade; in float vAway; in vec3 vLocal; flat in int vM; out vec4 frag;
-uniform sampler2D uAtlas,uNoise; uniform vec3 uEye,uDirtC; uniform float uCar,uDirt,uBrake;
+uniform sampler2D uAtlas,uNoise; uniform vec3 uEye,uDirtC; uniform float uCar,uDirt,uBrake,uGhost;
 void main(){
   vec3 n=normalize(vN), eye=normalize(uEye-vW);
   vec3 albedo=vC*vC;
@@ -310,6 +310,7 @@ void main(){
   else if(vM==4)c=albedo*(.55+3.8*uBrake);
   if(uCar>.5&&vM!=3&&vM!=4)c+=uSunC*.38*pow(1.-max(0.,dot(eye,n)),3.)*.16*sun;
   frag=vec4(finish(c,vAway),1.);
+  if(uGhost>0.)frag=vec4(mix(frag.rgb,vec3(.50,.80,1.),.55)+pow(1.-max(0.,dot(eye,n)),2.)*.35,uGhost);
 }`;
 
 export const depthVS=HEAD+`

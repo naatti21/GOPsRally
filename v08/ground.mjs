@@ -19,14 +19,14 @@ const SETTLE=.11;
 
 // The four wheels are averaged: half the car in a puddle feels half of it.
 // In the air nothing changes until the tyres meet the ground again.
-export function stepTyre(tyre,wheels,dt){
+export function stepTyre(tyre,wheels,dt,grounds=GROUNDS){
   let loaded=0;
   for(const wheel of wheels)if(wheel.load>0)loaded++;
   if(!loaded)return;
   const follow=1-Math.exp(-dt/SETTLE);
   for(const key of KEYS){
     let sum=0;
-    for(const wheel of wheels)if(wheel.load>0)sum+=GROUNDS[wheel.ground][key];
+    for(const wheel of wheels)if(wheel.load>0)sum+=grounds[wheel.ground][key];
     tyre[key]+=(sum/loaded-tyre[key])*follow;
   }
 }

@@ -1,9 +1,9 @@
-// "Kettu" (fox): an original wide-arch rally hatchback. Body space matches the
+// Four original wide-arch rally cars: Kettu (fox) a hatchback, Susi (wolf) a
+// saloon, Ilves (lynx) a small coupe, Karhu (bear) a pickup. They share the
+// chassis, so they differ in body, colour and name only. Body space matches the
 // physics chassis: +z forward, y=0 at the centre of mass, ground at about -1.03.
 import {createMesh,mixColor} from "./mesh.mjs";
 export const WHEEL_VISUAL=.63;
-// The first paint; medals.mjs lists the others.
-const PAINT=[[1,.36,.05],[1,.95,.84],[.075,.115,.21]];
 const DARK=[.05,.055,.07],SKY=[.10,.16,.22],STEEL=[.62,.64,.68];
 
 // Half sections: z, then [x,y] for sill, waist, belt, shoulder and deck centre height.
@@ -19,7 +19,27 @@ const HULL=[
   [3.00,[1.08,-.48],[1.25,-.26],[1.22,-.08],[1.02,.03],.09]
 ];
 
-export function buildCar([FOX,CREAM,NAVY]=PAINT){
+// The same chassis with another profile: [z, lift of belt, shoulder and deck].
+const reshape=lifts=>HULL.map(([z,sill,waist,belt,shoulder,deck],i)=>
+  [z,sill,waist,[belt[0],belt[1]+lifts[i]*.5],[shoulder[0],shoulder[1]+lifts[i]],deck+lifts[i]]);
+const ring=(y,x0,z0,x1,z1)=>[[-x0,y,z0],[x0,y,z0],[x1,y,z1],[-x1,y,z1]];
+// colours: main, second, trim. windows: side glass from the back to the front.
+const BODIES={
+  kettu:{colours:[[1,.36,.05],[1,.95,.84],[.075,.115,.21]],hull:HULL,
+    base:ring(.36,1.27,-2.18,1.30,1.12),mid:ring(.94,1.08,-1.66,1.05,.20),top:ring(1.06,.92,-1.48,.90,.02),
+    windows:[[.13,.38],[.42,.83]],number:-.88},
+  susi:{colours:[[.86,.93,1],[.16,.44,.86],[.05,.10,.26]],hull:reshape([.05,.03,-.04,-.01,-.01,-.01,.03,.07,.08]),
+    base:ring(.33,1.26,-1.86,1.29,1.10),mid:ring(.86,1.06,-1.10,1.03,.12),top:ring(.97,.92,-.92,.90,-.06),
+    windows:[[.24,.50],[.54,.85]],number:-.50},
+  ilves:{colours:[[1,.76,.06],[.13,.13,.15],[.07,.07,.09]],hull:reshape([-.17,-.12,.02,.02,.02,.05,.07,-.01,-.09]),
+    base:ring(.36,1.22,-2.42,1.28,1.22),mid:ring(1.02,.99,-1.22,1.00,.42),top:ring(1.15,.80,-.98,.82,.20),
+    windows:[[.34,.84]],number:-.40},
+  karhu:{colours:[[.07,.36,.22],[.96,.88,.66],[.76,.52,.14]],hull:reshape([.10,.10,.12,.10,.08,.12,.17,.17,.14]),
+    base:ring(.42,1.30,-.62,1.32,1.24),mid:ring(1.10,1.16,-.50,1.13,.52),top:ring(1.22,1.04,-.40,1.02,.36),
+    windows:[[.12,.84]],number:-.02}
+};
+export function buildCar(id="kettu"){
+  const body=BODIES[id],{hull:HULL,base,mid,top,colours:[FOX,CREAM,NAVY]}=body,plain=id==="kettu",roofY=top[0][1];
   const m=createMesh();
   const point=(row,i,side)=>i<4?[row[i+1][0]*side,row[i+1][1],row[0]]:[0,row[5],row[0]];
   for(let k=0;k<HULL.length-1;k++){
@@ -41,8 +61,6 @@ export function buildCar([FOX,CREAM,NAVY]=PAINT){
     }
   }
   // Greenhouse: body-coloured frame, glass laid just outside it.
-  const ring=(y,x0,z0,x1,z1)=>[[-x0,y,z0],[x0,y,z0],[x1,y,z1],[-x1,y,z1]];
-  const base=ring(.36,1.27,-2.18,1.30,1.12),mid=ring(.94,1.08,-1.66,1.05,.20),top=ring(1.06,.92,-1.48,.90,.02);
   const wall=(A,B)=>{for(let i=0;i<4;i++){const j=(i+1)%4;m.quad(A[j],A[i],B[i],B[j]);}};
   m.paint(FOX,"paint");wall(base,mid);
   m.paint(CREAM,"paint");wall(mid,top);m.quad(top[3],top[2],top[1],top[0]);
@@ -57,9 +75,13 @@ export function buildCar([FOX,CREAM,NAVY]=PAINT){
   glass(0,.07,.93,.30,.92,[0,.012,-.016]);
   for(const [i,x] of [[1,.018],[3,-.018]]){
     const flip=i===3?u=>1-u:u=>u;
-    for(const [a,b] of [[.13,.38],[.42,.83]]){const u=flip(a),v=flip(b);glass(i,Math.min(u,v),Math.max(u,v),.16,.90,[x,.006,0]);}
+    for(const [a,b] of body.windows){const u=flip(a),v=flip(b);glass(i,Math.min(u,v),Math.max(u,v),.16,.90,[x,.006,0]);}
   }
-  m.print("ridge",[-.98,.80,.462],[.98,.80,.462].map((v,i)=>i===0?.98:v),[.93,.915,.262],[-.93,.915,.262]);
+  if(plain)m.print("ridge",[-.98,.80,.462],[.98,.80,.462],[.93,.915,.262],[-.93,.915,.262]);
+  else {
+    const strip=(u,v)=>{const p=lerp(lerp(base[2],base[3],u),lerp(mid[2],mid[3],u),v);return [p[0],p[1]+.02,p[2]+.03];};
+    m.print("ridge",strip(.93,.76),strip(.07,.76),strip(.07,.96),strip(.93,.96));
+  }
   // Cream blaze up the bonnet with navy edges: the fox's face from above.
   const deck=(x,z,lift)=>{
     let k=0;while(k<HULL.length-2&&HULL[k+1][0]<z)k++;
@@ -81,16 +103,19 @@ export function buildCar([FOX,CREAM,NAVY]=PAINT){
   m.paint(CREAM,"paint");for(const s of [-1,1]){
     if(s>0)stripe(0,.42,1.16,0,.80,2.98,.026);else stripe(-.42,0,1.16,-.80,0,2.98,.026);
   }
-  m.print("fox",[-.33,.442,1.52],[.33,.442,1.52],[.33,.40,2.16],[-.33,.40,2.16]);
+  if(plain)m.print("fox",[-.33,.442,1.52],[.33,.442,1.52],[.33,.40,2.16],[-.33,.40,2.16]);
+  else m.print(id+"Face",deck(-.33,1.52,.042),deck(.33,1.52,.042),deck(.33,2.16,.05),deck(-.33,2.16,.05));
   m.paint(DARK,"rubber");
-  for(const s of [-1,1])for(const z of [1.36,1.56])m.box(s*.88,.40,z,.44,.05,.09);
+  for(const s of [-1,1])for(const z of [1.36,1.56])m.box(s*.88,plain?.40:deck(.88,z,.02)[1],z,.44,.05,.09);
   // Roof: number, twin ear scoops and aerial.
-  m.print("seven",[-.42,1.075,-1.30],[.42,1.075,-1.30],[.42,1.075,-.46],[-.42,1.075,-.46]);
-  for(const s of [-1,1]){
+  {const y=roofY+.015,z=body.number,r=plain?.42:.36;m.print("seven",[-r,y,z-r],[r,y,z-r],[r,y,z+r],[-r,y,z+r]);}
+  if(id==="kettu"||id==="ilves")for(const s of [-1,1]){
+    m.at(0,roofY-1.06,plain?0:.18);
     m.paint(NAVY,"paint").box(s*.56,1.13,-.16,.40,.17,.46,.72);
     m.paint(DARK,"rubber").box(s*.56,1.13,.075,.29,.10,.03);
+    m.at();
   }
-  m.paint(DARK).tube(.62,1.04,-1.2,.018,1.95,.008,4,false,.62,-1.5);
+  m.paint(DARK).tube(.62,roofY-.02,plain?-1.2:top[0][2]+.1,.018,roofY+.89,.008,4,false,.62,plain?-1.5:top[0][2]-.2);
   for(const s of [-1,1]){
     // Boxed arches, with a dark well painted on the flank behind each tyre.
     for(const z of [-2.2,2.2]){
@@ -115,7 +140,7 @@ export function buildCar([FOX,CREAM,NAVY]=PAINT){
       m.print(name,[X(x0),y0,near],[X(x0),y0,far],[X(x1),y1,far],[X(x1),y1,near]);
     };
     panel("seven",-.62,.10,-.17,.16,1.545,1.53);
-    panel("kettu",.18,1.18,-.17,.13,1.545,1.53);
+    panel(id,.18,1.18,-.17,.13,1.545,1.53);
     m.paint(NAVY,"paint").box(X(1.44),-.63,0,.26,.13,2.75);
     m.paint(NAVY,"paint").box(X(1.52),.42,.72,.36,.17,.22);
     m.paint(STEEL,"metal").box(X(1.52),.44,.60,.27,.11,.02);
@@ -134,17 +159,21 @@ export function buildCar([FOX,CREAM,NAVY]=PAINT){
     m.paint([1,.10,.05],"brake").box(X(1.04),.20,-2.95,.52,.20,.07);
     m.paint([1,.62,.12],"lamp").box(X(1.04),.05,-2.95,.52,.07,.06);
     // Wing: end plates and struts.
-    m.paint(NAVY,"paint").box(X(.72),.74,-2.62,.09,.66,.34);
-    m.paint(CREAM,"paint").box(X(1.50),1.06,-2.74,.07,.44,.86);
+    if(plain){
+      m.paint(NAVY,"paint").box(X(.72),.74,-2.62,.09,.66,.34);
+      m.paint(CREAM,"paint").box(X(1.50),1.06,-2.74,.07,.44,.86);
+    }
     m.paint(STEEL,"metal").tube(X(.62),-.52,-3.02,.09,-.52,.09,6);
   }
-  m.paint(FOX,"paint").box(0,1.10,-2.70,2.94,.08,.62);
-  m.paint(CREAM,"paint").box(0,1.19,-2.99,2.94,.16,.08);
-  m.print("gops",[-1.30,1.147,-2.93],[1.30,1.147,-2.93],[1.30,1.147,-2.44],[-1.30,1.147,-2.44]);
+  if(plain){
+    m.paint(FOX,"paint").box(0,1.10,-2.70,2.94,.08,.62);
+    m.paint(CREAM,"paint").box(0,1.19,-2.99,2.94,.16,.08);
+    m.print("gops",[-1.30,1.147,-2.93],[1.30,1.147,-2.93],[1.30,1.147,-2.44],[-1.30,1.147,-2.44]);
+  }else TAILS[id](m,body,deck);
   // Tail: dark rear panel with a name strip and hatch glass surround.
   m.paint(NAVY,"paint").box(0,.10,-2.935,1.54,.42,.03);
-  m.print("kettu",[-.62,.17,-2.957],[.62,.17,-2.957],[.62,.30,-2.957],[-.62,.30,-2.957]);
-  m.paint(DARK,"rubber");for(const x of [-.5,0,.5])m.box(x,.50,-2.38,.34,.03,.26);
+  m.print(id,[-.62,.17,-2.957],[.62,.17,-2.957],[.62,.30,-2.957],[-.62,.30,-2.957]);
+  if(plain){m.paint(DARK,"rubber");for(const x of [-.5,0,.5])m.box(x,.50,-2.38,.34,.03,.26);}
   // Nose: grille, lower intake, skid plate. Tail: plate, diffuser.
   m.paint(DARK,"rubber").box(0,-.09,3.02,1.62,.15,.05);
   m.paint(DARK,"rubber").box(0,-.33,2.99,1.80,.16,.10);
@@ -154,6 +183,47 @@ export function buildCar([FOX,CREAM,NAVY]=PAINT){
   m.paint(DARK,"rubber").box(0,-.60,0,2.6,.10,5.0);
   return m;
 }
+// What sits behind the cabin of each car.
+const TAILS={
+  susi(m,{colours:[MAIN,SECOND,TRIM]},deck){
+    // A low wing across the boot lid, and a name on the lid.
+    for(const s of [-1,1])m.paint(TRIM,"paint").box(s*.86,.60,-2.72,.08,.26,.30);
+    m.paint(SECOND,"paint").box(0,.75,-2.76,2.62,.07,.46);
+    m.paint(MAIN,"paint").box(0,.81,-2.97,2.62,.10,.06);
+    m.print("gops",[-1.0,.79,-2.92],[1.0,.79,-2.92],[1.0,.79,-2.56],[-1.0,.79,-2.56]);
+    m.print("susi",deck(-.40,-2.46,.02),deck(.40,-2.46,.02),deck(.40,-2.06,.02),deck(-.40,-2.06,.02));
+  },
+  ilves(m,{mid,top,colours:[,SECOND]},deck){
+    // A lip at the end of the roof and a duck tail where the back ends.
+    m.paint(SECOND,"paint").box(0,mid[0][1]+.10,(mid[0][2]+top[0][2])/2-.16,1.74,.06,.42);
+    m.paint(SECOND,"paint").box(0,deck(0,-2.8,0)[1]+.06,-2.82,2.30,.13,.24,.86);
+    m.paint(DARK,"rubber");for(const x of [-.5,0,.5])m.box(x,deck(0,-2.56,0)[1]+.02,-2.56,.34,.03,.12);
+  },
+  karhu(m,{colours:[MAIN,SECOND,TRIM]},deck){
+    // An open bed with a spare wheel, a roll bar with lamps and a bumper bar.
+    const y=deck(0,-1.8,0)[1];
+    m.paint(DARK,"rubber").box(0,y+.025,-1.80,2.16,.03,2.06);
+    for(const s of [-1,1])m.paint(MAIN,"paint").box(s*1.20,y+.12,-1.80,.24,.30,2.16);
+    m.paint(MAIN,"paint").box(0,y+.12,-2.82,2.60,.30,.14);
+    m.paint(SECOND,"paint").box(0,y+.285,-2.82,2.62,.05,.18);
+    for(const s of [-1,1]){
+      m.paint(SECOND,"paint").box(s*1.20,y+.285,-1.80,.27,.05,2.16);
+      m.paint(TRIM,"metal").tube(s*1.02,y,-.88,.065,1.36,.065,6);
+      m.paint(TRIM,"metal").tube(s*1.02,1.30,-.88,.055,y+.1,.055,6,false,s*1.02,-2.2);
+    }
+    m.paint(TRIM,"metal").box(0,1.37,-.88,2.17,.12,.12);
+    for(const x of [-.72,-.24,.24,.72]){
+      m.paint(DARK,"rubber");disc(m,x,1.53,-.76,.17,.14,8);
+      m.paint([1,.93,.72],"lamp");disc(m,x,1.53,-.74,.13,.03,8);
+      m.paint(DARK,"rubber").box(x,1.53,-.90,.26,.26,.04);
+    }
+    m.paint(DARK,"rubber").tube(.1,y+.03,-1.75,.62,y+.31,.62,12,true);
+    m.paint(SECOND,"metal").tube(.1,y+.31,-1.75,.34,y+.33,.30,10,true);
+    for(const s of [-1,1])m.paint(TRIM,"metal").box(s*.52,.02,3.12,.09,.62,.09);
+    m.paint(TRIM,"metal").box(0,.32,3.12,1.13,.09,.09);
+    m.paint(TRIM,"metal").box(0,-.26,3.12,2.0,.10,.09);
+  }
+};
 const createArc=inner=>({inner,outer:inner+.085});
 function disc(m,x,y,z,r,depth,n){
   for(let i=0;i<n;i++){
@@ -163,8 +233,10 @@ function disc(m,x,y,z,r,depth,n){
     m.quad(q,p,[p[0],p[1],z-depth],[q[0],q[1],z-depth]);
   }
 }
+const RIMS={kettu:[1,.95,.84],susi:[.74,.80,.90],ilves:[.95,.95,.97],karhu:[.76,.52,.14]};
 // One wheel, axle on x. Drawn mirrored by yaw for the left side.
-export function buildWheel([FOX,CREAM,NAVY]=PAINT){
+export function buildWheel(id="kettu"){
+  const CREAM=RIMS[id];
   const m=createMesh(),R=WHEEL_VISUAL,n=18,W=.27;
   const P=(t,r,x)=>[x,Math.cos(t)*r,Math.sin(t)*r];
   for(let i=0;i<n;i++){

@@ -224,3 +224,5 @@ html.menu .cues{visibility:hidden}
  .overlay .courses{grid-template-columns:repeat(4,1fr)}
  .overlay .courses button{padding-inline:2px;font-size:11px;line-height:1.15}
 }
+.board li small{font-size:9px;font-weight:900;letter-spacing:.06em;opacity:.7;align-self:center}
+.board.away{display:none}

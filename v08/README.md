@@ -39,9 +39,15 @@ Kaikki tämä on pelkkää piirtämistä. Ajo ei lue siitä mitään, joten ajat
 - `alive.mjs`: linnut, peurat, porot, vuohet, jänis, kuvaushelikopteri, savupiiput ja soihdut. Eläimiin ei voi osua.
 - `ghost.mjs`: haamuauto on aiemmin ajettu kierros. Se ajetaan uusinnasta valmiiksi valikon aikana. Valinnat: oma paras, listan kärki tai pois.
 - `notes.mjs`: nuotit luetaan radan keskilinjasta. 1 on neulansilmä ja 6 täysillä. Puhe käyttää laitteen omaa ääntä ja vaatii, että pelin äänet ovat päällä.
-- `medals.mjs`: pronssi, hopea ja kulta radan parhaasta ajasta. Rajat ovat testiajurin varovaisen, reippaan ja nopean kierroksen aikoja, eivät ihmisten ajoista säädettyjä. Pronssi antaa 1, hopea 2 ja kulta 3 pistettä, ja pisteet avaavat auton maalauksia. Kaikki lasketaan laitteen omista ennätyksistä.
+- `medals.mjs`: pronssi, hopea ja kulta radan parhaasta ajasta, millä autolla tahansa. Rajat on asetettu testiajurin kierroksista, ei ihmisten ajoista.
 - Yö on sama rata kuunvalossa ajovaloilla. Aika menee samalle listalle.
 - `renderer.mjs` piirtää kuvan ensin sivuun ja lisää hehkun ja vauhdin viuhahduksen. Laatuportaat säätävät tarkkuutta, peitettä ja näkymän pituutta tavoitteena 60 FPS.
+
+## Autot
+
+`cars.mjs` sisältää neljä autoa ja `car.mjs` niiden korit. KETTU on julkaistun 0.8:n auto täsmälleen ennallaan. Muut ovat kertoimia siihen: SUSI on nopein suoralla mutta kääntyy hitaammin, ILVES jarruttaa ja kääntyy paremmin mutta kiihtyy heikommin, ja KARHU on vahvin mudassa, lumella ja jäällä. Alusta ja törmäysmitat ovat kaikilla samat.
+
+Kaikki autot ajavat samalle listalle, ja auton nimi näkyy rivillä. Uusintakoodi kertoo auton (versio 4). KETTU kirjoitetaan yhä versiona 3. Julkaisun jälkeen autojen lukuja ei saa muuttaa, koska listatut ajot ajetaan niillä uudelleen. `tests/cars.test.mjs` valvoo tätä.
 
 ## Top-listat
 

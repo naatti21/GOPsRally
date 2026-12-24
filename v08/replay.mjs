@@ -3,11 +3,13 @@
 // tape without rendering and get the same lap times. Nothing is trusted from
 // the code except the inputs; the name is display text.
 import {TRACKS} from "./tracks.mjs";
+import {CARS,carById} from "./cars.mjs";
 import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS,SESSION_TICKS} from "./race.mjs";
 
 // 1 was 0.5 to 0.7: one course, no surfaces. 2 was the
-// first 0.8 test. 3 has course, direction and solid scenery.
-const VERSION=3;
+// first 0.8 test. 3 has course, direction and solid scenery, driven with KETTU.
+// 4 names the car. KETTU runs are still written as 3, so every copy reads them.
+const VERSION=3, CAR_VERSION=4;
 // The longest session a lap can count in; also caps the work a code can
 // cause (about two seconds of re-driving on a phone).
 export const MAX_TICKS=SESSION_TICKS;
@@ -93,8 +95,9 @@ export async function decodeReplay(code){
   return {...unpackReplay(bytes),code:match[1]+match[2]};
 }
 
-function packReplay({course,reverse,name,bestTicks,tape}){
-  const out=[VERSION,reverse?1:0,TRACKS.find(entry=>entry.id===course).number];
+function packReplay({course,reverse,car="kettu",name,bestTicks,tape}){
+  const {number}=carById(car),out=[number?CAR_VERSION:VERSION,reverse?1:0,TRACKS.find(entry=>entry.id===course).number];
+  if(number)out.push(number);
   const nameBytes=encoder.encode(cleanName(name).trim()||"???");
   pushVarint(out,nameBytes.length);out.push(...nameBytes);
   pushVarint(out,bestTicks);
@@ -112,10 +115,13 @@ function unpackReplay(bytes){
   if(tail[0]!==(h&255)||tail[1]!==((h>>>8)&255)||tail[2]!==((h>>>16)&255)||tail[3]!==(h>>>24))
     throw Error("Code is damaged or incomplete");
   const at={i:0};
-  if(body[at.i++]!==VERSION)throw Error("Code is from another game version");
+  const version=body[at.i++];
+  if(version!==VERSION&&version!==CAR_VERSION)throw Error("Code is from another game version");
   const flags=body[at.i++], reverse=flags===1, number=body[at.i++];
   const course=TRACKS.find(entry=>entry.number===number)?.id;
-  if(flags>1||!course)throw Error("Code is from another game version");
+  const car=version===VERSION?"kettu":CARS.find(entry=>entry.number&&entry.number===body[at.i])?.id;
+  if(version===CAR_VERSION)at.i++;
+  if(flags>1||!course||!car)throw Error("Code is from another game version");
   const nameLength=readVarint(body,at);
   if(nameLength>64)throw Error("Bad name");
   const name=cleanName(decoder.decode(body.subarray(at.i,at.i+nameLength))).trim()||"???";
@@ -133,7 +139,7 @@ function unpackReplay(bytes){
     tape.push([value,count]);
   }
   if(at.i!==body.length)throw Error("Extra data in code");
-  return {course,reverse,name,bestTicks,tape,ticks:total};
+  return {course,reverse,car,name,bestTicks,tape,ticks:total};
 }
 
 export function inputFor(value){
@@ -143,7 +149,7 @@ export function inputFor(value){
 // Steps a race along a tape. Returns an iterator so a viewer can play it at
 // any speed; verifyReplay runs it to the end at once.
 export function createPlayer(surface,replay){
-  const race=createRace(surface);
+  const race=createRace(surface,null,replay.car);
   let run=0,used=0;
   return {
     race,

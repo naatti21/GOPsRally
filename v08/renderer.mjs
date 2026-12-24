@@ -221,9 +221,13 @@ function resize(name,item,scale){
   for(const p of props)if(p.name===name)p.data[item.index*8+3]=scale;
   dirty=true;
 }
-let carMesh=upload(buildCar().verts);
-function paint(colours){freeMesh(carMesh.vao,carMesh.buffer);carMesh=upload(buildCar(colours).verts);}
-const wheelMesh=upload(buildWheel().verts);
+// Each car is built when it is first needed and then kept.
+const garage=new Map();
+function carOf(id){
+  if(!garage.has(id))garage.set(id,{body:upload(buildCar(id).verts),wheel:upload(buildWheel(id).verts)});
+  return garage.get(id);
+}
+let ownCar=carOf("kettu");
 
 // Static shadows and contact shade for the whole course, rendered once.
 function bakeLight(){
@@ -527,9 +531,9 @@ function draw(mesh,instances){
   if(instances)gl.drawArraysInstanced(gl.TRIANGLES,0,mesh.count,instances);else gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   stats.drawCalls++;stats.vertices+=mesh.count*(instances||1);
 }
-function drawCar(shader,pose){
-  gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(carMesh);
-  for(let i=0;i<4;i++){gl.uniformMatrix4fv(shader.u.uModel,false,wheelModels[i]);draw(wheelMesh);}
+function drawCar(shader,pose,car){
+  gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(car.body);
+  for(let i=0;i<4;i++){gl.uniformMatrix4fv(shader.u.uModel,false,wheelModels[i]);draw(car.wheel);}
 }
 // Orthographic light camera around the car, following the sun.
 // The sun never moves, so its axes are set once and only the offset changes per frame.
@@ -590,7 +594,7 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,carTarget);gl.viewport(0,0,CAR_MAP,CAR_MAP);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.CULL_FACE);
-  gl.useProgram(P.depth.p);gl.uniformMatrix4fv(P.depth.u.uCarLight,false,carLight);drawCar(P.depth,pose);
+  gl.useProgram(P.depth.p);gl.uniformMatrix4fv(P.depth.u.uCarLight,false,carLight);drawCar(P.depth,pose,ownCar);
   sizeScreen(dw,dh);
   gl.bindFramebuffer(gl.FRAMEBUFFER,screen.drawn);gl.viewport(0,0,dw,dh);
   gl.clearColor(.62,.48,.38,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -601,7 +605,7 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,life.dirt);gl.uniform1f(u.uBrake,life.brake);gl.uniform1f(u.uCheer,0);gl.uniform1f(u.uCrowd,0);
   gl.uniform1f(u.uOpen,onDeck?1:0);gl.uniform3f(u.uCarAt,state.x,y,state.z);
   gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
-  drawCar(P.object,pose);
+  drawCar(P.object,pose,ownCar);
   gl.uniform1f(u.uOpen,0);gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
   draw(wireMesh);
   if(wreck.used){
@@ -669,12 +673,13 @@ function drawGhost(pose,state,view,time){
     const left=i%2===0,spin=life.time*24%6.283;
     wheelModels[i]=multiply(base,multiply(multiply(translate(left?-WHEEL_X:WHEEL_X,WHEEL_VISUAL-1.03,i>1?WHEEL_Z:-WHEEL_Z),yaw(left?Math.PI:0)),pitch(left?-spin:spin)));
   }
+  const car=carOf(pose.car);
   const u=frame(P.object,view,time);
   gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,0);gl.uniform1f(u.uBrake,0);gl.uniform1f(u.uOpen,1);
   gl.uniform1f(u.uGhost,.14+.50*smooth(3,14,away));
   gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
-  gl.enable(gl.CULL_FACE);gl.colorMask(false,false,false,false);drawCar(P.object,base);
-  gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);drawCar(P.object,base);
+  gl.enable(gl.CULL_FACE);gl.colorMask(false,false,false,false);drawCar(P.object,base,car);
+  gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);drawCar(P.object,base,car);
   gl.disable(gl.BLEND);gl.uniform1f(u.uGhost,0);gl.uniform1f(u.uOpen,0);
 }
 function sprites(target,n){
@@ -713,5 +718,5 @@ function fillPuffs(time){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},paint,tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
+return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},setCar(id){ownCar=carOf(id);},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

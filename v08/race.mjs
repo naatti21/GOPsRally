@@ -1,5 +1,6 @@
 import {DT} from "./contact.mjs";
 import {createDrive,stepDrive} from "./drive.mjs";
+import {carById} from "./cars.mjs";
 
 // Up to five laps; the best one counts. Lap 1 is a standing start, the rest
 // are flying laps. The driver may end the session after any completed lap.
@@ -48,7 +49,7 @@ export function readBoard(storage,id) {
     if(!Array.isArray(list))return [];
     return list.filter(row=>row&&Number.isFinite(row.time)&&row.time>0)
       .map(row=>({name:cleanName(row.name).trim()||"???",time:row.time,at:Number(row.at)||0,
-        code:typeof row.code==="string"?row.code:null}))
+        code:typeof row.code==="string"?row.code:null,car:carById(row.car).id}))
       .sort((a,b)=>a.time-b.time||a.at-b.at).slice(0,BOARD_SIZE);
   } catch { return []; }
 }
@@ -59,20 +60,20 @@ export function boardRank(board,seconds) {
   return index>=0?index:board.length<BOARD_SIZE?board.length:-1;
 }
 
-export function addToBoard(storage,id,name,seconds,at=Date.now(),code=null) {
+export function addToBoard(storage,id,name,seconds,at=Date.now(),code=null,car="kettu") {
   const board=readBoard(storage,id);
   if(code&&board.some(row=>row.code===code))return {board,rank:-1,duplicate:true};
   const rank=boardRank(board,seconds);
   if(rank<0)return {board,rank};
-  board.splice(rank,0,{name:cleanName(name).trim()||"???",time:seconds,at,code});
+  board.splice(rank,0,{name:cleanName(name).trim()||"???",time:seconds,at,code,car});
   board.length=Math.min(board.length,BOARD_SIZE);
   try { storage.setItem(boardKey(id),JSON.stringify(board)); } catch { /* Kept for this session only. */ }
   return {board,rank};
 }
 
-export function createRace(surface,best=null) {
+export function createRace(surface,best=null,car="kettu") {
   const safeS=surface.finish+5;
-  return {drive:createDrive(surface,{s:safeS}),safeS,safeProgress:0,lastS:safeS,progress:0,
+  return {drive:createDrive(surface,{s:safeS,car}),car,safeS,safeProgress:0,lastS:safeS,progress:0,
     laps:[],lapCounts:[],lapEnds:[],lapTicks:0,best,finished:false,tape:[],tick:0,rescues:0};
 }
 
@@ -114,7 +115,7 @@ export function recoverRace(surface,race) {
 }
 
 function putBack(surface,race) {
-  race.drive=createDrive(surface,{s:race.safeS});
+  race.drive=createDrive(surface,{s:race.safeS,car:race.car});
   race.lastS=race.safeS;
   // Coverage rewinds with the car, so a recovered stretch cannot count twice.
   race.progress=race.safeProgress;

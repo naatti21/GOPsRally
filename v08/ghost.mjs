@@ -17,7 +17,7 @@ export function createTrace(){
       let lap=null;
       if(race.laps.length!==laps){
         laps=race.laps.length;
-        lap={ticks:race.lapCounts.at(-1),rows:Float32Array.from(rows)};
+        lap={car:race.car,ticks:race.lapCounts.at(-1),rows:Float32Array.from(rows)};
         rows=[];wait=0;
       }
       if(wait--<=0){
@@ -49,7 +49,7 @@ export async function lapFromReplay(surface,replay,current=()=>true,slice=14){
 
 export function createGhost(){
   let lap=null,name="",at=0,mark=0;
-  const pose={x:0,y:0,z:0,theta:0,roll:0,pitch:0,deck:false};
+  const pose={x:0,y:0,z:0,theta:0,roll:0,pitch:0,deck:false,car:"kettu"};
   const count=()=>lap.rows.length/ROW;
   return {
     get name(){return lap?name:"";},
@@ -60,7 +60,7 @@ export function createGhost(){
     // Where the ghost is at this lap time, or null before and after its lap.
     pose(ticks){
       if(!lap||ticks>lap.ticks)return null;
-      const {rows}=lap;
+      const {rows}=lap;pose.car=lap.car;
       if(rows[at*ROW]>ticks)at=0;
       while(at<count()-2&&rows[(at+1)*ROW]<=ticks)at++;
       const a=at*ROW,b=a+ROW,t=Math.max(0,Math.min(1,(ticks-rows[a])/Math.max(1,rows[b]-rows[a])));

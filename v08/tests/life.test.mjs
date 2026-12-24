@@ -10,8 +10,7 @@ import {createAlive} from "../alive.mjs";
 import {createRace,stepRace,bestLap,tapeUntil} from "../race.mjs";
 import {createGhost,lapFromReplay} from "../ghost.mjs";
 import {writeNotes,notesAhead} from "../notes.mjs";
-import {TARGETS,PAINTS,medalFor,medalPoints,unlocked,nextPaint} from "../medals.mjs";
-import {boardId,saveBest} from "../race.mjs";
+import {TARGETS,medalFor} from "../medals.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
 // The solid scenery of the released 0.8. Listed replays were driven against
@@ -118,18 +117,10 @@ test("the co-driver knows every course both ways",()=>{
   }
 });
 
-test("medals follow the best times and unlock paint in order",()=>{
-  const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,v)=>data.set(key,v)};
-  assert.equal(medalPoints(storage),0);
-  assert.deepEqual(unlocked(0).map(p=>p.id),["kettu"]);
+test("medals follow the lap time",()=>{
   for(const {id} of TRACKS){
     const [bronze,silver,gold]=TARGETS[id];
     assert(bronze>silver&&silver>gold);
     assert.deepEqual([null,bronze+.01,bronze,silver,gold].map(t=>medalFor(id,t)),[0,0,1,2,3]);
-    for(const way of [false,true])saveBest(storage,gold-1,boardId(id,way));
   }
-  assert.equal(medalPoints(storage),24);
-  assert.equal(unlocked(24).length,PAINTS.length);
-  assert.equal(nextPaint(24),null);
-  assert.equal(nextPaint(0).id,"halla");
 });

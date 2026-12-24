@@ -75,8 +75,8 @@ export function createSound(button) {
     const hz = 48 + speed * 11 / (1 + gear * .76) + 22 * slip;
     motor.frequency.setTargetAtTime(hz, t, .055);
     filter.frequency.setTargetAtTime(hz * 3, t, .07);
-    const [roll, pitch, slide] = ROLL[state.material === "grass" ? "gravel" : state.ground] ?? ROLL.gravel;
-    const contact = body.airborne ? 0 : state.material === "grass" ? .35 : 1;
+    const [roll, pitch, slide] = ROLL[state.wade > 0 ? "water" : state.material === "grass" ? "gravel" : state.ground] ?? ROLL.gravel;
+    const contact = body.airborne ? 0 : state.wade > 0 ? 1.6 : state.material === "grass" ? .35 : 1;
     gravel.gain.setTargetAtTime(contact * Math.min(1, speed / 16) * (roll + slide * slip) + state.hit * 2.4, t, .02);
     band.frequency.setTargetAtTime(state.hit > .1 ? 190 : pitch, t, .02);
     master.gain.setTargetAtTime(.105, t, .03);

@@ -5,6 +5,8 @@ import {createDrive,stepDrive} from "./drive.mjs";
 // are flying laps. The driver may end the session after any completed lap.
 export const RACE_LAPS=5;
 export const RECOVERY_SECONDS=3;
+// A car in the water floats this long before it is put back on the road.
+export const FLOAT_SECONDS=2.5;
 export const BOARD_SIZE=10;
 export const NAME_LENGTH=12;
 // Tape values: bits left=1, right=2, brake=4; RECOVER marks a recovery.
@@ -71,7 +73,7 @@ export function addToBoard(storage,id,name,seconds,at=Date.now(),code=null) {
 export function createRace(surface,best=null) {
   const safeS=surface.finish+5;
   return {drive:createDrive(surface,{s:safeS}),safeS,safeProgress:0,lastS:safeS,progress:0,
-    laps:[],lapCounts:[],lapEnds:[],lapTicks:0,best,finished:false,tape:[],tick:0};
+    laps:[],lapCounts:[],lapEnds:[],lapTicks:0,best,finished:false,tape:[],tick:0,rescues:0};
 }
 
 function record(race,value) {
@@ -108,6 +110,10 @@ export function tapeUntil(tape,ticks) {
 
 export function recoverRace(surface,race) {
   if(!race.finished)record(race,RECOVER);
+  putBack(surface,race);
+}
+
+function putBack(surface,race) {
   race.drive=createDrive(surface,{s:race.safeS});
   race.lastS=race.safeS;
   // Coverage rewinds with the car, so a recovered stretch cannot count twice.
@@ -122,6 +128,12 @@ export function stepRace(surface,race,input,portrait=true) {
   stepDrive(surface,drive,input,DT,portrait,false);
   race.lapTicks++;race.tick++;
   const {state}=drive;
+  if(state.afloat>=FLOAT_SECONDS){
+    // Follows from the driving alone, so the tape needs no mark for it.
+    putBack(surface,race);race.rescues++;
+    if(race.tick>=SESSION_TICKS){race.finished=true;race.timedOut=true;}
+    return;
+  }
   const at=surface.sample(state.x,state.z,drive.scratch,state.y);
   if(at?.s==null){
     if(race.tick>=SESSION_TICKS){race.finished=true;race.timedOut=true;}

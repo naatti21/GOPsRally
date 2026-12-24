@@ -22,6 +22,7 @@ Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät lai
 - `course.mjs` kokoaa radan, maaston ja esineet. Peli, uusinnat ja testit käyttävät samaa kokoonpanoa.
 - `terrain.mjs`: maaston korkeus teiden ympärillä sekä radan omat tunturit ja notkot (`landforms` ratatiedostossa: x, z, säde, metriä). Auto ajaa niillä oikeasti, ja jyrkkä rinne hidastaa. `surface.mjs`: sillat ovat toinen kerros, joka vastaa vain, kun kysyjän korkeus annetaan.
 - `solids.mjs`: puut, kivet, rakennukset, autot, kaiteet ja siltapilarit pysäyttävät auton. Merkit, nauhat, liput ja pensaat eivät. Yleisö väistää.
+- Vesi: rantavesi jarruttaa, ja noin 60 cm syvyydessä auto jää kellumaan eikä ohjaudu. 2,5 sekunnin päästä se palautuu tielle samalla kolmen sekunnin lisällä kuin RECOVER. Palautus seuraa ajosta, joten uusinta toistaa sen ilman merkintää. Frost Laken jää kantaa auton.
 - `themes.mjs`: valo, sää, maasto ja esineet. Kiinteän esineen siirto muuttaa ajoa, joten vanha uusinta ei enää toistu samana.
 - `coast.mjs`: Salmonsnake Tailin puut, kivitalot, majakka, veneet ja merikäärme. Rata on oma piirros: vuoristorannan tunnelma ja rytmi (nousu, lasku, tasainen ranta, maali viimeisen neulansilmän jälkeen) ovat innoituksena, mutta minkään muun pelin linjaa, nimiä, kuvia tai mittoja ei ole käytetty.
 - `bridges.mjs`, `camp.mjs`: sillat ja kaiteet, asuntoautot, teltat ja muu leiri.

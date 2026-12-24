@@ -10,7 +10,7 @@ import {createDrive,stepDrive} from "../drive.mjs";
 import {stepHandling} from "../handling.mjs";
 import {createCourse} from "../course.mjs";
 import {createSolids,stepSolids} from "../solids.mjs";
-import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,boardId} from "../race.mjs";
+import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,boardId,FLOAT_SECONDS,RECOVERY_SECONDS} from "../race.mjs";
 import {encodeReplay,decodeReplay,verifyReplay} from "../replay.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
@@ -268,4 +268,40 @@ test("replays carry the course and direction, and only that course reproduces th
   assert.equal(new Set(every.map(([id,reverse])=>boardId(id,reverse))).size,every.length);
   const {encodeReplay:encodeOld}=await import("../../v07/replay.mjs");
   await assert.rejects(decodeReplay(await encodeOld({classic:false,name:"A",bestTicks:1,tape:[[0,2000]]})),/another game version/);
+});
+
+test("open water floats the car and puts it back on the road; a frozen lake carries it",()=>{
+  for(const [id,x,z] of [["salmon",-436,-62],["ridge",228,-42],["rain",55,205]])for(const reverse of [false,true]){
+    const surface=surfaceOf(id,reverse),race=createRace(surface),{state,body}=race.drive;
+    Object.assign(state,{x,z,vx:12,vz:0,speed:12});state.y=body.y=surface.sample(x,z).y+1;
+    const ticks=race.lapTicks;
+    let waited=0;
+    while(!race.rescues&&waited<1200){stepRace(surface,race,{left:true});waited++;}
+    assert(Math.abs(waited*DT-FLOAT_SECONDS)<.5,`${id} ${waited*DT}`);
+    assert.equal(race.drive.state.material,"road");
+    assert.equal(race.drive.state.afloat,0);
+    assert.equal(race.lapTicks-ticks,waited+Math.round(RECOVERY_SECONDS/DT));
+    // Nothing extra on the tape: a replay gets here by driving.
+    assert.deepEqual(race.tape,[[1,waited]]);
+  }
+  const lake=courseOf("frost",false);
+  assert.equal(lake.surface.depth(80,-262),0);
+  for(const [id,reverse] of every)for(let s=0,{surface}=courseOf(id,reverse);s<surface.lap;s+=4)for(const lateral of [-ROAD_HALF,0,ROAD_HALF]){
+    const p=surface.sampleRoad(s,lateral);
+    if(!p.deck)assert.equal(surface.depth(p.x,p.z),0,id+" road under water at "+s);
+  }
+});
+
+test("a lap that visits the sea replays to the same time",async()=>{
+  const surface=surfaceOf("salmon",false),race=createRace(surface);
+  for(let i=0;i<40000&&!race.laps.length;i++){
+    // Off the coast road once, past the end of the guard rail.
+    const {x,z}=race.drive.state,dive=!race.rescues&&i>60;
+    stepRace(surface,race,dive?{left:i%240<60}:raceButtons(surface,race.drive.state));
+    if(dive&&i>3000)assert.fail(`never reached the sea: ${x.toFixed()},${z.toFixed()}`);
+  }
+  assert.equal(race.rescues,1);
+  const best=bestLap(race);
+  const replay=await decodeReplay(await encodeReplay({course:"salmon",reverse:false,name:"A",bestTicks:best.ticks,tape:tapeUntil(race.tape,best.end)}));
+  assert.equal(verifyReplay(surface,replay).ok,true);
 });

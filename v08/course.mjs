@@ -12,5 +12,6 @@ export function createCourse(id,reverse=false){
   const theme=THEMES[id], surface=createSurface(courseTrack(id,reverse)), land=createLand(surface,theme);
   const {lists,fixed,solids}=dressCourse(surface,land);
   surface.solids=createSolids(solids);
+  surface.depth=land.depth;
   return {id,reverse,theme,surface,land,lists,fixed};
 }

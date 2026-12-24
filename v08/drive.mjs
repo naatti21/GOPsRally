@@ -11,6 +11,9 @@ const HEADROOM=2, LAUNCH=7;
 // so a wide slide costs time but not the lap. A hard hit still goes through.
 const BANK_FROM=8.7, BANK_DEPTH=2.4, BANK_PUSH=36, BANK_DRAG=9;
 
+// Water: it drags at the wheels first, then the car floats and nothing steers.
+const FLOATS=.6, WATER_DRAG=1.7;
+
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export function createDrive(surface,{s=surface.finish,direction=1,speed=0,lateral=0}={}) {
@@ -18,9 +21,21 @@ export function createDrive(surface,{s=surface.finish,direction=1,speed=0,latera
   const theta=at.theta+(direction<0?Math.PI:0);
   const state={x:at.x,y:at.y+1,z:at.z,theta,vx:Math.sin(theta)*speed,vz:Math.cos(theta)*speed,
     speed,steer:0,yawRate:0,traction:1,sideAccel:0,lap:1,lapTime:0,best:null,safeS:s,
-    material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0};
+    material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0,wade:0,afloat:0};
   return {state,body:createContact(surface,state),tyre:{...PLAIN},camera:{x:state.x,y:at.y,z:state.z},
     scratch:{},road:{},finish:surface.sampleRoad(surface.finish)};
+}
+
+function slow(state,amount) {
+  const keep=Math.exp(-amount);
+  state.vx*=keep;state.vz*=keep;state.speed=Math.hypot(state.vx,state.vz);
+}
+function drift(state,dt) {
+  slow(state,WATER_DRAG*dt);
+  state.steer=0;state.sideAccel=0;state.yawRate*=Math.exp(-1.2*dt);
+  const angle=state.theta+state.yawRate*dt;
+  state.theta=Math.atan2(Math.sin(angle),Math.cos(angle));
+  state.x+=state.vx*dt;state.z+=state.vz*dt;
 }
 
 export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=true) {
@@ -50,7 +65,14 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
       state.bank=deep;
     }
   }
-  stepHandling(state,input,dt,road,body.grip);
+  state.wade=!surface.depth||before?.deck||(body.airborne&&!state.afloat)?0:surface.depth(state.x,state.z);
+  if(state.afloat||state.wade>FLOATS){
+    state.afloat+=dt;
+    drift(state,dt);
+  }else{
+    stepHandling(state,input,dt,road,body.grip);
+    if(state.wade>0)slow(state,WATER_DRAG*state.wade/FLOATS*dt);
+  }
   if(before?.deck){
     const over=Math.abs(before.lateral)-RAIL, side=Math.sign(before.lateral);
     const rx=Math.cos(before.theta)*side, rz=-Math.sin(before.theta)*side, out=state.vx*rx+state.vz*rz;

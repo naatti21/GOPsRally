@@ -13,7 +13,7 @@ const CLOUDS=260, STONES=110, TRACKS=2600;
 export function createDust(lift=()=>0){
   const data=new Float32Array(CLOUDS*9), marks=new Float32Array(TRACKS*9), stones=new Float32Array(STONES*9);
   const rise=new Float32Array(CLOUDS), fade=new Float32Array(CLOUDS), grow=new Float32Array(CLOUDS), trail=new Float64Array(8);
-  let wet=0, off=0;
+  let wet=0, off=0, swim=false;
   let head=0,stone=0,stamp=0,previous=null,elapsed=0,travel=0,seed=1543,slip=0,flying=false,fall=0,impact=0;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function puff(tone,x,y,z,vx,vz,up,density,size,life,swell){
@@ -33,7 +33,7 @@ export function createDust(lift=()=>0){
   function step(state,body,dt){
     if(previous!==state){
       previous=state;head=stone=stamp=elapsed=travel=slip=fall=impact=0;seed=1543;flying=false;
-      data.fill(0);marks.fill(0);stones.fill(0);trail.fill(0);
+      data.fill(0);marks.fill(0);stones.fill(0);trail.fill(0);swim=false;
     }
     impact=Math.max(0,impact-dt*3);
     const drag=Math.max(0,1-dt*2.1);
@@ -66,13 +66,24 @@ export function createDust(lift=()=>0){
         }
       }
     }
+    if(state.wade>.1&&!swim&&state.speed>4){
+      // Into the water: a crown of spray, bigger the faster the car comes.
+      const size=Math.min(1,state.speed/28);impact=Math.max(impact,size);
+      for(let n=0;n<34;n++){
+        const a=n/30*6.283,p=2+size*8*(.5+random()*.6),w=body.wheels[n%4],y=w.y-.2+lift(w.x,w.z);
+        puff(3,w.x+Math.cos(a)*.6,y,w.z+Math.sin(a)*.6,Math.cos(a)*p+vx*.45,Math.sin(a)*p+vz*.45,2.5+size*5*random(),.30,.5+random()*.5,.6+random()*.4,1.8);
+        for(let k=0;k<3;k++)pebble(3,w.x,y,w.z,Math.cos(a+k)*p*(.5+random()*.6)+vx*.5,4+random()*9*size,Math.sin(a+k)*p*(.5+random()*.6)+vz*.5);
+      }
+    }
+    swim=state.wade>.1;
     if(state.speed<7||body.airborne||state.material==="grass"){
       slip=0;trail.fill(0);
       if(state.material==="grass"&&!body.airborne&&state.speed>9){
         elapsed+=dt;
         if(elapsed>.05){elapsed=0;const w=body.wheels[head%2];
-          puff(off,w.x,w.y-.2+lift(w.x,w.z),w.z,vx*.2,vz*.2,.8,.24,.6,.8,1.5);
-          pebble(off,w.x,w.y+lift(w.x,w.z),w.z,vx*.3+(random()-.5)*4,2+random()*4,vz*.3+(random()-.5)*4);}
+          const tone=state.wade>0?3:off;
+          puff(tone,w.x,w.y-.2+lift(w.x,w.z),w.z,vx*.2,vz*.2,.8,.24,.6,.8,1.5);
+          pebble(tone,w.x,w.y+lift(w.x,w.z),w.z,vx*.3+(random()-.5)*4,2+random()*4,vz*.3+(random()-.5)*4);}
       }
       return;
     }

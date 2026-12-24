@@ -110,5 +110,11 @@ export function createLand(surface,theme){
   const base=(x,z)=>surface.sample(x,z,hit)?.y??0;
   const extra=(x,z)=>Math.max(relief(x,z),water(x,z)-base(x,z));
   const height=(x,z)=>base(x,z)+extra(x,z);
-  return {theme,flat,reach,lakes,water,clearance,beside,fieldAt,lakeAt,distance,nearestS,relief,extra,base,height,section:(x,z)=>sectionAt(nearestS(x,z))};
+  // Metres of open water over the lake bed. A frozen lake carries the car.
+  const depth=(x,z)=>{
+    if(theme.look.snow||lakeAt(x,z)<=0)return 0;
+    const level=lakeLevel;
+    return Math.max(0,level-base(x,z)-relief(x,z));
+  };
+  return {theme,flat,depth,reach,lakes,water,clearance,beside,fieldAt,lakeAt,distance,nearestS,relief,extra,base,height,section:(x,z)=>sectionAt(nearestS(x,z))};
 }

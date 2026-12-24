@@ -7,7 +7,7 @@ import { createRenderer } from "./renderer.mjs";
 import {TRACKS,trackById} from "./tracks.mjs";
 import {createCourse} from "./course.mjs";
 import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
-  addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,BOARD_SIZE} from "./race.mjs";
+  addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,FLOAT_SECONDS,BOARD_SIZE} from "./race.mjs";
 import {encodeReplay,decodeReplay,createPlayer} from "./replay.mjs";
 const $=id=>document.getElementById(id);
 const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
@@ -326,18 +326,24 @@ function start(renderer) {
     $("toast").classList.toggle("show",running&&!paused&&now<lapNoticeUntil);
     $("speed").textContent=String(Math.round(state.speed*3.6*SPEED_SCALE));
     const onRoad=state.material==="road"||state.bank>0;
-    $("surface").textContent=onRoad?state.ground.toUpperCase():state.material==="grass"&&built.theme.bank?"DEEP SNOW":state.material.toUpperCase();
-    $("surface").classList.toggle("offroad",!onRoad);
+    $("surface").textContent=state.wade>0?"WATER":onRoad?state.ground.toUpperCase():state.material==="grass"&&built.theme.bank?"DEEP SNOW":state.material.toUpperCase();
+    $("surface").classList.toggle("offroad",!onRoad||state.wade>0);
     const flying=body.airborne && body.tyreGap>.08;
     $("flight").hidden=!flying||paused||!running;
     if(flying)$("flight").textContent="AIR  "+body.airTime.toFixed(2)+" s   /   "+body.tyreGap.toFixed(1)+" m";
-    const message=state.material==="grass"?"Off course · Recover":course.name;
+    const message=state.afloat?`In the water · back on the road in ${Math.max(1,Math.ceil(FLOAT_SECONDS-state.afloat))}`:state.material==="grass"?"Off course · Recover":course.name;
     if($("message").textContent!==message)$("message").textContent=message;
     if(debug)telemetry.textContent=`Tyres ${body.contacts}/4 · body clearance ${body.bodyClearance?.toFixed(2)??"—"} m · vY ${body.vy.toFixed(2)} m/s · ${ms.toFixed(1)} ms`;
   }
 
   function advance(controls,now) {
+    const {rescues}=race;
     stepRace(surface,race,controls,innerHeight>innerWidth);
+    if(race.rescues!==rescues){
+      drive=race.drive;
+      $("toast").textContent=`Out of the water · +${RECOVERY_SECONDS}s`;
+      lapNoticeUntil=now+2400;
+    }
     renderer.advance(drive.state,drive.body,DT);
     if(race.best!==best){
       best=race.best;

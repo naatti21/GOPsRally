@@ -244,6 +244,9 @@ function bakeLight(){
 // --- Particles and tracks -----------------------------------------------------
 let onDeck=false;
 const lift=(x,z)=>onDeck||land.distance(x,z)<land.flat?0:land.extra(x,z);
+// A car in open water runs along the bed until it floats; ice carries it.
+const DRAFT=1.05;
+const sunk=(x,z)=>onDeck||land.theme.look.snow||land.distance(x,z)<land.flat?lift(x,z):Math.max(land.relief(x,z),land.water(x,z)-land.base(x,z)-DRAFT);
 dust=createDust(lift);
 const corners=gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -428,7 +431,12 @@ function render(state,body,mode="chase",now=performance.now()){
   cursor=1;stats.drawCalls=0;stats.vertices=0;stats.quality=ratio;
   onDeck=Boolean(state.deck);
   let up=0;
-  for(let i=0;i<4;i++)up+=lift(body.wheels[i].x,body.wheels[i].z)/4;
+  for(let i=0;i<4;i++)up+=sunk(body.wheels[i].x,body.wheels[i].z)/4;
+  // Afloat it lies level, rocks on the waves and settles deeper.
+  const swim=smooth(0,.7,state.afloat),sway=swim*(Math.sin(life.time*2.6)*.10-.22*smooth(1.2,2.5,state.afloat));
+  if(swim)up=up*(1-swim)+(land.water(state.x,state.z)-land.base(state.x,state.z)-DRAFT)*swim;
+  up+=sway;
+  let axles=0;for(const wheel of body.wheels)axles+=wheel.y/4;
   const y=body.y+up+Math.sin(life.time*61)*.010*clamp(state.speed/30,0,1)*(body.airborne?0:1);
   const place=surface.sample(state.x,state.z,below,body.y);
   heights.car=(place?.y??body.y)+up+1;heights.duck=duckAt(place?.s);
@@ -437,10 +445,10 @@ function render(state,body,mode="chase",now=performance.now()){
   const view=views.view;
   cull(view);
 
-  const pose=multiply(multiply(translate(state.x,y+(CAR_SCALE-1)*1.03,state.z),grow(yaw(state.theta))),multiply(roll(body.roll+life.lean),pitch(body.pitch+life.squat)));
+  const pose=multiply(multiply(translate(state.x,y+(CAR_SCALE-1)*1.03,state.z),grow(yaw(state.theta))),multiply(roll(body.roll*(1-swim)+life.lean+swim*Math.sin(life.time*2.1)*.06),pitch(body.pitch*(1-swim)+life.squat+swim*(.05+Math.sin(life.time*1.7+1)*.05))));
   for(let i=0;i<4;i++){
     const wheel=body.wheels[i],left=i%2===0,turn=state.theta+(i>1?life.steer:0)+(left?Math.PI:0);
-    wheelModels[i]=multiply(multiply(translate(state.x+(wheel.x-state.x)*CAR_SCALE,wheel.y+lift(wheel.x,wheel.z)+WHEEL_VISUAL*CAR_SCALE-TYRE_RADIUS,state.z+(wheel.z-state.z)*CAR_SCALE),grow(yaw(turn))),pitch(left?-life.spin:life.spin));
+    wheelModels[i]=multiply(multiply(translate(state.x+(wheel.x-state.x)*CAR_SCALE,(wheel.y+sunk(wheel.x,wheel.z))*(1-swim)+(axles+up)*swim+WHEEL_VISUAL*CAR_SCALE-TYRE_RADIUS,state.z+(wheel.z-state.z)*CAR_SCALE),grow(yaw(turn))),pitch(left?-life.spin:life.spin));
   }
   aimCarLight(state.x,y,state.z);
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);

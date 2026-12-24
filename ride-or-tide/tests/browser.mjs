@@ -40,4 +40,10 @@ for(const [w,h,touch] of [[360,640,true],[390,844,true],[800,360,true],[1280,720
   assert.ok(await page.evaluate(()=>{const m=document.querySelector("#menu");return m.scrollWidth<=innerWidth;}));
   assert.deepEqual(errors,[]);console.log(`ok ${w}x${h}`);await ctx.close();
 }
+{ // Teemu's phone, 2026-12-24: the app's viewer gave a flat blue screen, as a window without a size at load does.
+  const page=await browser.newPage({viewport:{width:390,height:700}});
+  await page.addInitScript(()=>{const t=Date.now();for(const k of ["innerWidth","innerHeight"]){const g=Object.getOwnPropertyDescriptor(window,k).get;Object.defineProperty(window,k,{get:()=>Date.now()-t<600?0:g.call(window)});}addEventListener("resize",e=>e.stopImmediatePropagation(),true);});
+  await page.goto(url);await page.waitForFunction(()=>window.__tide?.run.t>.1);
+  assert.ok(await page.evaluate(()=>{const c=document.querySelector("#view");return c.width>=190&&c.height>=340;}));console.log("ok no size at load");
+}
 await browser.close();

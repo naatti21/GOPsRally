@@ -101,7 +101,7 @@ function hud(s,dt){
   const t=Math.max(0,Math.ceil(s.time));put2("time",t?String(t):"Last trick");$("time").className=t<=10?"low":"";
   put2("actName",s.mode==="air"?"Wings":"Stall");
   const c=s.mult>0&&s.mode!=="wipe";$("combo").hidden=!c;
-  if(c){put2("chain",s.covered?`In the tube ${s.tube.toFixed(1)} s`:s.names.slice(-3).join(" + "));put2("cbase",Math.round(s.base).toLocaleString("en-US"));put2("cmult","×"+s.mult);$("fuse").firstElementChild.style.transform=`scaleX(${Math.max(0,Math.min(1,s.mode==="air"||s.covered?1:s.comboT/comboWindow(s.mult)))})`;}
+  if(c){put2("chain",s.covered?`In the tube ${s.tube.toFixed(1)} s`:s.names.slice(-3).join(" + ")||"Shells");put2("cbase",Math.round(s.base).toLocaleString("en-US"));put2("cmult","×"+s.mult);$("fuse").firstElementChild.style.transform=`scaleX(${Math.max(0,Math.min(1,s.mode==="air"||s.covered?1:s.comboT/comboWindow(s.mult)))})`;}
   hints(s,dt);
 }
 function events(s){
@@ -167,10 +167,16 @@ function camera(s,dt){
 }
 
 // ---- Loop with a resolution that follows the frame time ----
-let last=null,scale=1,acc=0,frames=0,settle=0,fps=0;
-const maxDpr=Math.min(2,window.devicePixelRatio||1);
-function size(){const w=innerWidth,h=innerHeight,cap=Math.min(1,Math.sqrt(2.6e6/(w*h*maxDpr*maxDpr)));const k=maxDpr*cap*scale;gfx.resize(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));}
-addEventListener("resize",size);size();
+let last=null,scale=1,acc=0,frames=0,settle=0,fps=0,sinceSize=0;
+// Measured from the canvas itself: an in-app viewer can report a zero-sized window at load
+// and never send a resize event, which would leave a single stretched pixel.
+const view=$("view");
+function size(){
+  const w=view.clientWidth,h=view.clientHeight;if(w<2||h<2)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1),k=dpr*Math.min(1,Math.sqrt(2.6e6/(w*h*dpr*dpr)))*scale;
+  gfx.resize(Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));
+}
+addEventListener("resize",size);if(window.ResizeObserver)new ResizeObserver(size).observe(view);size();
 function draw(s,dt){
   camera(s,dt);gfx.effects(dt,s);gfx.begin(s);
   if(!(s.safe>1.2&&Math.sin(s.t*40)>0))rider.draw(s,dt);
@@ -189,6 +195,7 @@ function tick(now){
   requestAnimationFrame(tick);if(gfx.gl.isContextLost())return;
   if(last===null){last=now;return;}
   const real=(now-last)/1000;last=now;if(screen==="paused")return;
+  if(view.width<2||view.height<2||++sinceSize>30){sinceSize=0;size();}
   const dt=Math.min(.05,real);
   if(real<.2){acc+=real;frames++;if(acc>.75){fps=frames/acc;settle++;
     // Drop quickly when slow, climb back rarely, so the picture does not pulse.

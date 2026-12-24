@@ -118,6 +118,58 @@ test("nothing solid stands on any road, and trees and houses really stop a car",
   assert(miss.speed===30&&miss.hit===0);
 });
 
+test("jumps land on straights: never less than 65 m to the next bend, either way",()=>{
+  for(const [id,reverse] of every.filter(([id])=>id!=="ridge")){
+    const surface=surfaceOf(id,reverse),race=createRace(surface);
+    let since=0,jumps=0;
+    for(let i=0;i<40000&&race.laps.length<2;i++){
+      stepRace(surface,race,raceButtons(surface,race.drive.state));
+      const {state,body}=race.drive;
+      if(body.airborne){since++;continue;}
+      if(since>24&&race.laps.length){
+        jumps++;
+        const {s}=surface.sample(state.x,state.z,{},state.y);
+        for(let d=0;d<65;d+=2)assert(Math.abs(surface.track.centerline((s+d)%surface.lap).curve)<.009,`${id} ${reverse}: lands at ${s.toFixed()}, bend after ${d} m`);
+      }
+      since=0;
+    }
+    assert.equal(jumps,surface.track.jumps.length);
+  }
+});
+
+test("real hills rise beside the new courses, and a car that leaves the road drives on them",()=>{
+  for(const id of ["rain","frost"]){
+    const {surface,land}=courseOf(id,false);
+    let steepSides=0,n=0;
+    for(let s=0;s<surface.lap;s+=20){
+      n++;
+      const at=surface.sampleRoad(s).y,rise=[-70,-55,55,70].map(lat=>{const p=land.beside(s,lat);return Math.abs(land.base(p.x,p.z)-at);});
+      if(Math.max(...rise)>10)steepSides++;
+    }
+    assert(steepSides/n>.5,`${id}: ${steepSides} of ${n}`);
+    for(let s=10;s<surface.lap;s+=130)for(const turn of [-1,1]){
+      const drive=createDrive(surface,{s,speed:25}),{state,body}=drive;
+      state.theta+=turn*1.1;state.vx=Math.sin(state.theta)*25;state.vz=Math.cos(state.theta)*25;
+      for(let i=0;i<600;i++){
+        stepDrive(surface,drive,{});
+        const ground=surface.sample(state.x,state.z,{},state.y).y;
+        assert(Number.isFinite(body.y)&&body.y-ground>-.6&&body.y-ground<15,`${id} ${s} ${turn}: ${(body.y-ground).toFixed(1)}`);
+      }
+    }
+  }
+});
+
+test("backing up, the car backs towards the pressed side; going forward nothing changes",()=>{
+  const surface=createSurface(courseTrack("ridge"));
+  for(const [key,side] of [["right",1],["left",-1]]){
+    const drive=createDrive(surface,{s:900,speed:0}),{state}=drive,theta=state.theta,x=state.x,z=state.z;
+    for(let i=0;i<150;i++)stepDrive(surface,drive,{brake:true,[key]:i>40});
+    const across=(state.x-x)*Math.cos(theta)-(state.z-z)*Math.sin(theta);
+    const turned=Math.atan2(Math.sin(state.theta-theta),Math.cos(state.theta-theta));
+    assert(across*side>.5&&turned*side<-.2,`${key}: moved ${across.toFixed(2)}, turned ${turned.toFixed(2)}`);
+  }
+});
+
 test("reverse is the same road: heights, ground and puddles mirror exactly",()=>{
   for(const {id} of TRACKS){
     const a=courseTrack(id),b=courseTrack(id,true);

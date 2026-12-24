@@ -20,13 +20,16 @@ export function stepHandling(state,input,dt,roadInfo,grip=1) {
   const fOldX=Math.sin(state.theta), fOldZ=Math.cos(state.theta);
   const oldSide=vx*fOldZ-vz*fOldX, oldForward=vx*fOldX+vz*fOldZ;
   const oldSlip=Math.atan2(oldSide,Math.max(3,Math.abs(oldForward)));
+  // Backing up at walking pace: the wheels point the same way, so the nose
+  // swings the other way and the car backs towards the pressed side.
+  const gear=oldForward<-.3&&speed<9&&Math.abs(oldSide)<-oldForward?-1:1;
   const correctiveYaw=tune.align*clamp(oldSlip,-.52,.52)*(1-.85*Math.abs(state.steer));
   const steerYaw=state.steer*(.96+.36*clamp(speed/25,0,1))
     *speedAuthority*clamp(speed/3,0,1)*(road?1:.82)*tune.yawGain;
   const capForce=road?tune.sideForce*tyre.side:OFFROAD_FORCE;
   const yawCap=road ? Math.min(tune.yawMax,.30+tune.yawReserve*tyre.yaw/Math.max(17,speed))
     : Math.min(1.9,.20+capForce/Math.max(17,speed));
-  const targetYaw=clamp(steerYaw+correctiveYaw,-yawCap,yawCap);
+  const targetYaw=clamp(gear*(steerYaw+correctiveYaw),-yawCap,yawCap);
   const countersteering=state.yawRate*state.steer<-.06;
   const yawResponse=speed<9?24:Math.abs(state.steer)<.05?7.2
     :countersteering?28:tune.yawResponse;

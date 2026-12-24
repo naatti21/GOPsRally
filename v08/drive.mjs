@@ -6,6 +6,7 @@ import { PLAIN, stepTyre } from "./ground.mjs";
 
 // Bridge rails: the car slides along them and loses a little speed.
 const RAIL=8.4;
+const HEADROOM=2, LAUNCH=7;
 // Snow banks line a winter road. They push the car back softly and slow it,
 // so a wide slide costs time but not the lap. A hard hit still goes through.
 const BANK_FROM=8.7, BANK_DEPTH=2.4, BANK_PUSH=36, BANK_DRAG=9;
@@ -29,6 +30,11 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
   road.theta=before?.theta??state.theta;
   road.bank=before?.bank??0; road.curve=before?.curve??0;
   road.grade=road.onRoad ? before.gx*Math.sin(road.theta)+before.gz*Math.cos(road.theta) : 0;
+  // Hillsides beside the road slow a climbing car down, more than the road does.
+  if (!road.onRoad && before && surface.terrain) {
+    road.theta=state.theta;
+    road.grade=1.6*(before.gx*Math.sin(state.theta)+before.gz*Math.cos(state.theta));
+  }
   if (road.onRoad && Math.abs(before.lateral)<ROAD_HALF*.7 && body.grip>0) state.safeS=before.s;
   const acrossFinish=finish.tangent;
   const pre=(state.x-finish.x)*acrossFinish[0]+(state.z-finish.z)*acrossFinish[2];
@@ -58,6 +64,16 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
   if(surface.solids)stepSolids(surface.solids,state,body);
   state.hit=Math.max(0,state.hit-dt*4);
   stepContact(surface,state,body,dt);
+  // Steep hillsides throw a car up, but not over the treetops.
+  if(surface.terrain&&!road.onRoad&&body.airborne)body.vy=Math.min(body.vy,LAUNCH);
+  if(surface.decks.length){
+    // The underside of a bridge stops a car thrown up from the hillside below.
+    const above=surface.sample(state.x,state.z,scratch,Infinity);
+    if(above?.deck&&body.y<above.y&&body.y>above.y-HEADROOM){
+      body.y=above.y-HEADROOM;
+      body.vy=Math.min(0,body.vy);
+    }
+  }
   state.y=body.y;
   state.lapTime+=dt;
   const after=surface.sample(state.x,state.z,scratch,state.y);

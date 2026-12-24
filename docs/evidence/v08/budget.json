@@ -1,65 +1,65 @@
 {
   "390": {
     "ridge": {
-      "buildMs": 667,
+      "buildMs": 829,
       "lapDriven": true,
       "verticesP50": 283961,
       "verticesMax": 547281,
       "drawCallsMax": 76,
-      "scriptMsP50": 0.3,
-      "scriptMsP95": 0.9,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 3,
       "glError": 0
     },
     "rain": {
-      "buildMs": 1050,
+      "buildMs": 1297,
       "lapDriven": true,
-      "verticesP50": 322718,
-      "verticesMax": 520817,
-      "drawCallsMax": 82,
+      "verticesP50": 332409,
+      "verticesMax": 507277,
+      "drawCallsMax": 84,
       "scriptMsP50": 0.3,
-      "scriptMsP95": 0.9,
+      "scriptMsP95": 2,
       "glError": 0
     },
     "frost": {
-      "buildMs": 788,
+      "buildMs": 1070,
       "lapDriven": true,
-      "verticesP50": 311817,
-      "verticesMax": 498309,
-      "drawCallsMax": 79,
+      "verticesP50": 303263,
+      "verticesMax": 513236,
+      "drawCallsMax": 78,
       "scriptMsP50": 0.3,
-      "scriptMsP95": 0.4,
+      "scriptMsP95": 0.6,
       "glError": 0
     }
   },
   "1280": {
     "ridge": {
-      "buildMs": 755,
+      "buildMs": 860,
       "lapDriven": true,
       "verticesP50": 447381,
       "verticesMax": 878088,
       "drawCallsMax": 95,
-      "scriptMsP50": 0.3,
-      "scriptMsP95": 5.2,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 5.3,
       "glError": 0
     },
     "rain": {
-      "buildMs": 1202,
+      "buildMs": 1725,
       "lapDriven": true,
-      "verticesP50": 590014,
-      "verticesMax": 871604,
-      "drawCallsMax": 111,
-      "scriptMsP50": 0.4,
-      "scriptMsP95": 1.4,
+      "verticesP50": 591389,
+      "verticesMax": 890757,
+      "drawCallsMax": 112,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 3.2,
       "glError": 0
     },
     "frost": {
-      "buildMs": 800,
+      "buildMs": 772,
       "lapDriven": true,
-      "verticesP50": 534325,
-      "verticesMax": 874582,
+      "verticesP50": 529133,
+      "verticesMax": 873351,
       "drawCallsMax": 102,
-      "scriptMsP50": 0.3,
-      "scriptMsP95": 0.4,
+      "scriptMsP50": 0.2,
+      "scriptMsP95": 0.5,
       "glError": 0
     }
   }

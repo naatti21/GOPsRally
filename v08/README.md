@@ -19,11 +19,12 @@ Kolme rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät lait
 
 - `circuit.mjs`, `rain.mjs`, `frost.mjs`: muoto, korkeudet ja pinnat. `tracks.mjs`: ratalista ja vastasuunta, joka peilaa saman radan. Uusintakoodissa on radan numero ja suunta (versio 3), joten numeroita ei saa vaihtaa.
 - `course.mjs` kokoaa radan, maaston ja esineet. Peli, uusinnat ja testit käyttävät samaa kokoonpanoa.
-- `terrain.mjs`: maaston korkeus teiden ympärillä. `surface.mjs`: sillat ovat toinen kerros, joka vastaa vain, kun kysyjän korkeus annetaan.
+- `terrain.mjs`: maaston korkeus teiden ympärillä sekä radan omat tunturit ja notkot (`landforms` ratatiedostossa: x, z, säde, metriä). Auto ajaa niillä oikeasti, ja jyrkkä rinne hidastaa. `surface.mjs`: sillat ovat toinen kerros, joka vastaa vain, kun kysyjän korkeus annetaan.
 - `solids.mjs`: puut, kivet, rakennukset, autot, kaiteet ja siltapilarit pysäyttävät auton. Merkit, nauhat, liput ja pensaat eivät. Yleisö väistää.
 - `themes.mjs`: valo, sää, maasto ja esineet. Kiinteän esineen siirto muuttaa ajoa, joten vanha uusinta ei enää toistu samana.
 - `bridges.mjs`, `camp.mjs`: sillat ja kaiteet, asuntoautot, teltat ja muu leiri.
-- Ajotapoja on yksi, 0.7:n CONTACT (`handling.mjs`).
+- Hypyt ovat vain pitkillä suorilla: testi vaatii vähintään 65 m alastulosta seuraavaan mutkaan kumpaankin suuntaan.
+- Ajotapoja on yksi, 0.7:n CONTACT (`handling.mjs`). Ero 0.7:ään: pakittaessa auto peruuttaa painetun napin suuntaan.
 - `renderer.mjs` rakentaa valitun radan samaan piirtopintaan (`load`) ja vapauttaa edellisen.
 - Vain CHASE-kamera.
 

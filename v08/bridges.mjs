@@ -99,8 +99,20 @@ export function buildBridges(surface,land,m,solids,rails=[]){
       last=[x,y,z];
     }
   }
-  // Nothing drives into the end of a deck from below.
-  for(const span of spans)for(const row of [span[0],span.at(-1)])for(let lateral=-10;lateral<=10;lateral+=2.5){
-    const [x,y,z]=at(row,lateral);solids.push({x,z,r:1.2,top:y-3,foot:-1e3});
+  // Nothing drives into the end of a deck from below, or in where the land
+  // rises too close under it.
+  for(const span of spans)for(const [i,row] of span.entries())for(let lateral=-10;(i%2===0||i===span.length-1)&&lateral<=10;lateral+=2.5){
+    const [x,y,z]=at(row,lateral);
+    if(i&&i<span.length-2&&y-land.base(x,z)>3.6)continue;
+    solids.push({x,z,r:1.2,top:y-1.4,foot:-1e3});
+  }
+  // The bank beside each end is steep as well: stop at its foot, not inside it.
+  for(const span of spans)for(const [row,step] of [[span[0],-1],[span.at(-1),1]]){
+    const bank=rows[(rows.indexOf(row)+step+rows.length)%rows.length];
+    for(let lateral=-22.5;lateral<=22.5;lateral+=2.5){
+      if(Math.abs(lateral)<12)continue;
+      const [x,,z]=at(row,lateral),y=surface.sampleRoad(bank.s,lateral).y;
+      if(y-land.base(x,z)>1.2)solids.push({x,z,r:1.2,top:y-1.4,foot:-1e3});
+    }
   }
 }

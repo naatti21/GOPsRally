@@ -397,7 +397,15 @@ void main(){
   float h=max(0.,d.y);
   vec3 c=skyAt(d);
   float cl=texture(uNoise,d.xz/(h+.16)*.045+uTime*.0006).a;
+  // Two ranges of hills stand on the horizon.
+  vec2 way=normalize(d.xz);
+  float far=.040+.15*texture(uNoise,way*.21).r+.030*texture(uNoise,way*.93+.4).g;
+  float mid=.012+.10*texture(uNoise,way*.29+.37).g+.022*texture(uNoise,way*1.7).r;
+  vec3 haze=mix(uFogNear,uFogFar,.35);
+  float hills=max(1.-smoothstep(far-.004,far+.004,d.y),0.);
   c=mix(c,uCloud.rgb,smoothstep(uCloud.a,uCloud.a+.26,cl)*smoothstep(.02,.22,h)*.6);
+  c=mix(c,mix(haze,uZenith,.40),hills*smoothstep(-.02,.05,d.y)*.75);
+  c=mix(c,mix(haze,uZenith*.62,.62),(1.-smoothstep(mid-.003,mid+.003,d.y))*smoothstep(-.03,.03,d.y)*.70);
   frag=vec4(finish(c,0.),1.);
 }`;
 

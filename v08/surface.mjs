@@ -11,7 +11,7 @@ export const LAP = 2 * STRAIGHT + 2 * Math.PI * RADIUS;
 export const FINISH_S = 34;
 const LIMIT = 8000;
 // How far below a deck something may be and still count as standing on it.
-const DECK_DEPTH = 2.4;
+const DECK_DEPTH = 1.2;
 const STEP = .8;
 const CELL = 16;
 const offsets = [-52,-38,-26,-18,-14,-12,-9.5,-3.6,0,3.6,9.5,12,14,18,26,38,52];

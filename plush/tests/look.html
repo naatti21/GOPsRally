@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><body style="margin:0"><script type=module>
+import * as THREE from '../vendor/three.module.min.js';
+import {Plush,setShells} from '../js/plush.js'; import {IDS} from '../js/toys.js';
+const q=new URLSearchParams(location.search), W=1400,H=900;
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color('#e9c9a2');const c=new THREE.PerspectiveCamera(+(q.get("fov")||28),W/H,.1,50);c.position.set(0,2.2,10.5);c.lookAt(+(q.get("x")||0),.95,0);
+s.add(new THREE.HemisphereLight('#fff2dd','#8a5a4a',1.6));const d=new THREE.DirectionalLight('#fff',2.6);d.position.set(3,6,5);d.castShadow=true;d.shadow.mapSize.set(2048,2048);d.shadow.camera.left=-6;d.shadow.camera.right=6;d.shadow.camera.top=6;d.shadow.camera.bottom=-6;d.shadow.bias=-.001;s.add(d);
+const f=new THREE.Mesh(new THREE.PlaneGeometry(40,40).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#d9a877'}));f.receiveShadow=true;s.add(f);
+IDS.forEach((k,i)=>{const t=new Plush(k,0,i%2?'#e8443a':'#18a999');t.group.position.set((i%4-1.5)*2.1,0,i<4?-1.6:1.2);t.group.rotation.y=+(q.get('ry')||.25);if(q.get('torn'))t.U.uTorn.value=+q.get('torn'),t.U.uSag.value=+q.get('torn');if(q.get('flip'))t.U.uFlip.value=1;s.add(t.group)});setShells(+(q.get('n')||12));
+r.render(s,c);window.done=1;
+</script>

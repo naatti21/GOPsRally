@@ -172,7 +172,7 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
 #board-status:empty{display:none}
 
 /* 0.8: course and direction. */
-.courses{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 8px}
+.courses{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:0 0 8px}
 .courses[hidden],.choice[hidden],#loading[hidden]{display:none}
 .courses button{min-height:52px;padding:6px 4px;background:#ffffff0d;color:#e8e2d2;border:1px solid #ffffff38;border-radius:4px;cursor:pointer}
 .courses b,.courses small{display:block}

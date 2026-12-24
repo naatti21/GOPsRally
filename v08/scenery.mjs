@@ -13,7 +13,9 @@ const FIRM={
   rock:[.95,.95],rockMoss:[.95,.95],stump:[.42,.5],bale:[1.0,1.3],logs:[1.5,2.4,2.4],pole:[.25,9],moose:[.8,2.4],cow:[.7,1.6],
   barn:[4.6,7,5],cottage:[3.3,5,2.6],villa:[3.5,6.5,2.7],shed:[1.9,3.5,1],van:[1.2,2.4,2],tent:[2.1,3],tentOrange:[2.1,3],
   camper:[1.3,3,2.2],caravan:[1.2,2.5,1.4],parked:[1.0,1.5,1.3],dome:[1.3,1.2],table:[.9,.8],snowman:[.6,2.2],turbine:[.9,30],
-  tower:[2.0,11],tractor:[1.1,2.5,1],arch:null
+  tower:[2.0,11],tractor:[1.1,2.5,1],
+  olive:[.40,4],cypress:[.45,9],umbrella:[.36,8],palm:[.30,6],limestone:[.95,1.1],stonehouse:[3.4,7,2.6],stonetower:[2.6,14],lighthouse:[4,16],
+  stonewall:[.5,1,1.3],sailboat:[1.2,6,2.4],searock:[4.2,7],salmonsnake:[2,8,1],arch:null
 };
 
 export function dressCourse(surface,land){
@@ -73,7 +75,7 @@ export function dressCourse(surface,land){
   for(const [from,to,side,rise] of theme.cuts??[]){
     if(rise>0)for(let s=from;s<=to;s+=5.5){
       const p=beside(s,side*(17.4+random()*1.6));
-      if(!blocked(p.x,p.z,1))solid(random()<.6?"rock":"rockMoss",p.x,p.z,2.2,{scale:2.1+random()*1.1,angle:random()*6.28,sink:.5});
+      if(!blocked(p.x,p.z,1))solid((theme.rocks??["rock","rockMoss"])[random()<.6?0:1],p.x,p.z,2.2,{scale:2.1+random()*1.1,angle:random()*6.28,sink:.5});
     }
     else rails.push([from,to,side]);
   }
@@ -101,14 +103,14 @@ export function dressCourse(surface,land){
     const p=beside(s,lat+random()*.8);
     if(!blocked(p.x,p.z,1.8)&&random()<.86)solid("parked",p.x,p.z,2,{angle:p.theta+Math.PI/2+(random()-.5)*.12});
   }
-  for(const [type,s,lat] of theme.things??[]){
-    const p=beside(s,lat);solid(type,p.x,p.z,type==="tower"?4:2.4,{angle:p.theta-Math.sign(lat)*Math.PI/2+(type==="turbine"?.5:0)});
+  for(const [type,s,lat,turn=0] of theme.things??[]){
+    const p=beside(s,lat);solid(type,p.x,p.z,type==="tower"?4:2.4,{angle:p.theta-Math.sign(lat)*Math.PI/2+(type==="turbine"?.5:turn)});
   }
   // Timber landings and one curious moose.
   for(const [s,lat,a] of theme.logs){
     const p=beside(s,lat);solid("logs",p.x,p.z,4.6,{angle:p.theta+Math.PI/2+(a-1.5)*.08});
   }
-  {const p=beside(...theme.moose);solid("moose",p.x,p.z,3,{angle:p.theta+1.9,scale:1.25});}
+  if(theme.moose){const p=beside(...theme.moose);solid("moose",p.x,p.z,3,{angle:p.theta+1.9,scale:1.25});}
   // --- Trackside furniture --------------------------------------------------
   const crowd=(s,lat,n,spread=5)=>{
     for(let i=0;i<n;i++){
@@ -154,7 +156,7 @@ export function dressCourse(surface,land){
   }
   // Fences along the pasture and the village, with gaps.
   for(const [s0,s1,lat] of theme.fences)
-    for(let s=s0;s<s1;s+=3.2){const p=beside(s,lat);if(!onLane(p.x,p.z,5)&&!blocked(p.x,p.z,1.2)){add("fence",p.x,p.z,{angle:p.theta+Math.PI/2});}}
+    for(let s=s0;s<s1;s+=3.2){const p=beside(s,lat);if(!onLane(p.x,p.z,5)&&!blocked(p.x,p.z,1.2)){add(theme.fence??"fence",p.x,p.z,{angle:p.theta+Math.PI/2});}}
   // --- Fields ---------------------------------------------------------------
   for(const f of theme.fields){
     const c=Math.cos(f.a),n=Math.sin(f.a),at=(u,v)=>[f.x+u*c+v*n,f.z-u*n+v*c];
@@ -205,7 +207,7 @@ export function dressCourse(surface,land){
     }
     if(random()<.05&&land.section(beside(s,side*20).x,beside(s,side*20).z)===theme.bigRocks){
       const p=beside(s,side*(21+random()*14));
-      if(land.clearance(p.x,p.z)>19)add("rock",p.x,p.z,{scale:2+random()*1.6,sink:.3});
+      if(land.clearance(p.x,p.z)>19)add(theme.rocks?.[0]??"rock",p.x,p.z,{scale:2+random()*1.6,sink:.3});
     }
   }
   for(let i=0;i<theme.reeds;i++){

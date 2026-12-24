@@ -149,4 +149,52 @@ const frost={
   bigRocks:"fell", grass:.16, reeds:1500,
   wires:[]
 };
-export const THEMES={ridge,rain,frost};
+const salmon={
+  look:{sun:[2.45,2.05,1.50],sky:[.36,.50,.74],ground:[.27,.24,.18],fogNear:[.50,.66,.80],fogFar:[.84,.86,.82],
+    zenith:[.13,.34,.68],glow:[.80,.62,.36],cloud:[1.0,.98,.94],cover:.52,snow:0,wet:0,dirt:[.42,.34,.24],sea:[.008,.115,.20],shoal:[.10,.36,.34],cliff:[1.75,1.62,1.36]},
+  sign:"SALMONSNAKE TAIL",
+  sections:[
+    {name:"shore",from:2860,to:230},{name:"olives",from:230,to:560},{name:"pines",from:560,to:1010},{name:"fell",from:1010,to:1500},
+    {name:"olives",from:1500,to:2080},{name:"shore",from:2080,to:2360},{name:"village",from:2360,to:2700},{name:"shore",from:2700,to:2860}
+  ],
+  soil:{
+    shore:[[150,138,88],[176,158,108]],village:[[164,148,106],[182,166,124]],olives:[[136,128,70],[164,146,88]],
+    pines:[[104,112,62],[136,130,78]],fell:[[158,146,112],[176,166,134]]
+  },
+  shore:[214,196,150], fields:[],
+  // The sea lies south and west of everything; "rough" keeps its long shore calm.
+  lakes:[{x:-40,z:-896,rx:1500,rz:592,level:0,rough:.10},{x:-436,z:-62,rx:150,rz:132,level:0,rough:.4},{x:-930,z:-190,rx:560,rz:760,level:0,rough:.16}],
+  lanes:[],
+  yards:[
+    ["stonehouse",{s:2395,lat:27},0,7,1.6],["stonehouse",{s:2412,lat:45},0,7,1.4],["stonetower",{s:2432,lat:31},0,4.5,1.57],["stonehouse",{s:2452,lat:49},0,7,1.7],
+    ["stonehouse",{s:2475,lat:29},0,7,1.4],["stonehouse",{s:2500,lat:46},0,7,.3],["stonehouse",{s:2522,lat:28},0,7,1.6],["stonehouse",{s:2548,lat:47},0,7,1.2],
+    ["stonehouse",{s:2570,lat:28},0,7,1.7],["stonehouse",{s:2612,lat:33},0,7,1.5],["stonehouse",{s:2640,lat:52},0,7,1.3],["stonehouse",{s:2655,lat:28},0,7,1.6],
+    ["stonehouse",{s:150,lat:29},0,7,1.4],["stonehouse",{s:205,lat:27},0,7,1.7],["stonehouse",{s:1310,lat:27},0,7,.3],["stonehouse",{s:1960,lat:27},0,7,1.5],
+    ["stonehouse",{s:2010,lat:-27},0,7,1.4]
+  ],
+  jetties:[],
+  logs:[], moose:null,
+  cuts:[[72,245,-1,-3],[430,560,1,13],[640,800,-1,16],[650,790,1,-9],[1040,1150,-1,-9],[1335,1470,-1,-8],[1345,1460,1,7],[1650,1750,1,-8],
+    [1905,2040,-1,-6],[2290,2440,-1,-3],[2625,2715,-1,-3],[2700,2810,1,17],[2795,2850,-1,-3]],
+  overpasses:[{s:470,kind:"foot"}],
+  camps:[[1090,27,4],[1720,-25,3],[2150,26,4],[1925,26,2]],
+  cars:[[1180,1215,-18.5],[2085,2120,18],[24,58,-18.5],[2350,2375,18]],
+  things:[["lighthouse",2540,-37],["salmonsnake",152,-58,-2.2],["sailboat",95,-88],["sailboat",2350,-60],["sailboat",2420,-82],["sailboat",2660,-64],["sailboat",2800,-84],["sailboat",2210,-88],
+    ["searock",2320,-52],["searock",2470,-88],["searock",2610,-72],["searock",2690,-50],["searock",2850,-60],["searock",190,-92],["searock",40,-98],["searock",2230,-60],
+    ["turbine",830,-74],["turbine",690,-70],["turbine",560,-68]],
+  crowds:[[24,64,-13.8,16],[110,146,13.8,14],[885,925,-13.8,22],[1225,1265,13.8,24],[1575,1610,-13.8,20],[1790,1830,13.8,22],[2470,2512,13.8,18],[2555,2590,13.8,16],[2872,2905,-13.8,18]],
+  banners:[["bannerA",176,13.6],["bannerB",184,13.6],["bannerB",1060,13.6],["bannerA",1068,13.6],["bannerA",1690,-13.6],["bannerB",1698,-13.6],
+    ["bannerB",2130,13.6],["bannerA",2138,13.6],["bannerA",2350,13.6],["bannerB",2680,13.6]],
+  fence:"stonewall",
+  fences:[[250,400,-16],[300,420,17],[1520,1580,17],[1900,2060,17],[2150,2280,-16.5],[2380,2470,17],[2520,2550,17],[2600,2690,17],[2475,2620,-15.5]],
+  woods:{
+    shore:[.16,["palm","cypress","olive","umbrella"]],village:[.20,["cypress","palm","olive"]],olives:[.42,["olive","olive","cypress","olive"]],
+    pines:[.72,["umbrella","umbrella","cypress","olive"]],fell:[.22,["umbrella","olive","cypress"]]
+  },
+  far:["umbrella","olive","cypress"],
+  rocks:["limestone","limestone"],
+  floor:{shore:["limestone","shrub","agave"],village:["agave","shrub","lavender"],olives:["shrub","lavender","limestone"],pines:["shrub","limestone","shrub"],fell:["limestone","limestone","lavender"]},
+  bigRocks:"fell", grass:.42, reeds:0,
+  wires:[]
+};
+export const THEMES={ridge,rain,frost,salmon};

@@ -1,12 +1,13 @@
 # GOPs Rally 0.8: radat ja pinnat
 
-Kolme rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät laitteelle, eikä peli ota yhteyttä palvelimeen. 0.7 ja sen Top-lista ovat ennallaan.
+Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät laitteelle, eikä peli ota yhteyttä palvelimeen. 0.7 ja sen Top-lista ovat ennallaan.
 
 | Rata | Pinnat | Pituus |
 |---|---|---|
 | Gravel Ridge | sora (0.7:n rata, sama numerolleen) | 2,2 km |
 | Rainy Hollow | asfaltti, sora, muta ja lätäköt; serpentiini ylös, maasilta alemman tien yli, harju ja syöksy mutamonttuun, nousua 59 m | 3,5 km |
 | Frost Lake | lumi, jäälaikut, lumipenkat ja jäärata järven yli; metsänousu, tunturi, silmukka joka ylittää itsensä, ratasilta tien yllä, nousua 49 m | 3,2 km |
+| Salmonsnake Tail | asfaltti ja sora, hiekkaa rantatiellä; maali merenrantasuoralla, nousu vuorelle, neulansilmien käärme alas, kylä ja kalliogalleria, nousua 51 m | 3,0 km |
 
 ## Pinnat
 
@@ -17,11 +18,12 @@ Kolme rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät lait
 
 ## Radat
 
-- `circuit.mjs`, `rain.mjs`, `frost.mjs`: muoto, korkeudet ja pinnat. `tracks.mjs`: ratalista ja vastasuunta, joka peilaa saman radan. Uusintakoodissa on radan numero ja suunta (versio 3), joten numeroita ei saa vaihtaa.
+- `circuit.mjs`, `rain.mjs`, `frost.mjs`, `salmon.mjs`: muoto, korkeudet ja pinnat. `tracks.mjs`: ratalista ja vastasuunta, joka peilaa saman radan. Uusintakoodissa on radan numero ja suunta (versio 3), joten numeroita ei saa vaihtaa.
 - `course.mjs` kokoaa radan, maaston ja esineet. Peli, uusinnat ja testit käyttävät samaa kokoonpanoa.
 - `terrain.mjs`: maaston korkeus teiden ympärillä sekä radan omat tunturit ja notkot (`landforms` ratatiedostossa: x, z, säde, metriä). Auto ajaa niillä oikeasti, ja jyrkkä rinne hidastaa. `surface.mjs`: sillat ovat toinen kerros, joka vastaa vain, kun kysyjän korkeus annetaan.
 - `solids.mjs`: puut, kivet, rakennukset, autot, kaiteet ja siltapilarit pysäyttävät auton. Merkit, nauhat, liput ja pensaat eivät. Yleisö väistää.
 - `themes.mjs`: valo, sää, maasto ja esineet. Kiinteän esineen siirto muuttaa ajoa, joten vanha uusinta ei enää toistu samana.
+- `coast.mjs`: Salmonsnake Tailin puut, kivitalot, majakka, veneet ja merikäärme. Rata on oma piirros: vuoristorannan tunnelma ja rytmi (nousu, lasku, tasainen ranta, maali viimeisen neulansilmän jälkeen) ovat innoituksena, mutta minkään muun pelin linjaa, nimiä, kuvia tai mittoja ei ole käytetty.
 - `bridges.mjs`, `camp.mjs`: sillat ja kaiteet, asuntoautot, teltat ja muu leiri.
 - Hypyt ovat vain pitkillä suorilla: testi vaatii vähintään 65 m alastulosta seuraavaan mutkaan kumpaankin suuntaan.
 - Ajotapoja on yksi, 0.7:n CONTACT (`handling.mjs`). Ero 0.7:ään: pakittaessa auto peruuttaa painetun napin suuntaan.

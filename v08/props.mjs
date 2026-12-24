@@ -2,6 +2,7 @@
 // Origin is on the ground; +z is the front of anything that faces somewhere.
 import {createMesh,mixColor} from "./mesh.mjs";
 import {camper,caravan,parked,dome,campfire,table,snowman,turbine,tower,tractor} from "./camp.mjs";
+import * as coast from "./coast.mjs";
 import {createRandom} from "./noise.mjs";
 const BARK=[.30,.21,.16],WOOD=[.52,.37,.24],WHITE=[.95,.91,.82],RED=[.55,.17,.13],ROOF=[.23,.22,.25],DARK=[.09,.10,.12];
 const byHeight=(low,high,y0,y1)=>(p)=>mixColor(low,high,Math.max(0,Math.min(1,(p[1]-y0)/(y1-y0))));
@@ -354,6 +355,20 @@ export function buildProps(){
     turbine:{mesh:turbine(),shadow:2},
     tower:{mesh:tower(),shadow:3.4},
     tractor:{mesh:tractor(),shadow:2.2},
-    stump:{mesh:stump(),shadow:.9}
+    stump:{mesh:stump(),shadow:.9},
+    olive:{mesh:coast.olive(91),low:coast.olive(91,0),shadow:2.4},
+    cypress:{mesh:coast.cypress(93),low:coast.cypress(93,5),shadow:1.4},
+    umbrella:{mesh:coast.umbrella(95),low:coast.umbrella(95,0),shadow:3.2},
+    palm:{mesh:coast.palm(97),low:coast.palm(97,6),shadow:2.2},
+    agave:{mesh:coast.agave(99),shadow:.8},
+    lavender:{mesh:coast.lavender(101),shadow:.9},
+    limestone:{mesh:coast.limestone(103),shadow:1.5},
+    stonehouse:{mesh:coast.stonehouse(),shadow:6},
+    stonetower:{mesh:coast.stonetower(),shadow:4},
+    lighthouse:{mesh:coast.lighthouse(),shadow:4},
+    stonewall:{mesh:coast.stonewall(),shadow:1},
+    sailboat:{mesh:coast.sailboat(),shadow:0},
+    searock:{mesh:coast.searock(105),shadow:0},
+    salmonsnake:{mesh:coast.salmonsnake(),shadow:0}
   };
 }

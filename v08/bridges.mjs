@@ -1,10 +1,12 @@
 // Bridges in world coordinates: decks that carry the course, and two that go
 // over it. They are drawn as one mesh and give their pillars to the solids.
+import {mixColor} from "./mesh.mjs";
+import {createRandom} from "./noise.mjs";
 const CONCRETE=[.60,.59,.57],EDGE=[.72,.71,.68],RAIL=[.93,.91,.86],STEEL=[.34,.40,.46],BRICK=[.47,.36,.31],WOOD=[.50,.36,.24];
 
 export function buildBridges(surface,land,m,solids,rails=[]){
   const both=(a,b,c,d)=>m.quad(a,b,c,d).quad(d,c,b,a);
-  const {rows}=surface, HALF=11.9;
+  const {rows,track}=surface, HALF=11.9;
   // --- Decks the course drives on -------------------------------------------
   const spans=[];
   rows.forEach((row,i)=>{
@@ -83,6 +85,41 @@ export function buildBridges(surface,land,m,solids,rails=[]){
     m.paint([1,.36,.08],"paint");car(15,[.90,.30,.08],3.0,[.92,.90,.86]);
     m.paint([.13,.19,.26],"glass");slab(u-3.2,u-1.4,11.6,12.5,-1.5,1.5);
   });
+  // A rock gallery: solid rock on the land side, pillars and daylight towards the sea.
+  if(track.roof){
+    const [from,to]=track.roof,inland=track.reverse?-1:1,random=createRandom(61),R=[.74,.69,.59],D=[.50,.46,.39];
+    const steps=Math.round((to-from)/4),ring=k=>{
+      const c=track.centerline(from+(to-from)*k/steps),y=surface.sampleRoad(from+(to-from)*k/steps,0).y;
+      return (u,h)=>[c.x+Math.cos(c.theta)*u*inland,y+h,c.z-Math.sin(c.theta)*u*inland];
+    };
+    // Where the outline of the rock runs, from the sea edge over the top to the hill.
+    const outline=()=>[[-14.2,8.1],[-14.8+random(),10.6+random()*1.2],[-9+random()*2,13+random()*1.6],[0,14+random()*2.2],[10,15.5+random()*2],[21,16+random()*2],[27,13]];
+    const inner=[[-14.2,8.1],[-9,8.5],[0,8.8],[9,8.4],[13.2,6.6],[13.6,-1]];
+    let P=ring(0),top=outline();
+    const cap=(Q,shape)=>{
+      m.paint(R);
+      for(let i=0;i<shape.length-1;i++){const a=Math.min(i,5),b=Math.min(i+1,4);both(Q(...inner[Math.min(a,4)]),Q(...shape[i]),Q(...shape[i+1]),Q(...inner[b]));}
+      both(Q(13.2,6.6),Q(27,13),Q(27,-2),Q(13.6,-1));
+      // Boulders break the straight edge of the mouth.
+      const boulder=(u,h,r)=>{const [x,y,z]=Q(u,h);m.paint(mixColor(D,[.86,.81,.71],.45+random()*.5)).blob(x,y,z,r*1.2,r,r*1.1,random,.30,0,1);};
+      for(const [u,h] of shape)boulder(u,h-.6,1.5+random()*.8);
+      for(const [u,h] of [[-12,10.9],[-5,11.4],[2,11.8],[9,11.4],[15.5,9],[16.2,5.4],[16.4,1.6],[-14.6,9]])boulder(u+random(),h,1.1+random()*.7);
+    };
+    cap(P,top);
+    for(let k=0;k<steps;k++){
+      const Q=ring(k+1),next=outline();
+      for(let i=0;i<top.length-1;i++){m.paint(mixColor(D,R,.45+random()*.55));both(P(...top[i]),Q(...next[i]),Q(...next[i+1]),P(...top[i+1]));}
+      for(let i=0;i<inner.length-1;i++){m.paint(D.map(c=>c*(.80+random()*.07)));both(P(...inner[i]),Q(...inner[i]),Q(...inner[i+1]),P(...inner[i+1]));}
+      if(k%2===0){
+        const [x,y,z]=P(-13.6,0);
+        m.paint(R).tube(x,y-2,z,1.25,y+8.4,.95,7);
+        solids.push({x,z,r:1.2,top:y+8,foot:-1e3});
+      }
+      const [x,y,z]=P(14.6,0);solids.push({x,z,r:2.2,top:y+8,foot:-1e3});
+      P=Q;top=next;
+    }
+    cap(P,top);
+  }
   // Steel guard rails along the drops.
   for(const [from,to,side] of rails){
     let last=null;

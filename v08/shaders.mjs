@@ -36,7 +36,7 @@ void main(){vW=aPos;vN=aNormal;vRoad=aRoad;vAway=distance(aPos,uEye);gl_Position
 
 export const groundFS=HEAD+LIGHT+CARSHADOW+WORLD+`
 in vec3 vW; in vec3 vN; in vec4 vRoad; in float vAway; out vec4 frag;
-uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec4 uDecks; // length, finish; bridges from, to
+uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec2 uRoof; uniform vec3 uSea,uShoal,uCliff; uniform vec4 uDecks; // length, finish; bridges from, to
 void main(){
   vec2 w=vW.xz;
   vec4 broad=texture(uNoise,w*.0071), mid=texture(uNoise,w*.041);
@@ -50,6 +50,8 @@ void main(){
   float along=vRoad.y;
   bool deck=abs(vRoad.x)<13.&&(along>uDecks.x&&along<uDecks.y||along>uDecks.z&&along<uDecks.w);
   if(deck)light=vec2(1);
+  // Under the rock gallery the light only comes in from the sides.
+  if(abs(vRoad.x)<14.)light*=1.-.72*smoothstep(uRoof.x-2.,uRoof.x+5.,along)*(1.-smoothstep(uRoof.y-5.,uRoof.y+2.,along));
   float cloud=mix(.62,1.,smoothstep(.30,.52,texture(uNoise,w*.0017+vec2(uTime*.0009,uTime*.0004)).a));
   float sun=light.r*cloud*carShade(vW,.004);
   vec3 n=normalize(vN);
@@ -68,7 +70,7 @@ void main(){
   albedo*=mix(.78+.44*grit.b,.93+.14*grit.b,snow);
   // Steep land is bare rock.
   float steep=1.-smoothstep(.66,.80,n.y+(fine.g-.5)*.16);
-  if(!deck)albedo=mix(albedo,mix(vec3(.16,.145,.135),vec3(.33,.30,.27),mid.r*.5+grit.b*.5)*(.75+.5*fine.r),steep*.85);
+  if(!deck)albedo=mix(albedo,mix(vec3(.16,.145,.135),vec3(.33,.30,.27),mid.r*.5+grit.b*.5)*uCliff*(.75+.5*fine.r),steep*.85);
   else albedo=vec3(.30,.29,.28)*(.8+.4*grit.b);
   float a=abs(vRoad.x);
   if(a<20.){
@@ -178,7 +180,7 @@ void main(){
     // Water: shallow amber to deep teal, sky sheen, drifting glints and a bright shoreline.
     vec2 q=w*.085+vec2(uTime*.013,uTime*.007), r=w*.21-vec2(uTime*.018,-uTime*.011);
     float wave=texture(uNoise,q).r-texture(uNoise,r).g;
-    vec3 deep=mix(vec3(.17,.19,.10),vec3(.012,.085,.115),smoothstep(.0,1.3,depth));
+    vec3 deep=mix(uShoal,uSea,smoothstep(.0,1.3,depth));
     vec3 rn=normalize(vec3(wave*.22,1.,wave*.30));
     float fres=.07+.75*pow(1.-max(0.,dot(eye,rn)),3.);
     vec3 refl=mix(mix(uFogNear,uFogFar,.4),uZenith,clamp(eye.y*1.1+wave*.5,0.,1.));

@@ -69,7 +69,7 @@ test("roads come close to each other only at a bridge, with room to drive under 
       assert(id!=="ridge",`${id}: roads meet at ${a.s.toFixed()} and ${b.s.toFixed()}`);
       if(d<6){crossings++;assert(a.deck!==b.deck&&Math.abs(a.height-b.height)>7,`${id}: ${Math.abs(a.height-b.height).toFixed(1)} m of clearance`);}
     }
-    assert.equal(crossings>0,id!=="ridge");
+    assert.equal(crossings>0,Boolean(surface.track.bridges));
   }
 });
 
@@ -265,7 +265,7 @@ test("replays carry the course and direction, and only that course reproduces th
   assert.deepEqual([replay.course,replay.reverse],["rain",true]);
   assert.equal(verifyReplay(surface,replay).ok,true);
   assert.equal(verifyReplay(surfaceOf("rain",false),replay).ok,false);
-  assert.equal(new Set(every.map(([id,reverse])=>boardId(id,reverse))).size,6);
+  assert.equal(new Set(every.map(([id,reverse])=>boardId(id,reverse))).size,every.length);
   const {encodeReplay:encodeOld}=await import("../../v07/replay.mjs");
   await assert.rejects(decodeReplay(await encodeOld({classic:false,name:"A",bestTicks:1,tape:[[0,2000]]})),/another game version/);
 });

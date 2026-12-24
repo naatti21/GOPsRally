@@ -288,6 +288,10 @@ function load(course){
     if(u.uWeather)gl.uniform2f(u.uWeather,look.snow,look.wet);
     if(u.uCloud)gl.uniform4f(u.uCloud,...look.cloud,look.cover);
     if(u.uLap)gl.uniform2f(u.uLap,surface.lap,surface.finish);
+    if(u.uRoof)gl.uniform2f(u.uRoof,...surface.track.roof??[-9,-9]);
+    if(u.uSea)gl.uniform3fv(u.uSea,look.sea??[.012,.085,.115]);
+    if(u.uCliff)gl.uniform3fv(u.uCliff,look.cliff??[1,1,1]);
+    if(u.uShoal)gl.uniform3fv(u.uShoal,look.shoal??[.17,.19,.10]);
     if(u.uDecks){const [a=[-9,-9],b=[-9,-9]]=surface.track.bridges??[];gl.uniform4f(u.uDecks,...a,...b);}
   }
   Object.assign(stats,{terrainTriangles:ground.triangles,batches:ground.parts.length,instances:props.reduce((n,p)=>n+(p.lod==="far"?0:p.total),0)});

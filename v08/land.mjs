@@ -37,7 +37,7 @@ export function createLand(surface,theme){
     for(const l of lakes){
       const dx=(x-l.x)/l.rx,dz=(z-l.z)/l.rz,r=Math.hypot(dx,dz);
       const wobble=.17*(noise(x*.045+7,z*.045)-.5)*2+.05*(noise(x*.16,z*.16)-.5)*2;
-      const inside=(1+wobble-r)*Math.min(l.rx,l.rz);
+      const inside=(1+wobble*(l.rough??1)-r)*Math.min(l.rx,l.rz);
       if(inside>best){best=inside;lakeLevel=l.level;}
     }
     return best;

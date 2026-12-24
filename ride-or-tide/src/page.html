@@ -1,0 +1,32 @@
+<canvas id="view" aria-label="Surfer on a breaking wave"></canvas>
+<div id="hud" hidden>
+  <div id="score"><b id="points">0</b><span id="time">75</span></div>
+  <div id="combo" hidden><div id="chain"></div><div id="sum"><b id="cbase"></b><i id="cmult"></i></div><div id="fuse"><u></u></div></div>
+  <div id="pop" aria-live="polite"></div>
+  <div id="hint"></div>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+</div>
+<div id="pads" hidden>
+  <button id="left" class="pad"><svg viewBox="0 0 48 48"><path d="M30 8 12 24l18 16"/></svg><span>Climb</span></button>
+  <button id="act" class="pad"><b id="actName">Stall</b></button>
+  <button id="right" class="pad"><svg viewBox="0 0 48 48"><path d="m18 8 18 16-18 16"/></svg><span>Drop</span></button>
+</div>
+<main id="menu">
+  <h1>Ride<br>or Tide</h1>
+  <p id="tag">75 seconds. One wave. Wings included.</p>
+  <div id="spots" role="radiogroup" aria-label="Spot"></div>
+  <div class="row"><button id="go">Paddle out</button><button id="sound" class="side"></button></div>
+  <details><summary>How to ride</summary><ul>
+    <li><b>Left</b> climbs the wave, <b>right</b> drops down it. Dropping gives speed.</li>
+    <li>Climb fast over the lip to fly. Left and right spin, a <b>tap</b> flips, <b>holding</b> opens your wings.</li>
+    <li>On the water, <b>hold Stall</b> to slow down and let the wave close over you. The deeper you sit, the more it pays.</li>
+    <li>Link tricks before the fuse burns out. A wipeout costs you the multiplier.</li>
+    <li>Keyboard: arrows or A and D, space, P for pause, M for sound.</li></ul></details>
+</main>
+<section id="paused" class="sheet" hidden><h2>Paused</h2><div class="row"><button id="resume">Back to the wave</button><button id="quit" class="side">Leave</button></div></section>
+<section id="result" class="sheet" hidden>
+  <h2 id="verdict"></h2><div id="total"></div><div id="record"></div>
+  <div id="judges"></div><ul id="goals"></ul><p id="stats"></p>
+  <div class="row"><button id="again">Go again</button><button id="back" class="side">Spots</button></div>
+</section>
+<div id="fail" hidden><p>This game needs WebGL 2. Try a current version of Chrome, Firefox or Safari.</p></div>

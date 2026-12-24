@@ -10,6 +10,10 @@ import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveB
   addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,FLOAT_SECONDS} from "./race.mjs";
 import {encodeReplay,decodeReplay,createPlayer} from "./replay.mjs";
 import {TOP,loadBoard,loadRun,sameName,sendRun,sendWaiting,sharedBoard} from "./community.mjs";
+import {createGhost,createTrace,lapFromReplay} from "./ghost.mjs";
+import {writeNotes,notesAhead} from "./notes.mjs";
+import {MEDALS,TARGETS,medalFor} from "./medals.mjs";
+import {CARS,carById} from "./cars.mjs";
 import {drawBanner} from "./banner.mjs";
 
 export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v08/";
@@ -17,7 +21,7 @@ const $=id=>document.getElementById(id);
 const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
 const read=key=>{ try { return localStorage.getItem(key); } catch { return null; } };
 const write=(key,value)=>{ try { localStorage.setItem(key,value); } catch { /* No storage. */ } };
-const COURSE_KEY="gops.rally08.course", WAY_KEY="gops.rally08.reverse", NICK_KEY="gops.rally08.nick";
+const COURSE_KEY="gops.rally08.course", WAY_KEY="gops.rally08.reverse", NICK_KEY="gops.rally08.nick", CAR_KEY="gops.rally08.car";
 // Let the loading card paint before the landscape is built in one go.
 await new Promise(resolve=>setTimeout(resolve,40));
 const renderer=createRenderer($("scene3d"));
@@ -40,20 +44,142 @@ function start(renderer) {
   telemetry.hidden=!debug;
   const board=()=>boardId(course.id,reverse);
   let best=readBest(store,board());
-  let race=createRace(surface,best), drive=race.drive;
+  let car=carById(params.get("car")??read(CAR_KEY));
+  let opening=false;
+  let race=createRace(surface,best,car.id), drive=race.drive;
   const entry=$("entry"), nick=$("nick");
   let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
   let notice="", showAll=false, offline=false, bannerJob=null, shareFile=null, shareText="", watchShared=null, watchChallenge=null;
   nick.value=cleanName(read(NICK_KEY));
   nick.addEventListener("input",()=>{const v=cleanName(nick.value);if(v!==nick.value)nick.value=v;});
   function showRecords(){
-    highlight=-1;best=readBest(store,board());race.best=best;
+    highlight=-1;best=readBest(store,board());race.best=best;showMedals();
     renderBoard();refreshBoard();lastHud=-Infinity;
+    notes=writeNotes(surface);spoken=null;callGhost();
+  }
+  // --- Options: each button steps through its choices ---------------------------
+  const GHOSTS=[["best","MY BEST"],["leader","LEADER"],["off","OFF"]], READERS=[["notes","NOTES"],["voice","VOICE"],["off","OFF"]];
+  function option(id,key,choices,changed){
+    const button=$(id);
+    let at=Math.max(0,choices.findIndex(([value])=>value===read(key)));
+    const show=()=>{button.lastElementChild.textContent=choices[at][1];};
+    button.addEventListener("click",()=>{at=(at+1)%choices.length;write(key,choices[at][0]);show();changed();});
+    show();
+    return {get value(){return choices[at][0];},note(text){button.lastElementChild.textContent=text??choices[at][1];}};
+  }
+  const ghostOption=option("ghost","gops.rally08.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally08.codriver",READERS,()=>{});
+  const daytime=option("daytime","gops.rally08.time",[["day","DAY"],["night","NIGHT"]],()=>renderer.setNight(daytime.value==="night"));
+  renderer.setNight((params.get("time")??daytime.value)==="night");
+  // --- The car and the medals ---------------------------------------------------------
+  function takeCar(next){
+    car=next;renderer.setCar(car.id);
+    $("car").lastElementChild.textContent=car.name;
+  }
+  takeCar(car);
+  $("car").addEventListener("click",()=>{
+    if(running||opening)return;
+    takeCar(CARS[(CARS.indexOf(car)+1)%CARS.length]);write(CAR_KEY,car.id);
+    // The menu shows the car standing at the start; a finished run stays as it is.
+    if(!race.finished){race=createRace(surface,best,car.id);drive=race.drive;renderer.advance(drive.state,drive.body,0);}
+    // The list makes room, so the car is in sight while choosing.
+    $("board-wrap").classList.toggle("away",!race.finished);
+    showSpecs();
+    $("control-hint").textContent=`${car.name} · ${car.type} · ${car.about}`;$("control-hint").hidden=false;
+  });
+  function showSpecs(on=true){
+    const names=["SPEED","CORNERS","SLIPPERY"];
+    $("specs").hidden=!on;$("medals").hidden=on;
+    $("specs").setAttribute("aria-label",names.map((name,i)=>`${name.toLowerCase()} ${car.bars[i]} of 5`).join(", "));
+    $("specs").replaceChildren(...names.map((name,i)=>{
+      const box=document.createElement("span"),bar=document.createElement("i");
+      bar.style.setProperty("--full",car.bars[i]*20+"%");box.append(name,bar);return box;
+    }));
+  }
+  const METAL=["#c98452","#c9d3e0","#ffc93c"];
+  function showMedals(){
+    const won=medalFor(course.id,best);
+    $("medals").setAttribute("aria-label",`Medal times: ${MEDALS.map((name,i)=>`${name} ${clock(TARGETS[course.id][i])}${i<won?", won":""}`).join("; ")}`);
+    $("medals").replaceChildren(...MEDALS.map((name,i)=>{
+      const box=document.createElement("span"),dot=document.createElement("i");
+      box.style.setProperty("--metal",METAL[i]);if(i<won)box.className="won";
+      box.append(dot,clock(TARGETS[course.id][i]).slice(1));
+      return box;
+    }));
+  }
+  // The medal a finished session brought, if it is better than the one before.
+  function reward(before){
+    const won=medalFor(course.id,best);
+    return won>before?` ${MEDALS[won-1][0].toUpperCase()+MEDALS[won-1].slice(1)} medal!`:"";
+  }
+  // --- The ghost car --------------------------------------------------------------
+  const ghost=createGhost(), trace=createTrace();
+  let ghostCall=0, ghostCode="";
+  // Finds the lap to race against and prepares it while the menu is open.
+  async function callGhost(){
+    const call=++ghostCall, wanted=ghostOption.value, list=board(), here=()=>call===ghostCall&&list===board();
+    let code=null, name="";
+    try {
+      if(wanted==="best"){const own=readBoard(store,list).find(row=>row.code);code=own?.code;name="your best";}
+      else if(wanted==="leader"){
+        const first=(sharedBoard(list)??await loadBoard(list)).runs[0];
+        if(!here())return;
+        if(first){const run=await loadRun(first.id);code=run.code;name=run.name;}
+      }
+      if(!here())return;
+      if(!code){ghost.set(null);ghostCode="";ghostOption.note(wanted==="off"?null:"NONE YET");return;}
+      if(code===ghostCode){ghost.rename(name);ghostOption.note();return;}
+      ghost.set(null);ghostCode="";ghostOption.note("LOADING…");
+      const lap=await lapFromReplay(surface,await decodeReplay(code),here);
+      if(!here())return;
+      if(!lap){ghostOption.note("NONE YET");return;}
+      ghost.set(lap,name);ghostCode=code;ghostOption.note();
+    } catch { if(here()){ghost.set(null);ghostCode="";ghostOption.note("OUT OF REACH");} }
+  }
+  // A better lap than the ghost's becomes the ghost at once.
+  function traceLap(){
+    const lap=trace.follow(race);
+    if(lap){
+      if(!watching&&ghostOption.value==="best"&&(!ghost.ticks||lap.ticks<ghost.ticks)){ghost.set(lap,"your best");ghostCode="";ghostCall++;}
+      ghost.restart();
+    }
+  }
+  // --- The co-driver ------------------------------------------------------------------
+  let notes=writeNotes(surface), spoken=null, shownNotes="";
+  const nextNotes=[];
+  const ARROWS={1:"M12 44V20a10 10 0 0 1 20 0V34M24 27l8 8 8-8",2:"M14 44V24a8 8 0 0 1 8-8H38M30 8l9 8-9 8",3:"M14 44V32L34 14M20 12H36V28",4:"M16 44V30L31 13M18 13H32V27",
+    5:"M19 44V28L29 11M18 14l12-5 4 12",6:"M22 44V26L27 9M17 16L27 7l8 11",jump:"M6 38Q22 34 26 18M36 38H44M18 20l9-6 7 9",bridge:"M4 30Q24 10 44 30M4 38H44M14 24V38M34 24V38",
+    tunnel:"M8 42V26a16 16 0 0 1 32 0V42M17 42V28a7 7 0 0 1 14 0V42",ground:"M4 18q7-8 13 0t13 0 13 0M4 32q7-8 13 0t13 0 13 0"};
+  function card(note){
+    const box=document.createElement("div"),svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path"),
+      head=document.createElement("b"),tail=document.createElement("small");
+    box.className="note"+(note.turn&&note.grade<3?" tight":note.grade>4?" flat":"");
+    svg.setAttribute("viewBox","0 0 48 48");path.setAttribute("d",ARROWS[note.icon??note.grade]);
+    if(note.turn<0)path.setAttribute("transform","matrix(-1 0 0 1 48 0)");
+    svg.append(path);box.append(svg);
+    if(note.turn){head.textContent=note.grade;box.append(head);}
+    if(note.word||note.more){tail.textContent=note.word??note.more;box.append(tail);}
+    return box;
+  }
+  function readNotes(s){
+    const {state}=drive;
+    if(reader.value==="off"||s==null||!running||paused)nextNotes.length=0;
+    else notesAhead(notes,s,surface.lap,Math.max(55,state.speed*3.4+18),nextNotes);
+    const look=nextNotes.slice(0,2).map(note=>note.s).join();
+    if(look!==shownNotes){shownNotes=look;$("notes").replaceChildren(...nextNotes.slice(0,2).map(card));}
+    const next=nextNotes[0];
+    if(next&&next!==spoken&&reader.value==="voice"&&sound.on&&countdown<=0&&state.speed>6){
+      spoken=next;
+      try {
+        const words=new SpeechSynthesisUtterance(next.say);
+        words.lang="en-GB";words.rate=1.35;words.volume=1;
+        speechSynthesis.cancel();speechSynthesis.speak(words);
+      } catch { /* No voice on this device. */ }
+    }
   }
   // Everyone's list when the server answers, otherwise this phone's own.
   function renderBoard(){
     const shared=sharedBoard(board()), own=cleanName(nick.value).trim();
-    const list=shared?shared.runs.map(run=>({name:run.name,time:run.ticks*DT,id:run.id})):readBoard(store,board());
+    const list=shared?shared.runs.map(run=>({name:run.name,time:run.ticks*DT,id:run.id,car:run.car})):readBoard(store,board());
     const size=shared&&showAll?list.length:TOP;
     $("board-title").textContent=`TOP ${shared&&showAll?20:TOP} · ${course.name.toUpperCase()}${reverse?" · REVERSE":""}`;
     $("board-status").textContent=notice||(shared?`Everyone · ${drivers(shared.drivers)}`
@@ -70,7 +196,12 @@ function start(renderer) {
       time.textContent=row?clock(row.time):"--:--.--";
       if(!row)li.className="empty";
       else if(shared?own&&sameName(row.name,own):i===highlight&&pending===null)li.className="mine";
-      li.append(rank,name,time);
+      li.append(rank,name);
+      if(row){
+        const kind=document.createElement("small");
+        kind.textContent=carById(row.car).name;li.append(kind);
+      }
+      li.append(time);
       if(row?.code||row?.id){
         const play=document.createElement("button");
         play.type="button";play.textContent="▶";
@@ -166,12 +297,13 @@ function start(renderer) {
     const shown=screen;
     const name=cleanName(nick.value).trim()||"???";
     write(NICK_KEY,name==="???"?"":name);
-    if(leaving){addToBoard(store,run.board,name,run.time);return;}
+    if(leaving){addToBoard(store,run.board,name,run.time,Date.now(),null,run.car);return;}
     encodeReplay({...run,name,bestTicks:run.ticks}).catch(()=>null).then(code=>{
-      const rank=addToBoard(store,run.board,name,run.time,Date.now(),code).rank;
+      const rank=addToBoard(store,run.board,name,run.time,Date.now(),code,run.car).rank;
       // A later run or another course may already be on screen: then only the list changes.
       if(shown===screen&&run.board===board())highlight=rank;
       if(!code){renderBoard();return;}
+      if(run.board===board()&&ghostOption.value==="best"&&!ghost.ticks)callGhost();
       return publish({board:run.board,name,ticks:run.ticks,code},shown);
     });
   }
@@ -216,9 +348,9 @@ function start(renderer) {
     if(replay.course!==course.id||replay.reverse!==reverse)return;
     commitEntry();clearTimeout(endTimer);
     watching=createPlayer(surface,replay);
-    race=watching.race;drive=race.drive;renderer.advance(drive.state,drive.body,0);
+    race=watching.race;drive=race.drive;renderer.setCar(replay.car);renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();
     running=true;paused=false;countdown=0;accumulator=0;lastLap=0;
-    $("replay-label").textContent="REPLAY · "+name;
+    $("replay-label").textContent=`REPLAY · ${name} · ${carById(replay.car).name}`;
     $("replay-bar").hidden=false;
     document.documentElement.classList.add("watching");
     logo.classList.add("hidden");clearInput();
@@ -228,7 +360,7 @@ function start(renderer) {
     watching=null;running=false;
     $("replay-bar").hidden=true;
     document.documentElement.classList.remove("watching");
-    race=createRace(surface,best);drive=race.drive;
+    race=createRace(surface,best,car.id);drive=race.drive;renderer.setCar(car.id);
     showMenu();
     logo.classList.remove("hidden");
   }
@@ -238,6 +370,8 @@ function start(renderer) {
   });
   $("replay-stop").addEventListener("click",stopWatching);
   function showMenu(){
+    $("board-wrap").classList.remove("away");
+    showSpecs(false);
     setPanel(course.name,`${course.about} · ${(surface.lap/1000).toFixed(1)} km · best of up to ${RACE_LAPS} laps`,"START RACE");
     title.replaceChildren(course.words[0]+" ",Object.assign(document.createElement("em"),{textContent:course.words[1]}));
   }
@@ -252,7 +386,6 @@ function start(renderer) {
   });
   $("courses").append(...chips);
   ways.forEach((button,i)=>button.addEventListener("click",()=>openCourse(course,i===1)));
-  let opening=false;
   async function openCourse(entry,way){
     if(opening||running||entry===course&&way===reverse)return;
     opening=true;commitEntry();screen++;notice="";hideShare();
@@ -264,7 +397,7 @@ function start(renderer) {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     built=createCourse(course.id,reverse);surface=built.surface;
     renderer.load(built);
-    race=createRace(surface,null);drive=race.drive;
+    race=createRace(surface,null,car.id);drive=race.drive;
     renderer.advance(drive.state,drive.body,0);
     drawMap();showRecords();showMenu();
     $("loading").hidden=true;opening=false;
@@ -276,7 +409,7 @@ function start(renderer) {
     $("brand-course").textContent=name+(reverse?" · REVERSE":"");$("map-name").textContent=name;
   }
   const title=$("panel-title"), copy=$("panel-copy"), restart=$("restart");
-  let lastLap=0, goUntil=0, lapNoticeUntil=0;
+  let startMedal=0, lastLap=0, goUntil=0, lapNoticeUntil=0;
   let manualSimulation=false;
   let running=false,paused=false,countdown=0,last=performance.now(),accumulator=0;
   let lastHud=-Infinity,lastMap=-Infinity;
@@ -363,7 +496,7 @@ function start(renderer) {
     startButton.replaceChildren(button,Object.assign(document.createElement("span"),{textContent:"→"}));
     restart.hidden=!showRestart;
     $("end").hidden=!showRestart||!race.laps.length;
-    for(const id of ["courses","directions"])$(id).hidden=showRestart;
+    for(const id of ["courses","directions","options","medals"])$(id).hidden=showRestart;
     $("control-hint").hidden=showRestart||Boolean(race.finished);
     // Short landscape screens show the board only after a run.
     $("board-wrap").classList.toggle("on-menu",!race.finished);
@@ -374,7 +507,9 @@ function start(renderer) {
   function startRace(){
     if(opening)return;
     commitEntry();screen++;highlight=-1;notice="";hideShare();
-    race=createRace(surface,best);drive=race.drive;renderer.advance(drive.state,drive.body,0);
+    race=createRace(surface,best,car.id);drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();spoken=null;startMedal=medalFor(course.id,best);
+    $("board-wrap").classList.remove("away");
+    showSpecs(false);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
     $("pause").textContent="PAUSE";
@@ -390,13 +525,14 @@ function start(renderer) {
       startButton.focus({preventScroll:true});
       return;
     }
+    const news=reward(startMedal);showMedals();
     const time=lap.seconds, rank=boardRank(readBoard(store,board()),time);
-    pending={board:board(),course:course.id,reverse,time,ticks:lap.ticks,tape:tapeUntil(race.tape,lap.end)};
+    pending={board:board(),course:course.id,reverse,car:race.car,time,ticks:lap.ticks,tape:tapeUntil(race.tape,lap.end)};
     highlight=rank;
     entry.hidden=false;
     $("entry-label").textContent=rank===0?"Your fastest yet! Nickname for the Top list":"Your nickname for the Top list";
     const laps=race.laps.length>1?" · "+race.laps.map(clock).join(" · "):"";
-    setPanel(time<=best?"New record!":"Session complete",`Best lap ${clock(time)} (lap ${lap.lap} of ${race.laps.length})${laps}`,"RACE AGAIN");
+    setPanel(time<=best?"New record!":"Session complete",`Best lap ${clock(time)} (lap ${lap.lap} of ${race.laps.length})${laps}.${news}`,"RACE AGAIN");
     logo.classList.remove("hidden");
     clearInput();
     startButton.focus({preventScroll:true});
@@ -440,6 +576,14 @@ function start(renderer) {
     }
     if(now-lastHud<90)return;
     lastHud=now;
+    const gap=running&&!watching&&!race.finished?ghost.gap(race.progress,race.lapTicks):null;
+    $("gap").hidden=gap===null;
+    if(gap!==null){
+      const text=`${gap>0?"+":"−"}${Math.abs(gap*DT).toFixed(2)}`;
+      if($("gap").textContent!==text)$("gap").textContent=text;
+      $("gap").className=gap>0?"behind":"ahead";
+    }
+    readNotes(race.lastS);
     $("time").textContent=clock(race.finished?race.laps.at(-1):race.lapTicks*DT);
     $("best").textContent=clock(best);
     $("lap").textContent=`${Math.min(race.laps.length+(race.finished?0:1),RACE_LAPS)}/${RACE_LAPS}`;
@@ -469,6 +613,8 @@ function start(renderer) {
       best=race.best;
       saveBest(store,best,board());
     }
+    traceLap();
+    if(race.laps.length!==lastLap)renderer.celebrate();
     if(race.finished){completeRace();return;}
     if(race.laps.length!==lastLap){
       lastLap=race.laps.length;
@@ -477,6 +623,7 @@ function start(renderer) {
     }
   }
 
+  const around={cheer:0,rain:false,heli:null};
   function tick(now){
     const ms=Math.max(0,now-last);last=now;
     if(frame>0){intervals[(frame-1)%intervals.length]=ms;maxFrame=Math.max(maxFrame,ms);}
@@ -512,7 +659,12 @@ function start(renderer) {
       }
     }
     if(running&&!paused&&!manualSimulation)renderer.sampleFrame(ms);
-    sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip);
+    around.cheer=renderer.alive.cheer;around.rain=built.theme.look.air==="rain";
+    const {heli}=renderer.alive;
+    around.heli=heli?Math.hypot(heli.x-drive.state.x,heli.z-drive.state.z):null;
+    sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip,around,input.brake&&!watching);
+    for(const name of renderer.wreck.events.splice(0).slice(0,3))sound.play(name);
+    renderer.setGhost(running&&!watching&&countdown<=0?ghost.pose(race.lapTicks):null);
     const menu=!running&&!logo.classList.contains("hidden");
     document.documentElement.classList.toggle("menu",menu);
     if(bannerJob){renderer.render(drive.state,drive.body,"chase");finishBanner();}
@@ -520,14 +672,14 @@ function start(renderer) {
     hud(now,ms);
     requestAnimationFrame(tick);
   }
-  markCourse();drawMap();$("board-wrap").classList.add("on-menu");showMenu();
-  openLink();
+  markCourse();showMedals();drawMap();$("board-wrap").classList.add("on-menu");showMenu();
+  callGhost();openLink();
   sendWaiting().then(sent=>refreshBoard(sent>0));
   requestAnimationFrame(tick);
 
   if(qa)window.roadlabQA={
     reset(options){
-      race=createRace(surface,best);drive=race.drive=createDrive(surface,options);lastLap=0;
+      race=createRace(surface,best);drive=race.drive=createDrive(surface,{car:car.id,...options});lastLap=0;renderer.tidy();
       running=false;paused=false;countdown=0;
       logo.classList.add("hidden");clearInput();lastHud=lastMap=-Infinity;},
     hold(){manualSimulation=true;},
@@ -539,7 +691,7 @@ function start(renderer) {
       }
       lastHud=lastMap=-Infinity;
     },
-    get surface(){return surface;},
+    get surface(){return surface;},alive:renderer.alive,ghost,
     raceInfo(){return {laps:[...race.laps],progress:race.progress,finished:race.finished,lapTicks:race.lapTicks};},
     snapshot(){return {state:{...drive.state},body:structuredClone(drive.body),camera:{...drive.camera},mode:"fixed",debug};},
     clearTiming(){frame=0;maxFrame=0;},

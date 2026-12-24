@@ -13,12 +13,12 @@ try{
   page.setDefaultTimeout(30000);
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
-  await page.goto(url+"?qa=1");
+  await page.goto(url+"?qa=1&quality=7");
   await page.waitForFunction(()=>window.roadlabQA);
   const shot=label=>page.screenshot({path:out+"/"+label+width+".png",scale:"css"});
   await shot("menu");
   // Every choice in the menu fits a thumb, and START RACE is on screen without scrolling.
-  for(const id of ["course-ridge","course-rain","course-frost","course-salmon","forward","reverse","start"]){
+  for(const id of ["course-ridge","course-rain","course-frost","course-salmon","forward","reverse","ghost","codriver","daytime","car","start"]){
    const b=await page.locator("#"+id).boundingBox();
    assert(b&&b.height>=44&&b.x>=0&&b.y>=0&&b.x+b.width<=width+.1&&b.y+b.height<=height+.1,"menu "+id);
   }

@@ -1,7 +1,7 @@
 // Low-poly prop library. Every shape is original and generated in code.
 // Origin is on the ground; +z is the front of anything that faces somewhere.
 import {createMesh,mixColor} from "./mesh.mjs";
-import {camper,caravan,parked,dome,campfire,table,snowman,turbine,tower,tractor} from "./camp.mjs";
+import {camper,caravan,parked,dome,campfire,table,snowman,turbine,blades,tower,tractor} from "./camp.mjs";
 import * as coast from "./coast.mjs";
 import {createRandom} from "./noise.mjs";
 const BARK=[.30,.21,.16],WOOD=[.52,.37,.24],WHITE=[.95,.91,.82],RED=[.55,.17,.13],ROOF=[.23,.22,.25],DARK=[.09,.10,.12];
@@ -299,6 +299,25 @@ function pebbles(seed){
 }
 // low: lighter mesh for distant and small-on-screen trees.
 // shadow: metres of ambient darkening around the foot; 0 means none.
+// A handful of blooms; the tint picks the colour of the whole patch.
+function flowers(seed){
+  const m=createMesh(),r=createRandom(seed);
+  for(let i=0;i<9;i++){
+    const a=r()*6.283,d=Math.sqrt(r())*.8,x=Math.cos(a)*d,z=Math.sin(a)*d,h=.26+r()*.30,b=.05+r()*.03;
+    m.paint([.26,.38,.16],"leaf").tri([x-.015,0,z],[x,h,z],[x+.015,0,z]);
+    m.paint([1,1,1],"tint").tri([x-b,h,z-b],[x,h+.05,z+b],[x+b,h,z-b]).tri([x-b,h-.03,z+b],[x+b,h-.03,z+b],[x,h+.05,z-b]);
+  }
+  return m;
+}
+function fern(seed){
+  const m=createMesh(),r=createRandom(seed);
+  for(let i=0;i<7;i++){
+    const a=i/7*6.283+r()*.5,l=.62+r()*.35,c=Math.cos(a),s=Math.sin(a),h=.38+r()*.25,w=.13;
+    m.paint([.20,.34,.12],"leaf",(p,base)=>mixColor(base,[.44,.56,.20],Math.min(1,p[1]*1.6)));
+    m.tri([0,0,0],[c*l*.55-s*w,h,s*l*.55+c*w],[c*l*.55+s*w,h,s*l*.55-c*w]).tri([c*l*.55-s*w,h,s*l*.55+c*w],[c*l,h*.72,s*l],[c*l*.55+s*w,h,s*l*.55-c*w]);
+  }
+  return m;
+}
 export function buildProps(){
   const LOWG=[.07,.17,.16],HIGHG=[.27,.42,.24];
   return {
@@ -316,6 +335,8 @@ export function buildProps(){
     rockMoss:{mesh:rock(63,true),shadow:1.5},
     pebbles:{mesh:pebbles(67),shadow:0,flat:true},
     tuft:{mesh:tuft(71,11,.78),shadow:0,flat:true},
+    flowers:{mesh:flowers(79),shadow:0,flat:true},
+    fern:{mesh:fern(83),shadow:0,flat:true},
     crop:{mesh:crop(73),shadow:0,flat:true},
     reeds:{mesh:reeds(75),shadow:0},
     heather:{mesh:heather(77),shadow:.9},
@@ -353,6 +374,7 @@ export function buildProps(){
     table:{mesh:table(),shadow:1.2},
     snowman:{mesh:snowman(),shadow:1},
     turbine:{mesh:turbine(),shadow:2},
+    blades:{mesh:blades(),shadow:0,motion:1},
     tower:{mesh:tower(),shadow:3.4},
     tractor:{mesh:tractor(),shadow:2.2},
     stump:{mesh:stump(),shadow:.9},
@@ -367,7 +389,7 @@ export function buildProps(){
     stonetower:{mesh:coast.stonetower(),shadow:4},
     lighthouse:{mesh:coast.lighthouse(),shadow:4},
     stonewall:{mesh:coast.stonewall(),shadow:1},
-    sailboat:{mesh:coast.sailboat(),shadow:0},
+    sailboat:{mesh:coast.sailboat(),shadow:0,motion:5},
     searock:{mesh:coast.searock(105),shadow:0},
     salmonsnake:{mesh:coast.salmonsnake(),shadow:0}
   };

@@ -1,7 +1,7 @@
 // Fixed pools: dust clouds, flying stones and tyre tracks. No allocation while driving.
 // Clouds, 9 floats: x y z life vx vz density size, and seed plus a whole tone. Tracks, 9 floats:
 // x y z strength fromX fromY fromZ halfWidth spare.
-// tone: colour in the shader (0 gravel, 1 wet dirt, 2 snow, 3 water, 4 smoke).
+// tone: colour in the shader, see TONES.
 // cloud: how thick, stones: how many, mark: 0 gravel 1 mud 2 snow 3 rubber or ice, -1 none.
 const SPRAY={
   gravel:{tone:0,cloud:1,stones:1,mark:0}, damp:{tone:1,cloud:.42,stones:1.5,mark:0},
@@ -9,10 +9,12 @@ const SPRAY={
   snow:{tone:2,cloud:1.15,stones:.7,mark:2}, ice:{tone:2,cloud:.30,stones:.25,mark:3},
   water:{tone:3,cloud:1.5,stones:5,mark:-1}
 };
-const CLOUDS=260, STONES=110, TRACKS=2600;
+// Numbers match the SHADE and LIT lists of the puff shader.
+export const TONES={gravel:0,wet:1,snow:2,water:3,smoke:4,wood:5,gold:6,green:7,straw:8,petal:9,red:10,blue:11,flash:12,flame:13};
+const CLOUDS=320, STONES=240, TRACKS=2600;
 export function createDust(lift=()=>0){
   const data=new Float32Array(CLOUDS*9), marks=new Float32Array(TRACKS*9), stones=new Float32Array(STONES*9);
-  const rise=new Float32Array(CLOUDS), fade=new Float32Array(CLOUDS), grow=new Float32Array(CLOUDS), trail=new Float64Array(8);
+  const rise=new Float32Array(CLOUDS), fade=new Float32Array(CLOUDS), grow=new Float32Array(CLOUDS), flutter=new Uint8Array(STONES), trail=new Float64Array(8);
   let wet=0, off=0, swim=false;
   let head=0,stone=0,stamp=0,previous=null,elapsed=0,travel=0,seed=1543,slip=0,flying=false,fall=0,impact=0;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -22,10 +24,18 @@ export function createDust(lift=()=>0){
     data[i+6]=density;data[i+7]=size;data[i+8]=tone+.01+random()*.98;
     rise[k]=up;fade[k]=1/life;grow[k]=swell;
   }
-  function pebble(tone,x,y,z,vx,vy,vz){
-    const i=(stone++%STONES)*9;
+  // leaf: a light thing that sails down instead of dropping.
+  function pebble(tone,x,y,z,vx,vy,vz,leaf=false){
+    const k=stone++%STONES,i=k*9;flutter[k]=leaf?1:0;
     stones[i]=x;stones[i+1]=y;stones[i+2]=z;stones[i+3]=1;stones[i+4]=vx;stones[i+5]=vz;stones[i+6]=vy;
     stones[i+7]=.07+random()*.11;stones[i+8]=tone+random()*.99;
+  }
+  // A burst of leaves, splinters or confetti around a point.
+  function scatter(tone,x,y,z,vx,vz,count,power,leaf=true){
+    for(let n=0;n<count;n++){
+      const a=random()*6.283,p=power*(.3+random()*.7);
+      pebble(tone,x+(random()-.5),y+random()*.8,z+(random()-.5),vx+Math.cos(a)*p,power*(.4+random()*.9),vz+Math.sin(a)*p,leaf);
+    }
   }
   const sprayOf=wheel=>SPRAY[wet&&(wheel.ground??"gravel")==="gravel"?"damp":wheel.ground??"gravel"];
   // Forget everything and take on another course's weather.
@@ -44,8 +54,15 @@ export function createDust(lift=()=>0){
       data[i+4]*=drag;data[i+5]*=drag;rise[k]*=Math.max(0,1-dt*.9);
       data[i+7]+=grow[k]*dt;grow[k]*=Math.max(0,1-dt*1.5);
     }
-    for(let i=0;i<stones.length;i+=9){
+    for(let k=0,i=0;k<STONES;k++,i+=9){
       if(stones[i+3]<=0)continue;
+      if(flutter[k]){
+        const slow=Math.exp(-dt*2.4);
+        stones[i+3]=Math.max(0,stones[i+3]-dt*.42);
+        stones[i+4]=stones[i+4]*slow+Math.sin(elapsed*3+k)*dt*3;stones[i+5]*=slow;stones[i+6]=(stones[i+6]+1.4)*Math.exp(-dt*2.8)-1.4;
+        stones[i]+=stones[i+4]*dt;stones[i+1]+=stones[i+6]*dt;stones[i+2]+=stones[i+5]*dt;
+        continue;
+      }
       stones[i+3]=Math.max(0,stones[i+3]-dt*1.1);
       stones[i+6]-=15*dt;
       stones[i]+=stones[i+4]*dt;stones[i+1]+=stones[i+6]*dt;stones[i+2]+=stones[i+5]*dt;
@@ -127,5 +144,5 @@ export function createDust(lift=()=>0){
       }
     }
   }
-  return {data,marks,stones,step,reset,get slip(){return slip;},get impact(){return impact;}};
+  return {data,marks,stones,step,reset,puff,scatter,get slip(){return slip;},get impact(){return impact;}};
 }

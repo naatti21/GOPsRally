@@ -79,6 +79,11 @@ export function snowman(){
 export function turbine(){
   const m=createMesh();
   m.paint([.93,.93,.92]).tube(0,-.5,0,.95,30,.50,8).box(0,30.4,.4,1.5,1.5,3.6);
+  return m;
+}
+export function blades(){
+  const m=createMesh();
+  m.paint([.93,.93,.92]);
   for(let k=0;k<3;k++){
     const a=k*2.0944+.35,c=Math.cos(a),n=Math.sin(a),at=(u,v,z)=>[u*c-v*n,30.4+u*n+v*c,2.4+z];
     const A=at(0,-.55,0),B=at(4,-.95,0),C=at(14.5,-.10,0),D=at(14.5,.12,0),E=at(0,.55,0);

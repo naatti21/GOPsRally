@@ -121,3 +121,15 @@ test("0.8 keeps a list for every course and direction, apart from 0.7",async()=>
   assert.equal((await send08(await pack(slow,"New"))).status,422);
   assert.equal((await send08(await pack08({...easy,bestTicks:easy.bestTicks-600},"Liar"))).status,422);
 });
+
+test("0.8 lists name the car, and a driver's better run replaces it",async()=>{
+  const {call}=setup(), send08=async run=>(await call("/v08/run",{method:"POST",body:await pack08(run,"Teemu")})).body;
+  const first=await send08(drive08({car:"karhu",maxSpeed:30}));
+  assert.equal((await call("/board?mode=ridge.forward")).body.runs[0].car,"karhu");
+  const second=await send08(drive08({maxSpeed:46}));
+  assert.equal(second.id,first.id);
+  assert.equal((await call("/board?mode=ridge.forward")).body.runs[0].car,null);
+  // A run driven in one car cannot be sent as another.
+  const run=drive08({car:"susi"});
+  assert.equal((await call("/v08/run",{method:"POST",body:await pack08({...run,car:"ilves"},"Swap")})).status,422);
+});

@@ -31,7 +31,7 @@ export function createTrace(){
 
 // Drives a replay in small slices so the menu stays alive. Resolves to its best
 // lap, or null when "current" says that nobody waits for it any more.
-export async function lapFromReplay(surface,replay,current=()=>true,slice=7){
+export async function lapFromReplay(surface,replay,current=()=>true,slice=14){
   const player=createPlayer(surface,replay),trace=createTrace();
   let best=null;
   while(!player.done()){
@@ -55,6 +55,7 @@ export function createGhost(){
     get name(){return lap?name:"";},
     get ticks(){return lap?.ticks??0;},
     set(next,who=""){lap=next;name=who;at=mark=0;},
+    rename(who){name=who;},
     restart(){at=mark=0;},
     // Where the ghost is at this lap time, or null before and after its lap.
     pose(ticks){

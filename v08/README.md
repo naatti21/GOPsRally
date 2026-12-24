@@ -31,6 +31,17 @@ Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Jokaisella radalla ja suunnalla
 - `renderer.mjs` rakentaa valitun radan samaan piirtopintaan (`load`) ja vapauttaa edellisen.
 - Vain CHASE-kamera.
 
+## Elämä radan varrella
+
+Kaikki tämä on pelkkää piirtämistä. Ajo ei lue siitä mitään, joten ajat, uusinnat ja listat pysyvät ennallaan. `tests/life.test.mjs` valvoo tiivisteellä, että julkaistun 0.8:n kiinteät esineet eivät muutu.
+
+- `wreck.mjs`: kyltit, aidat, nauhat, bannerit, liput, merkkitolpat ja rengaspinot hajoavat paloiksi, jotka lentävät, putoavat ja jäävät maahan. Mallit leikataan palasiksi koodissa. Pensaat ja vilja painuvat kasaan. Uusi ajo korjaa kaiken.
+- `alive.mjs`: linnut, peurat, porot, vuohet, jänis, kuvaushelikopteri, savupiiput ja soihdut. Eläimiin ei voi osua.
+- `ghost.mjs`: haamuauto on aiemmin ajettu kierros. Se ajetaan uusinnasta valmiiksi valikon aikana. Valinnat: oma paras, listan kärki tai pois.
+- `notes.mjs`: nuotit luetaan radan keskilinjasta. 1 on neulansilmä ja 6 täysillä. Puhe käyttää laitteen omaa ääntä ja vaatii, että pelin äänet ovat päällä.
+- Yö on sama rata kuunvalossa ajovaloilla. Aika menee samalle listalle.
+- `renderer.mjs` piirtää kuvan ensin sivuun ja lisää hehkun ja vauhdin viuhahduksen. Laatuportaat säätävät tarkkuutta, peitettä ja näkymän pituutta tavoitteena 60 FPS.
+
 ## Top-listat
 
 - `community.mjs` ja `banner.mjs` toimivat kuten 0.7:ssä: tallennettu aika lähtee palvelimelle, joka ajaa ajon läpi ennen listausta ([server/leaderboard](../server/leaderboard/README.md)). Ilman yhteyttä näkyy laitteen oma lista, ja ajo lähtee seuraavalla kerralla.
@@ -51,6 +62,3 @@ node v08/tests/budget.mjs
 
 Testikuljettajan luvut eivät kerro ajotuntumaa. Se pitää kokeilla puhelimella.
 
-## Ennen julkaisua
-
-Yhteinen Top-lista tuntee vain 0.7:n radan. Se tarvitsee radan ja suunnan palvelimelle, ja palvelin päivittyy itse, kun muutos yhdistetään `main`iin.

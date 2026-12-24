@@ -82,7 +82,7 @@ function start(renderer) {
       }
       if(!here())return;
       if(!code){ghost.set(null);ghostCode="";ghostOption.note(wanted==="off"?null:"NO LAP YET");return;}
-      if(code===ghostCode){ghostOption.note();return;}
+      if(code===ghostCode){ghost.rename(name);ghostOption.note();return;}
       ghost.set(null);ghostCode="";ghostOption.note("LOADING…");
       const lap=await lapFromReplay(surface,await decodeReplay(code),here);
       if(!lap||!here())return;

@@ -210,4 +210,4 @@ html.menu .cues{visibility:hidden}
 .options button{min-height:44px;padding:4px;background:#ffffff0d;color:#ffce85;border:1px solid #ffffff38;border-radius:4px;cursor:pointer}
 .options small{display:block;font-size:9px;font-weight:900;letter-spacing:.1em;color:#b8c1d4}
 .options b{display:block;margin-top:2px;font-size:12px;font-weight:900}
-@media(max-height:520px){.options{margin-bottom:6px}.options button{min-height:40px}}
+@media(max-height:520px){.options{margin-bottom:6px}.options button{min-height:44px;padding:2px}}

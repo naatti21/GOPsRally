@@ -420,7 +420,7 @@ void main(){
   float hole=(1.-vI.x)*.62;
   float alpha=smoothstep(hole,hole+.42,(1.-r)*.78+(n-.5)*.75+(d-.5)*.35);
   alpha*=smoothstep(0.,.35,vI.x)*vI.y;
-  vec3 c=mix(SHADE[vTone],LIT[vTone],lit)*(.50+.55*vSun)*dark;
+  vec3 c=mix(SHADE[vTone],LIT[vTone],lit)*(.50+.55*vSun)*dark*mix(vec3(1.),vec3(.75,1.,1.5),vTone>9?0.:uNight);
   frag=vec4(finish(c,vAway),alpha);
 }`;
 

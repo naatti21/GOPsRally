@@ -31,6 +31,24 @@ Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Jokaisella radalla ja suunnalla
 - `renderer.mjs` rakentaa valitun radan samaan piirtopintaan (`load`) ja vapauttaa edellisen.
 - Vain CHASE-kamera.
 
+## Elämä radan varrella
+
+Kaikki tämä on pelkkää piirtämistä. Ajo ei lue siitä mitään, joten ajat, uusinnat ja listat pysyvät ennallaan. `tests/life.test.mjs` valvoo tiivisteellä, että julkaistun 0.8:n kiinteät esineet eivät muutu.
+
+- `wreck.mjs`: kyltit, aidat, nauhat, bannerit, liput, merkkitolpat ja rengaspinot hajoavat paloiksi, jotka lentävät, putoavat ja jäävät maahan. Mallit leikataan palasiksi koodissa. Pensaat ja vilja painuvat kasaan. Uusi ajo korjaa kaiken.
+- `alive.mjs`: linnut, peurat, porot, vuohet, jänis, kuvaushelikopteri, savupiiput ja soihdut. Eläimiin ei voi osua.
+- `ghost.mjs`: haamuauto on aiemmin ajettu kierros. Se ajetaan uusinnasta valmiiksi valikon aikana. Valinnat: oma paras, listan kärki tai pois.
+- `notes.mjs`: nuotit luetaan radan keskilinjasta. 1 on neulansilmä ja 6 täysillä. Puhe käyttää laitteen omaa ääntä ja vaatii, että pelin äänet ovat päällä.
+- `medals.mjs`: pronssi, hopea ja kulta radan parhaasta ajasta, millä autolla tahansa. Rajat on asetettu testiajurin kierroksista, ei ihmisten ajoista.
+- Yö on sama rata kuunvalossa ajovaloilla. Aika menee samalle listalle.
+- `renderer.mjs` piirtää kuvan ensin sivuun ja lisää hehkun ja vauhdin viuhahduksen. Laatuportaat säätävät tarkkuutta, peitettä ja näkymän pituutta tavoitteena 60 FPS.
+
+## Autot
+
+`cars.mjs` sisältää neljä autoa ja `car.mjs` niiden korit. KETTU on julkaistun 0.8:n auto täsmälleen ennallaan. Muut ovat kertoimia siihen. SUSI on tehokas takaveto, jonka perä irtoaa kaasulla ja kokoontuu jarrulla. ILVES on ketterä etuveto, joka kääntyy jyrkemmin jarruttaen. KARHU on raskas neliveto, joka on vahvin lumella ja jäällä ja laiska asfaltilla. Testiajurilla ILVES on nopein Gravel Ridgellä, SUSI Salmonsnake Taililla ja KARHU Frost Lakella. Rainy Hollow'lla erot ovat pienet. Alusta ja törmäysmitat ovat kaikilla samat.
+
+Kaikki autot ajavat samalle listalle, ja auton nimi näkyy rivillä. Uusintakoodi kertoo auton (versio 4). KETTU kirjoitetaan yhä versiona 3. Julkaisun jälkeen autojen lukuja ei saa muuttaa, koska listatut ajot ajetaan niillä uudelleen. `tests/cars.test.mjs` valvoo tätä.
+
 ## Top-listat
 
 - `community.mjs` ja `banner.mjs` toimivat kuten 0.7:ssä: tallennettu aika lähtee palvelimelle, joka ajaa ajon läpi ennen listausta ([server/leaderboard](../server/leaderboard/README.md)). Ilman yhteyttä näkyy laitteen oma lista, ja ajo lähtee seuraavalla kerralla.
@@ -51,6 +69,3 @@ node v08/tests/budget.mjs
 
 Testikuljettajan luvut eivät kerro ajotuntumaa. Se pitää kokeilla puhelimella.
 
-## Ennen julkaisua
-
-Yhteinen Top-lista tuntee vain 0.7:n radan. Se tarvitsee radan ja suunnan palvelimelle, ja palvelin päivittyy itse, kun muutos yhdistetään `main`iin.

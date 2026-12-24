@@ -1,9 +1,11 @@
-import {createDust} from "./dust.mjs";
+import {createDust,TONES} from "./dust.mjs";
 import {HALF,CENTER,smooth} from "./land.mjs";
 import {buildProps} from "./props.mjs";
 import {buildCar,buildWheel,WHEEL_VISUAL} from "./car.mjs";
 import {STRIDE,packVertices} from "./mesh.mjs";
 import {noisePixels,NOISE_SIZE,paintGround,paintRoad,paintAtlas,ROAD_MAP} from "./textures.mjs";
+import {createWreck,SOFT} from "./wreck.mjs";
+import {buildAlive,createAlive} from "./alive.mjs";
 import {createViews} from "./views.mjs";
 import * as glsl from "./shaders.mjs";
 import {TYRE_RADIUS} from "./contact.mjs";
@@ -11,14 +13,14 @@ import {TYRE_RADIUS} from "./contact.mjs";
 const SUN=(()=>{const v=[-.80,.50,-.34],d=Math.hypot(...v);return v.map(n=>n/d);})();
 const LIGHT_HALF=340, CELL=40, CELLS=Math.ceil(HALF*2/CELL), CAR_MAP=512;
 // The car is drawn a touch larger than its physics box so it reads on a phone.
-const CAR_SCALE=1.12;
+const CAR_SCALE=1.12, WHEEL_X=1.47, WHEEL_Z=2.2;
 const LATERALS=[0,3.2,6.5,9.5,10.3,11.2,12,13,14.6,15.8,18,20.5,23.5,27,31,36,42];
 const DECK_EDGE=11.98;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // One renderer lives as long as the page; load() builds a course into it.
 export function createRenderer(canvas){
-const gl=canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
+const gl=canvas.getContext("webgl2",{antialias:false,alpha:false,powerPreference:"high-performance"});
 if(!gl)return null;
 let surface,land,ground,props=[],wireMesh,dust;
 const touch=matchMedia("(pointer:coarse)").matches;
@@ -38,7 +40,7 @@ function program(vs,fs){
   }
   // Fixed texture units and world constants.
   gl.useProgram(p);
-  [["uNoise",0],["uGround",1],["uLightMap",2],["uCarMap",3],["uAtlas",4],["uHeight",5],["uMap",6],["uRoadMap",7]].forEach(([n,k])=>u[n]&&gl.uniform1i(u[n],k));
+  [["uNoise",0],["uGround",1],["uLightMap",2],["uCarMap",3],["uAtlas",4],["uHeight",5],["uMap",6],["uRoadMap",7],["uImage",8],["uGlowMap",9]].forEach(([n,k])=>u[n]&&gl.uniform1i(u[n],k));
   if(u.uArea)gl.uniform3f(u.uArea,HALF,LIGHT_HALF,0);
   if(u.uCenter)gl.uniform2f(u.uCenter,CENTER.x,CENTER.z);
   for(const n of ["uSun","uSun2"])if(u[n])gl.uniform3fv(u[n],SUN);
@@ -47,7 +49,8 @@ function program(vs,fs){
 let P;
 try{
   P={ground:program(glsl.groundVS,glsl.groundFS),object:program(glsl.objectVS,glsl.objectFS),depth:program(glsl.depthVS,glsl.depthFS),
-    mark:program(glsl.markVS,glsl.markFS),puff:program(glsl.puffVS,glsl.puffFS),sky:program(glsl.skyVS,glsl.skyFS),flake:program(glsl.flakeVS,glsl.flakeFS)};
+    mark:program(glsl.markVS,glsl.markFS),puff:program(glsl.puffVS,glsl.puffFS),sky:program(glsl.skyVS,glsl.skyFS),flake:program(glsl.flakeVS,glsl.flakeFS),
+    glow:program(glsl.glowVS,glsl.glowFS),mix:program(glsl.mixVS,glsl.mixFS)};
 }catch(error){console.error("WebGL2 initialization failed",error);return null;}
 
 // --- Textures ---------------------------------------------------------------
@@ -178,12 +181,13 @@ const cellOf=(x,z)=>clamp(Math.floor((z-CENTER.z+HALF)/CELL),0,CELLS-1)*CELLS+cl
 function plant(lists){
 props=[];
 for(const [name,items] of Object.entries(lists)){
-  const {mesh,low,shadow,flat=false}=kinds[name];
+  const {mesh,low,shadow,flat=false,motion=0}=kinds[name];
   // Random order inside a cell, so thinning the cover stays even.
   items.forEach(o=>{o.cell=cellOf(o.x,o.z);o.key=o.cell+o.phase/6.2832*.99;});
   items.sort((a,b)=>a.key-b.key);
   const data=new Float32Array(items.length*8),runs=[];
   items.forEach((o,i)=>{
+    o.index=i;
     data.set([o.x,o.y,o.z,o.scale,Math.cos(o.angle),Math.sin(o.angle),o.tint,o.phase],i*8);
     const last=runs.at(-1);
     if(last?.cell===o.cell)last.count++;else runs.push({cell:o.cell,start:i,count:1});
@@ -193,15 +197,41 @@ for(const [name,items] of Object.entries(lists)){
     const buffer=gl.createBuffer(),model=upload(shape.verts);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
     instanceSlots(model.vao,buffer);
-    props.push({name,lod,...model,verts:model.buffer,buffer,data,runs,total:items.length,live:0,shadow,flat,thin:flat||name==="reeds",cheer:name==="fanCheer",crowd:name.startsWith("fan"),packed:new Float32Array(data.length)});
+    props.push({name,lod,...model,verts:model.buffer,buffer,data,runs,total:items.length,live:0,shadow,flat,motion,thin:flat||name==="reeds",cheer:name==="fanCheer",crowd:name.startsWith("fan"),packed:new Float32Array(data.length)});
   }
 }
 }
-const carMesh=upload(buildCar().verts), wheelMesh=upload(buildWheel().verts);
+// Props the car knocks over and everything that moves by itself.
+const wreck=createWreck(kinds), alive=createAlive();
+const AIR=["snow","leaf","rain","pollen"];
+const wreckVao=gl.createVertexArray(), wreckBuffer=gl.createBuffer();
+gl.bindVertexArray(wreckVao);gl.bindBuffer(gl.ARRAY_BUFFER,wreckBuffer);gl.bufferData(gl.ARRAY_BUFFER,wreck.buffer,gl.DYNAMIC_DRAW);
+for(const [slot,size,type,normalized,offset] of [[0,3,gl.FLOAT,false,0],[1,4,gl.BYTE,false,12],[2,4,gl.UNSIGNED_BYTE,true,16],[3,2,gl.UNSIGNED_SHORT,true,20]]){
+  gl.enableVertexAttribArray(slot);gl.vertexAttribPointer(slot,size,type,normalized,STRIDE,offset);
+}
+gl.bindVertexArray(null);
+const movers=Object.entries(buildAlive()).map(([name,{mesh,motion}])=>{
+  const model=upload(mesh.verts),buffer=gl.createBuffer(),group=alive.groups[name];
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,group.data.byteLength,gl.DYNAMIC_DRAW);
+  instanceSlots(model.vao,buffer);
+  return {...model,buffer,motion,group};
+});
+// A prop that is down is drawn at no size, a flattened plant at a low one.
+function resize(name,item,scale){
+  for(const p of props)if(p.name===name)p.data[item.index*8+3]=scale;
+  dirty=true;
+}
+// Each car is built when it is first needed and then kept.
+const garage=new Map();
+function carOf(id){
+  if(!garage.has(id))garage.set(id,{body:upload(buildCar(id).verts),wheel:upload(buildWheel(id).verts)});
+  return garage.get(id);
+}
+let ownCar=carOf("kettu");
 
 // Static shadows and contact shade for the whole course, rendered once.
 function bakeLight(){
-  const size=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),touch?2048:3072);
+  const size=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),touch?3072:4096);
   const bake=program(glsl.bakeVS,glsl.bakeFS),disc=program(glsl.discVS,glsl.discFS),blur=program(glsl.blurVS,glsl.blurFS);
   const cells=241,heights=new Float32Array(cells*cells);
   for(let j=0;j<cells;j++)for(let i=0;i<cells;i++)
@@ -215,7 +245,7 @@ function bakeLight(){
   gl.viewport(0,0,size,size);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   gl.useProgram(bake.p);gl.uniform1f(bake.u.uCells,cells);gl.colorMask(true,false,false,false);
-  for(const p of props)if(!p.flat&&p.lod!=="far"&&p.name!=="reeds"){gl.bindVertexArray(p.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,p.count,p.total);}
+  for(const p of props)if(!p.flat&&p.lod!=="far"&&p.name!=="reeds"&&p.motion!==1){gl.bindVertexArray(p.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,p.count,p.total);}
   // Bridges shade what lies under them.
   gl.bindVertexArray(wireMesh.vao);gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,0,0);gl.drawArrays(gl.TRIANGLES,0,wireMesh.count);
   const square=gl.createBuffer(),vao=gl.createVertexArray();
@@ -259,11 +289,15 @@ function pool(corner,count){
   instanceSlots(vao,buffer);
   return {vao,buffer,data};
 }
-const puffs=pool(corners,(dust.data.length+dust.stones.length)/9), tracks=pool(strip,dust.marks.length/9);
+const SMOKE=150;
+const puffs=pool(corners,(dust.data.length+dust.stones.length)/9+SMOKE), tracks=pool(strip,dust.marks.length/9);
 
 // --- Courses -------------------------------------------------------------------
 // GPU objects made for one course are listed here and freed before the next.
-let courseTextures=[],courseLook=null;
+let courseTextures=[],courseLook=null,night=false;
+// Moonlight for any course: the same land with other light.
+const MOON={sun:[.17,.24,.42],sky:[.050,.072,.145],ground:[.030,.036,.060],fogNear:[.030,.044,.090],fogFar:[.055,.085,.165],
+  zenith:[.010,.018,.050],glow:[.02,.03,.07],cloud:[.045,.06,.11]};
 function freeMesh(vao,...buffers){gl.deleteVertexArray(vao);for(const buffer of buffers)gl.deleteBuffer(buffer);}
 function load(course){
   const {theme,lists,fixed:standing}=course;
@@ -280,14 +314,24 @@ function load(course){
   courseTextures.push(texture(7,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ROAD_MAP.width,ROAD_MAP.height,0,gl.RGBA,gl.UNSIGNED_BYTE,paintRoad(surface))));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   ground=buildGround();
-  plant(lists);wireMesh=upload(standing.verts);
+  plant(lists.turbine?{...lists,blades:lists.turbine.map(o=>({...o}))}:lists);wireMesh=upload(standing.verts);
   courseTextures.push(bakeLight());
-  dust.reset(theme.look);life.owner=null;dirty=true;
-  const look=theme.look;
+  dust.reset(theme.look);life.owner=null;
+  wreck.load(lists,(x,z)=>Math.max(land.height(x,z),land.water(x,z)));alive.load(course);dirty=true;
+  light(night);
+  Object.assign(stats,{terrainTriangles:ground.triangles,batches:ground.parts.length,instances:props.reduce((n,p)=>n+(p.lod==="far"?0:p.total),0)});
+}
+
+// Day or night, on the course that is loaded.
+function light(on){
+  night=on;
+  const {theme}=land,look=on?{...theme.look,...MOON,sky:MOON.sky.map(v=>v*(theme.look.snow?1.5:1))}:theme.look;
   for(const {p,u} of Object.values(P)){
     gl.useProgram(p);
+
     for(const [name,value] of [["uSunC",look.sun],["uSkyC",look.sky],["uGroundC",look.ground],["uFogNear",look.fogNear],["uFogFar",look.fogFar],
       ["uZenith",look.zenith],["uGlow",look.glow],["uDirtC",look.dirt]])if(u[name])gl.uniform3fv(u[name],value);
+    if(u.uNight)gl.uniform1f(u.uNight,on?1:0);
     if(u.uWeather)gl.uniform2f(u.uWeather,look.snow,look.wet);
     if(u.uCloud)gl.uniform4f(u.uCloud,...look.cloud,look.cover);
     if(u.uLap)gl.uniform2f(u.uLap,surface.lap,surface.finish);
@@ -297,11 +341,52 @@ function load(course){
     if(u.uShoal)gl.uniform3fv(u.uShoal,look.shoal??[.17,.19,.10]);
     if(u.uDecks){const [a=[-9,-9],b=[-9,-9]]=surface.track.bridges??[];gl.uniform4f(u.uDecks,...a,...b);}
   }
-  Object.assign(stats,{terrainTriangles:ground.triangles,batches:ground.parts.length,instances:props.reduce((n,p)=>n+(p.lod==="far"?0:p.total),0)});
+}
+
+// --- The picture is drawn aside first, then glows and streaks on its way out ------
+const screen={width:0,height:0,samples:Math.min(4,gl.getParameter(gl.MAX_SAMPLES)),drawn:gl.createFramebuffer(),flat:gl.createFramebuffer(),
+  color:gl.createRenderbuffer(),depth:gl.createRenderbuffer(),image:null,glow:[0,1].map(()=>({frame:gl.createFramebuffer(),image:null}))};
+function sizeScreen(width,height){
+  if(screen.width===width&&screen.height===height)return;
+  Object.assign(screen,{width,height});
+  const plain={wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR};
+  gl.bindFramebuffer(gl.FRAMEBUFFER,screen.drawn);
+  for(const [store,format,slot] of [[screen.color,gl.RGBA8,gl.COLOR_ATTACHMENT0],[screen.depth,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){
+    gl.bindRenderbuffer(gl.RENDERBUFFER,store);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,screen.samples,format,width,height);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,slot,gl.RENDERBUFFER,store);
+  }
+  gl.deleteTexture(screen.image);screen.image=texture(8,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,width,height),plain);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,screen.flat);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,screen.image,0);
+  screen.w=Math.max(2,width>>2);screen.h=Math.max(2,height>>2);
+  for(const half of screen.glow){
+    gl.deleteTexture(half.image);half.image=texture(9,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,screen.w,screen.h),plain);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,half.frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,half.image,0);
+  }
+}
+function showScreen(rush){
+  const {width,height,w,h,glow}=screen,rich=LADDER[rung][3];
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,screen.drawn);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,screen.flat);
+  gl.blitFramebuffer(0,0,width,height,0,0,width,height,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_ATTACHMENT]);
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.bindVertexArray(null);
+  gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,screen.image);
+  if(rich){
+    const {u}=P.glow;gl.useProgram(P.glow.p);gl.viewport(0,0,w,h);
+    const pass=(source,target,x,y,keep)=>{
+      gl.bindTexture(gl.TEXTURE_2D,source);gl.bindFramebuffer(gl.FRAMEBUFFER,target.frame);
+      gl.uniform2f(u.uStep,x,y);gl.uniform1f(u.uKeep,keep);gl.drawArrays(gl.TRIANGLES,0,3);stats.drawCalls++;
+    };
+    pass(screen.image,glow[0],1/width,1/height,night?.55:.80);
+    for(const reach of [1,2.3]){pass(glow[0].image,glow[1],reach/w,0,0);pass(glow[1].image,glow[0],0,reach/h,0);}
+    gl.bindTexture(gl.TEXTURE_2D,screen.image);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,glow[0].image);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);
+  gl.useProgram(P.mix.p);gl.uniform1f(P.mix.u.uRush,rich?rush:0);gl.uniform1f(P.mix.u.uShine,rich?(night?.95:.24):0);
+  gl.drawArrays(gl.TRIANGLES,0,3);stats.drawCalls++;
 }
 
 // --- Matrices (reused, never allocated while driving) --------------------------
-const matrices=Array.from({length:32},()=>new Float32Array(16));
+const matrices=Array.from({length:72},()=>new Float32Array(16));
 let cursor=0;
 function identity(){const m=matrices[cursor++];m.fill(0);m[0]=m[5]=m[10]=m[15]=1;return m;}
 function multiply(a,b){const o=matrices[cursor++];for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
@@ -313,12 +398,16 @@ function pitch(t){const m=identity(),c=Math.cos(t),s=Math.sin(t);m[5]=c;m[6]=s;m
 const I=identity(), carLight=new Float32Array(16), wheelModels=[null,null,null,null];
 
 // --- Car life: everything here is drawing only ----------------------------------
-const views=createViews(), life={owner:null,spin:0,steer:0,lean:0,squat:0,brake:0,dirt:0,speed:0,time:0};
+const views=createViews(), life={owner:null,spin:0,steer:0,lean:0,squat:0,brake:0,dirt:0,speed:0,time:0,clock:0,hit:0,braked:false};
 function advance(state,body,dt){
   onDeck=Boolean(state.deck);
   dust.step(state,body,dt);views.step(state,dt,Math.max(dust.impact,state.hit*.8));
   if(life.owner!==state){Object.assign(life,{owner:state,spin:0,steer:0,lean:0,squat:0,brake:0,speed:state.speed});}
   if(!dt)return;
+  knock(state,body);wreck.step(dt);
+  life.clock+=dt;
+  // Birds and beasts need no more than 60 steps a second.
+  if(life.clock>=1/61){alive.step(state,surface.sample(state.x,state.z,below,body.y)?.s,life.clock);life.clock=0;snap(state);if(alive.took())wreck.events.push("birds");}
   const fx=Math.sin(state.theta),fz=Math.cos(state.theta),forward=state.vx*fx+state.vz*fz,side=state.vx*fz-state.vz*fx;
   const push=(state.speed-life.speed)/dt;life.speed=state.speed;life.time+=dt;
   life.spin=(life.spin+forward/WHEEL_VISUAL*dt)%(Math.PI*2);
@@ -331,12 +420,57 @@ function advance(state,body,dt){
   life.dirt=Math.min(1,life.dirt+dt*(state.speed>6?.007+dust.slip*.035+(state.material==="grass"?.03:0):0)+dust.impact*dt*.12);
 }
 
+const LEAVES={leaf:[TONES.gold,TONES.green],rain:[TONES.green],snow:[TONES.snow],pollen:[TONES.green,TONES.straw]};
+function knock(state,body){
+  const y=body.y+land.extra(state.x,state.z)*(onDeck?0:1);
+  for(const {type,item} of wreck.hit(state,y)){
+    const soft=SOFT[type];
+    if(soft){
+      resize(type,item,item.scale*.42);
+      if(type!=="crop"||Math.random()<.35)dust.scatter(TONES[soft],item.x,item.y+.5,item.z,state.vx*.35,state.vz*.35,type==="crop"?2:7,3+state.speed*.09);
+    }else{
+      resize(type,item,0);
+      dust.scatter(type==="tyres"?TONES.smoke:type==="marker"||type==="board"||type==="boardLeft"||type==="fence"?TONES.wood:TONES.straw,item.x,item.y+.9,item.z,state.vx*.6,state.vz*.6,9,3+state.speed*.14,false);
+    }
+  }
+  // A tree that is hit shakes its leaves, or its snow, down on the car.
+  if(state.hit>life.hit+.2){
+    const tones=LEAVES[courseLook.air],n=Math.round(10+state.hit*26);
+    for(const tone of tones)dust.scatter(tone,state.x,body.y+4.5,state.z,state.vx*.1,state.vz*.1,n/tones.length,2.6);
+    if(courseLook.snow)for(let k=0;k<8;k++)dust.puff(TONES.snow,state.x+(Math.random()-.5)*4,body.y+4,state.z+(Math.random()-.5)*4,0,0,-1.6,.5,1,1.1,1.5);
+    wreck.events.push("thud");
+  }
+  life.hit=state.hit;
+}
+// Photographers flash as the car goes by, and the exhaust pops off the throttle.
+function snap(state){
+  if(Math.random()<alive.cheer*.16){
+    const crowd=alive.crowds.reduce((a,b)=>b.near>a.near?b:a),a=crowd.theta;
+    const along=(Math.random()-.5)*20,x=crowd.x+Math.sin(a)*along,z=crowd.z+Math.cos(a)*along;
+    dust.puff(TONES.flash,x,land.height(x,z)+1.9,z,0,0,0,1,.55,.10,0);
+  }
+}
+// Everything stands again and nobody has been scared yet.
+function tidy(){
+  for(const {type,item} of wreck.mend())resize(type,item,item.scale);
+  alive.mend();
+}
+// Paper and stars from both sides of the finish arch.
+function celebrate(){
+  for(const side of [-1,1]){
+    const c=surface.track.centerline((surface.finish+40)%surface.lap),x=c.x+Math.cos(c.theta)*side*11,z=c.z-Math.sin(c.theta)*side*11,y=land.height(x,z);
+    for(const tone of [TONES.red,TONES.blue,TONES.gold,TONES.snow])dust.scatter(tone,x,y+5,z,-Math.cos(c.theta)*side*3,Math.sin(c.theta)*side*3,16,9);
+  }
+  wreck.events.push("cheer");
+}
+
 // --- Adaptive quality ------------------------------------------------------------
 // Controls stay at full CSS resolution; only the drawing buffer,
-// cover density and chase draw distance change: [pixel ratio, cover, metres].
-const TOP=Math.min(window.devicePixelRatio||1,2), LADDER=[[2,1,250],[1.75,1,250],[1.5,1,235],[1.25,.8,210],[1,.6,185],[.85,.35,160],[.7,.15,140]];
+// cover density and draw distances change:
+// [pixel ratio, cover, metres in the chase view, glow, metres of full trees].
+const TOP=Math.min(window.devicePixelRatio||1,2.5), LADDER=[[2.5,1,300,1,115],[2,1,300,1,115],[1.75,.85,280,1,100],[1.5,.7,250,1,90],[1.25,.5,225,1,80],[1,.36,200,0,70],[.85,.2,170,0,60],[.7,.1,140,0,50]];
 const fixed=new URLSearchParams(location.search).get("quality");
-let rung=fixed!==null?clamp(Number(fixed)||0,0,LADDER.length-1):touch?2:TOP>1.5?1:3, ceiling=0;
+let rung=fixed!==null?clamp(Number(fixed)||0,0,LADDER.length-1):touch?2:TOP>1.5?1:2, ceiling=0;
 let samples=0,late=0,quick=0,calm=0;
 function sampleFrame(ms){
   if(fixed!==null||ms<=0||ms>250)return;
@@ -362,7 +496,7 @@ function inside(x,z,r,view,reach){
 function cull(view){
   for(let j=0;j<CELLS;j++)for(let i=0;i<CELLS;i++){
     const x=CENTER.x-HALF+(i+.5)*CELL,z=CENTER.z-HALF+(j+.5)*CELL,k=j*CELLS+i,r=CELL*.72;
-    const a=inside(x,z,r,view,view.far)?1:0,b=a&&inside(x,z,r,view,80)?1:0;
+    const a=inside(x,z,r,view,view.far)?1:0,b=a&&inside(x,z,r,view,LADDER[rung][4])?1:0;
     if(a!==seen[k]||b!==close[k]){seen[k]=a;close[k]=b;dirty=true;}
   }
   if(!dirty)return;
@@ -386,6 +520,7 @@ function frame(shader,view,time){
   gl.useProgram(shader.p);const u=shader.u;
   if(u.uViewProj)gl.uniformMatrix4fv(u.uViewProj,false,view.matrix);
   if(u.uEye)gl.uniform3fv(u.uEye,view.eye);
+  if(u.uLamp){gl.uniform4fv(u.uLamp,lamp);gl.uniform3fv(u.uLampDir,beam);}
   if(u.uTime)gl.uniform1f(u.uTime,time);if(u.uTime2)gl.uniform1f(u.uTime2,time);
   if(u.uCarLight)gl.uniformMatrix4fv(u.uCarLight,false,carLight);
   if(u.uRight)gl.uniform3fv(u.uRight,view.right);if(u.uUp)gl.uniform3fv(u.uUp,view.up);
@@ -396,9 +531,9 @@ function draw(mesh,instances){
   if(instances)gl.drawArraysInstanced(gl.TRIANGLES,0,mesh.count,instances);else gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   stats.drawCalls++;stats.vertices+=mesh.count*(instances||1);
 }
-function drawCar(shader,pose){
-  gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(carMesh);
-  for(let i=0;i<4;i++){gl.uniformMatrix4fv(shader.u.uModel,false,wheelModels[i]);draw(wheelMesh);}
+function drawCar(shader,pose,car){
+  gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(car.body);
+  for(let i=0;i<4;i++){gl.uniformMatrix4fv(shader.u.uModel,false,wheelModels[i]);draw(car.wheel);}
 }
 // Orthographic light camera around the car, following the sun.
 // The sun never moves, so its axes are set once and only the offset changes per frame.
@@ -421,6 +556,8 @@ function duckAt(s){
   }
   return low;
 }
+let ghost=null;
+const lamp=new Float32Array(4), beam=new Float32Array(3);
 const below={}, heights={car:0,duck:0,eye:(x,z)=>land.height(x,z)};
 
 function render(state,body,mode="chase",now=performance.now()){
@@ -444,6 +581,9 @@ function render(state,body,mode="chase",now=performance.now()){
   else views.chase(state,y,heights,aspect,LADDER[rung][2]);
   const view=views.view;
   cull(view);
+  const fx=Math.sin(state.theta),fz=Math.cos(state.theta),dip=-.085+Math.sin(body.pitch*(1-swim))*-.8,flat=Math.hypot(1,dip);
+  lamp[0]=state.x+fx*2.6;lamp[1]=y+.35;lamp[2]=state.z+fz*2.6;lamp[3]=night?5.2:0;
+  beam[0]=fx/flat;beam[1]=dip/flat;beam[2]=fz/flat;
 
   const pose=multiply(multiply(translate(state.x,y+(CAR_SCALE-1)*1.03,state.z),grow(yaw(state.theta))),multiply(roll(body.roll*(1-swim)+life.lean+swim*Math.sin(life.time*2.1)*.06),pitch(body.pitch*(1-swim)+life.squat+swim*(.05+Math.sin(life.time*1.7+1)*.05))));
   for(let i=0;i<4;i++){
@@ -454,8 +594,9 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,carTarget);gl.viewport(0,0,CAR_MAP,CAR_MAP);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.disable(gl.CULL_FACE);
-  gl.useProgram(P.depth.p);gl.uniformMatrix4fv(P.depth.u.uCarLight,false,carLight);drawCar(P.depth,pose);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,dw,dh);
+  gl.useProgram(P.depth.p);gl.uniformMatrix4fv(P.depth.u.uCarLight,false,carLight);drawCar(P.depth,pose,ownCar);
+  sizeScreen(dw,dh);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,screen.drawn);gl.viewport(0,0,dw,dh);
   gl.clearColor(.62,.48,.38,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.CULL_FACE);
 
@@ -464,15 +605,34 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,life.dirt);gl.uniform1f(u.uBrake,life.brake);gl.uniform1f(u.uCheer,0);gl.uniform1f(u.uCrowd,0);
   gl.uniform1f(u.uOpen,onDeck?1:0);gl.uniform3f(u.uCarAt,state.x,y,state.z);
   gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
-  drawCar(P.object,pose);
+  drawCar(P.object,pose,ownCar);
   gl.uniform1f(u.uOpen,0);gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
   draw(wireMesh);
+  if(wreck.used){
+    const fresh=wreck.pose();
+    if(fresh){
+      const from=fresh[0]*wreck.bytesPerPiece,size=(fresh[1]-fresh[0])*wreck.bytesPerPiece;
+      gl.bindBuffer(gl.ARRAY_BUFFER,wreckBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,from,new Uint8Array(wreck.buffer,from,size));
+    }
+    gl.disable(gl.CULL_FACE);gl.uniform1f(u.uOpen,1);
+    draw({vao:wreckVao,count:wreck.used*wreck.ROOM});
+    gl.uniform1f(u.uOpen,0);
+  }
+  gl.enable(gl.CULL_FACE);
+  for(const {vao,buffer,count,motion,group} of movers){
+    if(!group.count)continue;
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,group.data,0,group.count*8);
+    gl.uniform1i(u.uMotion,motion);draw({vao,count},group.count);
+  }
+  gl.uniform1i(u.uMotion,0);
   for(const p of props){
     if(!p.live)continue;
+    if(p.motion)gl.uniform1i(u.uMotion,p.motion);
     if(p.thin)gl.disable(gl.CULL_FACE);else gl.enable(gl.CULL_FACE);
     if(p.cheer)gl.uniform1f(u.uCheer,1);
     if(p.crowd)gl.uniform1f(u.uCrowd,1);
     draw(p,p.live);
+    if(p.motion)gl.uniform1i(u.uMotion,0);
     if(p.crowd)gl.uniform1f(u.uCrowd,0);
     if(p.cheer)gl.uniform1f(u.uCheer,0);
   }
@@ -489,16 +649,38 @@ function render(state,body,mode="chase",now=performance.now()){
     gl.uniform3fv(s.uForward,view.forward);gl.uniform2f(s.uTan,view.tanX,view.tanY);
     gl.bindVertexArray(null);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.drawArrays(gl.TRIANGLES,0,3);stats.drawCalls++;
   }
+  if(ghost)drawGhost(ghost,state,view,time);
   gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   let n=fillTracks();
   if(n){frame(P.mark,view,time);sprites(tracks,n);}
-  n=fillPuffs();
+  n=fillPuffs(time);
   if(n){frame(P.puff,view,time);sprites(puffs,n);}
-  if(courseLook.snow){
-    const f=frame(P.flake,view,time),count=Math.round(120+260*LADDER[rung][1]);
+  {
+    const air=AIR.indexOf(courseLook.air),f=frame(P.flake,view,time),count=Math.round([380,34,420,90][air]*(.35+.65*LADDER[rung][1]));
+    gl.uniform1i(f.uAir,air);
     gl.uniform1f(f.uScale,canvas.height);gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,count);stats.drawCalls++;stats.vertices+=count;
   }
   gl.depthMask(true);gl.disable(gl.BLEND);
+  showScreen(mode==="hero"?0:smooth(26,58,state.speed));
+}
+// The ghost is glass: its nearest faces first go to the depth buffer, then its colour once.
+function drawGhost(pose,state,view,time){
+  const away=Math.hypot(pose.x-state.x,pose.z-state.z);
+  if(away>220||away<1.5)return;
+  const up=pose.deck?0:Math.max(lift(pose.x,pose.z),0),y=pose.y+up;
+  const base=multiply(multiply(translate(pose.x,y+(CAR_SCALE-1)*1.03,pose.z),grow(yaw(pose.theta))),multiply(roll(pose.roll),pitch(pose.pitch)));
+  for(let i=0;i<4;i++){
+    const left=i%2===0,spin=life.time*24%6.283;
+    wheelModels[i]=multiply(base,multiply(multiply(translate(left?-WHEEL_X:WHEEL_X,WHEEL_VISUAL-1.03,i>1?WHEEL_Z:-WHEEL_Z),yaw(left?Math.PI:0)),pitch(left?-spin:spin)));
+  }
+  const car=carOf(pose.car);
+  const u=frame(P.object,view,time);
+  gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,0);gl.uniform1f(u.uBrake,0);gl.uniform1f(u.uOpen,1);
+  gl.uniform1f(u.uGhost,.14+.50*smooth(3,14,away));
+  gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
+  gl.enable(gl.CULL_FACE);gl.colorMask(false,false,false,false);drawCar(P.object,base,car);
+  gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);drawCar(P.object,base,car);
+  gl.disable(gl.BLEND);gl.uniform1f(u.uGhost,0);gl.uniform1f(u.uOpen,0);
 }
 function sprites(target,n){
   gl.bindVertexArray(target.vao);gl.bindBuffer(gl.ARRAY_BUFFER,target.buffer);
@@ -514,8 +696,17 @@ function fillTracks(){
   }
   return o/8;
 }
-function fillPuffs(){
-  const {data}=puffs;let o=0;
+function fillPuffs(time){
+  const {data}=puffs,{view}=views;let o=0;
+  // Chimneys, camp fires and flares: each cloud's place follows from the time alone.
+  for(const c of alive.smoke){
+    if(c.show<=0||o>=SMOKE*8-48||!inside(c.x,c.z,12,view,170))continue;
+    for(let k=0;k<6;k++){
+      const t=(time*c.slow+c.phase+k/6)%1,age=t/c.slow;
+      data[o]=c.x+age*.9+Math.sin(age*1.3+c.phase*9)*.3*t;data[o+1]=c.y+c.rise*age*(1-.25*t);data[o+2]=c.z+age*.4;data[o+3]=c.size*(.7+t*4.2);
+      data[o+4]=1-t;data[o+5]=c.thick*c.show*Math.min(1,t*8);data[o+6]=c.tone+(k*.37+c.phase)%1*.98;data[o+7]=0;o+=8;
+    }
+  }
   for(let kind=1;kind>=0;kind--){
     const source=kind?dust.stones:dust.data;
     for(let i=0;i<source.length;i+=9){
@@ -527,5 +718,5 @@ function fillPuffs(){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,stats,dust,sampleFrame,get land(){return land;}};
+return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},setCar(id){ownCar=carOf(id);},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

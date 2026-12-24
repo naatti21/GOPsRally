@@ -113,7 +113,9 @@ export function paintRoad(surface){
 export const ATLAS={
   seven:[0,0,128,128],arrow:[128,0,128,128],tape:[256,0,256,64],check:[256,64,256,64],
   kettu:[512,0,256,128],gops:[0,128,512,96],ridge:[512,128,512,96],routa:[0,224,512,96],
-  halla:[512,224,512,96],korpi:[0,320,512,96],fox:[768,0,128,128],plate:[896,0,128,64],arrowLeft:[0,416,96,96]
+  halla:[512,224,512,96],korpi:[0,320,512,96],fox:[768,0,128,128],plate:[896,0,128,64],arrowLeft:[0,416,96,96],
+  susi:[96,416,192,96],ilves:[288,416,192,96],karhu:[480,416,192,96],
+  susiFace:[672,416,96,96],ilvesFace:[768,416,96,96],karhuFace:[864,416,96,96]
 };
 export function paintAtlas(sign){
   const c=document.createElement("canvas");c.width=1024;c.height=512;
@@ -157,6 +159,23 @@ export function paintAtlas(sign){
     poly("#fff3d8",[[18,66],[52,74],[64,116]]);poly("#fff3d8",[[110,66],[76,74],[64,116]]);
     poly("#17233a",[[38,58],[52,64],[42,68]]);poly("#17233a",[[90,58],[76,64],[86,68]]);poly("#17233a",[[56,106],[72,106],[64,118]]);
   });
+  cell("susi",word("SUSI","#0d1a42","#dbeaff"));
+  cell("ilves",word("ILVES","#17171c","#ffc414"));
+  cell("karhu",word("KARHU","#123d28","#f5e0a8"));
+  // Faces for the bonnets, drawn on a 128 square like the fox.
+  const face=(back,parts)=>w=>{
+    g.scale(w/128,w/128);g.fillStyle=back;g.fillRect(0,0,128,128);
+    for(const [color,...points] of parts)for(const flip of [1,-1]){
+      g.fillStyle=color;g.beginPath();
+      points.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"](64+flip*(x-64),y));g.fill();
+    }
+  };
+  cell("susiFace",face("#0d1a42",[["#8fa3c4",[64,34],[44,40],[22,6],[14,60],[34,92],[64,120]],["#eef4ff",[64,70],[36,78],[48,104],[64,120]],
+    ["#0d1a42",[34,62],[54,70],[38,74]],["#0d1a42",[64,104],[54,104],[64,118]]]));
+  cell("ilvesFace",face("#17171c",[["#17171c",[0,0],[1,0],[1,1]],["#ffc414",[64,34],[46,36],[18,2],[20,40],[12,84],[34,104],[64,114]],["#fff6dc",[64,74],[44,84],[12,84],[34,108],[64,118]],
+    ["#17171c",[32,56],[54,64],[38,70]],["#17171c",[64,84],[54,82],[64,94]],["#17171c",[18,2],[28,16],[20,20]]]));
+  cell("karhuFace",face("#123d28",[["#c98d3c",[64,26],[46,28],[38,14],[22,14],[14,28],[22,44],[16,72],[30,102],[64,116]],["#f5e0a8",[64,66],[46,72],[42,94],[64,108]],
+    ["#123d28",[34,50],[46,52],[40,60]],["#123d28",[64,72],[52,74],[64,86]]]));
   cell("plate",(w,h)=>{g.fillStyle="#f4f1e6";g.fillRect(0,0,w,h);g.fillStyle="#1a1f2b";font(34,"800");g.fillText("GR-07",w/2,h/2+2);});
   return c;
 }

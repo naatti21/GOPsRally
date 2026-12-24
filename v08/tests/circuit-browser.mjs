@@ -25,7 +25,7 @@ try {
   await page.waitForFunction(()=>document.documentElement.classList.contains("menu"));
   assert.equal(await page.evaluate(()=>window.roadlabQA),undefined);
   assert.equal(await page.locator("#camera,#modes").count(),0,"one camera, one way to steer");
-  await page.goto(base+shared+"&qa=1&quality=6");
+  await page.goto(base+shared+"&qa=1&quality=7");
   const race=()=>page.evaluate(()=>window.roadlabQA.raceInfo());
   const open=async id=>{
     await page.locator("#"+id).tap();
@@ -94,6 +94,12 @@ try {
   assert.equal(await page.locator("#panel-title").textContent(),"Rainy Hollow","the last course is remembered");
   await open("reverse");
   await page.waitForFunction(best=>document.querySelector("#best").textContent===best,best);
+  // The saved lap is ready to race against, then the leader's, then nobody's.
+  await page.waitForFunction(()=>window.roadlabQA.ghost.name==="your best"&&window.roadlabQA.ghost.ticks>3000,null,{timeout:60000});
+  await page.locator("#ghost").tap();
+  await page.waitForFunction(()=>window.roadlabQA.ghost.name==="Teemu N"&&document.querySelector("#ghost b").textContent==="LEADER",null,{timeout:60000});
+  await page.locator("#ghost").tap();
+  await page.waitForFunction(()=>!window.roadlabQA.ghost.ticks);
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>!key.startsWith("gops.rally08."))),[]);
   assert.deepEqual(errors,[]);
   assert.deepEqual(requests,[],"only the list service is called");

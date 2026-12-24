@@ -72,6 +72,9 @@ export class Board {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS runs (
       id TEXT PRIMARY KEY, mode TEXT NOT NULL, name TEXT NOT NULL, name_key TEXT NOT NULL,
       ticks INTEGER NOT NULL, at INTEGER NOT NULL, code TEXT NOT NULL, UNIQUE(mode,name_key))`);
+    // Only runs in another car than the first one have a row here, so the
+    // table of runs stays exactly as it was.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS cars (id TEXT PRIMARY KEY, car TEXT NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS by_time ON runs (mode,ticks,at)");
   }
   rows(query,...values){return this.sql.exec(query,...values).toArray();}
@@ -92,7 +95,7 @@ export class Board {
   }
   list(mode){
     const [{drivers}]=this.rows("SELECT COUNT(*) AS drivers FROM runs WHERE mode=?",mode);
-    return {mode,drivers,runs:this.rows("SELECT id,name,ticks,at FROM runs WHERE mode=? ORDER BY ticks,at LIMIT ?",mode,LIST_SIZE)};
+    return {mode,drivers,runs:this.rows("SELECT id,name,ticks,at,car FROM runs LEFT JOIN cars USING (id) WHERE mode=? ORDER BY ticks,at LIMIT ?",mode,LIST_SIZE)};
   }
   run(id){
     const [row]=this.rows("SELECT id,mode,name,ticks,at,code FROM runs WHERE id=?",id);
@@ -123,14 +126,18 @@ export class Board {
         id,mode,replay.name,key,ticks,at,replay.code);
     }
     row=find();
+    this.sql.exec("DELETE FROM cars WHERE id=?",row.id);
+    if(replay.car&&replay.car!=="kettu")this.sql.exec("INSERT INTO cars (id,car) VALUES (?,?)",row.id,replay.car);
     const standing=this.standing(row);
     this.sql.exec("DELETE FROM runs WHERE mode=? AND id NOT IN (SELECT id FROM runs WHERE mode=? ORDER BY ticks,at LIMIT ?)",
       mode,mode,MAX_DRIVERS);
+    this.sql.exec("DELETE FROM cars WHERE id NOT IN (SELECT id FROM runs)");
     return {...row,...standing,improved:true};
   }
   remove(id,key){
     if(!this.env.ADMIN_KEY||key!==this.env.ADMIN_KEY)throw new Refused(403,"Not allowed");
     this.sql.exec("DELETE FROM runs WHERE id=?",id);
+    this.sql.exec("DELETE FROM cars WHERE id=?",id);
     return {ok:true};
   }
 

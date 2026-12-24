@@ -21,14 +21,14 @@ export function drive({classic=true,laps=1,maxSpeed}={}){
 
 // The same for 0.8: any course, either direction.
 const courses=new Map();
-export function drive08({course="ridge",reverse=false,maxSpeed}={}){
+export function drive08({course="ridge",reverse=false,car="kettu",maxSpeed}={}){
   const key=boardId(course,reverse);
   if(!courses.has(key))courses.set(key,createCourse(course,reverse).surface);
-  const road=courses.get(key),race=createRace08(road);
+  const road=courses.get(key),race=createRace08(road,null,car);
   while(!race.laps.length)stepRace08(road,race,raceButtons08(road,race.drive.state,maxSpeed));
   endRace08(race);
   const best=bestLap08(race);
-  return {course,reverse,bestTicks:best.ticks,tape:tapeUntil08(race.tape,best.end)};
+  return {course,reverse,car,bestTicks:best.ticks,tape:tapeUntil08(race.tape,best.end)};
 }
 export const pack08=(run,name)=>encodeReplay08({...run,name});
 export const pack=(run,name)=>encodeReplay({...run,name});

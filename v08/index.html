@@ -37,6 +37,10 @@
     <span class="map-note" id="map-length">2.2 KM</span>
   </aside>
 
+  <div id="cues" class="cues" aria-hidden="true">
+    <output id="gap" hidden></output>
+    <div id="notes"></div>
+  </div>
   <div id="flight" hidden></div>
   <div class="speed"><strong id="speed">0</strong><div><span>KM/H</span></div></div>
 
@@ -53,6 +57,8 @@
       <button type="button" id="sound" aria-pressed="false">Sound off</button>
       <h1 id="panel-title">Gravel <em>Ridge</em></h1>
       <p id="panel-copy">Up to 5 laps · best lap counts · 2.2 km · Auto throttle</p>
+      <div id="medals" class="medals" role="img"></div>
+      <div id="specs" class="specs" role="img" hidden></div>
       <form id="entry" class="entry" hidden>
         <label for="nick" id="entry-label">Your nickname</label>
         <div><input id="nick" autocomplete="nickname" spellcheck="false" enterkeyhint="done" maxlength="24"><button type="submit">SAVE</button></div>
@@ -78,10 +84,16 @@
         <button type="button" id="forward" aria-pressed="true">FORWARD</button>
         <button type="button" id="reverse" aria-pressed="false">REVERSE</button>
       </div>
+      <div id="options" class="options" role="group" aria-label="Options">
+        <button type="button" id="ghost"><small>GHOST</small><b></b></button>
+        <button type="button" id="codriver"><small>CO-DRIVER</small><b></b></button>
+        <button type="button" id="daytime"><small>TIME</small><b></b></button>
+        <button type="button" id="car"><small>CAR</small><b></b></button>
+      </div>
       <button id="start" class="start-button" type="button">START RACE <span>→</span></button>
       <button id="end" class="secondary-button" type="button" hidden>End session · keep best lap</button>
       <button id="restart" class="secondary-button" type="button" hidden>Restart race</button>
-      <small id="control-hint">Steer with the outer buttons and slide across to countersteer. Brake in the middle. Hold to reverse. Keyboard: ← → and Space.</small>
+      <small id="control-hint">Outer buttons steer, the middle one brakes and reverses. Keyboard: ← → and Space.</small>
     </div>
   </div>
   <div id="replay-bar" class="replay-bar" hidden>

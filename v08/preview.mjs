@@ -216,7 +216,7 @@ function start(renderer) {
     if(replay.course!==course.id||replay.reverse!==reverse)return;
     commitEntry();clearTimeout(endTimer);
     watching=createPlayer(surface,replay);
-    race=watching.race;drive=race.drive;renderer.advance(drive.state,drive.body,0);
+    race=watching.race;drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);
     running=true;paused=false;countdown=0;accumulator=0;lastLap=0;
     $("replay-label").textContent="REPLAY · "+name;
     $("replay-bar").hidden=false;
@@ -374,7 +374,7 @@ function start(renderer) {
   function startRace(){
     if(opening)return;
     commitEntry();screen++;highlight=-1;notice="";hideShare();
-    race=createRace(surface,best);drive=race.drive;renderer.advance(drive.state,drive.body,0);
+    race=createRace(surface,best);drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
     $("pause").textContent="PAUSE";
@@ -469,6 +469,7 @@ function start(renderer) {
       best=race.best;
       saveBest(store,best,board());
     }
+    if(race.laps.length!==lastLap)renderer.celebrate();
     if(race.finished){completeRace();return;}
     if(race.laps.length!==lastLap){
       lastLap=race.laps.length;
@@ -527,7 +528,7 @@ function start(renderer) {
 
   if(qa)window.roadlabQA={
     reset(options){
-      race=createRace(surface,best);drive=race.drive=createDrive(surface,options);lastLap=0;
+      race=createRace(surface,best);drive=race.drive=createDrive(surface,options);lastLap=0;renderer.tidy();
       running=false;paused=false;countdown=0;
       logo.classList.add("hidden");clearInput();lastHud=lastMap=-Infinity;},
     hold(){manualSimulation=true;},

@@ -3,7 +3,7 @@
 const FOREST=["spruceTall","spruceWide","pine"];
 
 const ridge={
-  look:{sun:[2.62,1.72,1.00],sky:[.27,.38,.70],ground:[.24,.18,.17],fogNear:[.62,.52,.58],fogFar:[1.02,.66,.44],
+  look:{air:"leaf",sun:[2.62,1.72,1.00],sky:[.27,.38,.70],ground:[.24,.18,.17],fogNear:[.62,.52,.58],fogFar:[1.02,.66,.44],
     zenith:[.24,.36,.66],glow:[1.1,.55,.20],cloud:[1.25,.86,.68],cover:.52,snow:0,wet:0,dirt:[.36,.245,.155]},
   sign:"GRAVEL RIDGE",
   // Room to run wide after the jump when driven in reverse: [from, to, lateral].
@@ -63,7 +63,7 @@ const ridge={
 };
 
 const rain={
-  look:{sun:[2.05,1.66,1.18],sky:[.36,.45,.62],ground:[.17,.19,.15],fogNear:[.47,.54,.60],fogFar:[.86,.82,.72],
+  look:{air:"rain",sun:[2.05,1.66,1.18],sky:[.36,.45,.62],ground:[.17,.19,.15],fogNear:[.47,.54,.60],fogFar:[.86,.82,.72],
     zenith:[.27,.36,.50],glow:[.80,.55,.28],cloud:[1.0,.95,.90],cover:.40,snow:0,wet:1,dirt:[.21,.135,.085]},
   sign:"RAINY HOLLOW",
   sections:[
@@ -110,7 +110,7 @@ const rain={
 };
 
 const frost={
-  look:{sun:[2.10,1.52,1.12],sky:[.34,.47,.80],ground:[.34,.38,.50],fogNear:[.60,.68,.84],fogFar:[.98,.80,.74],
+  look:{air:"snow",sun:[2.10,1.52,1.12],sky:[.34,.47,.80],ground:[.34,.38,.50],fogNear:[.60,.68,.84],fogFar:[.98,.80,.74],
     zenith:[.22,.38,.70],glow:[1.0,.50,.28],cloud:[1.10,.88,.86],cover:.50,snow:1,wet:0,dirt:[.66,.70,.78]},
   sign:"FROST LAKE", bank:1,
   sections:[
@@ -150,7 +150,7 @@ const frost={
   wires:[]
 };
 const salmon={
-  look:{sun:[2.45,2.05,1.50],sky:[.36,.50,.74],ground:[.27,.24,.18],fogNear:[.50,.66,.80],fogFar:[.84,.86,.82],
+  look:{air:"pollen",sun:[2.45,2.05,1.50],sky:[.36,.50,.74],ground:[.27,.24,.18],fogNear:[.50,.66,.80],fogFar:[.84,.86,.82],
     zenith:[.13,.34,.68],glow:[.80,.62,.36],cloud:[1.0,.98,.94],cover:.52,snow:0,wet:0,dirt:[.42,.34,.24],sea:[.008,.115,.20],shoal:[.10,.36,.34],cliff:[1.75,1.62,1.36]},
   sign:"SALMONSNAKE TAIL",
   sections:[

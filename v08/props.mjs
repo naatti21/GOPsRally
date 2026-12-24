@@ -1,7 +1,7 @@
 // Low-poly prop library. Every shape is original and generated in code.
 // Origin is on the ground; +z is the front of anything that faces somewhere.
 import {createMesh,mixColor} from "./mesh.mjs";
-import {camper,caravan,parked,dome,campfire,table,snowman,turbine,tower,tractor} from "./camp.mjs";
+import {camper,caravan,parked,dome,campfire,table,snowman,turbine,blades,tower,tractor} from "./camp.mjs";
 import * as coast from "./coast.mjs";
 import {createRandom} from "./noise.mjs";
 const BARK=[.30,.21,.16],WOOD=[.52,.37,.24],WHITE=[.95,.91,.82],RED=[.55,.17,.13],ROOF=[.23,.22,.25],DARK=[.09,.10,.12];
@@ -353,6 +353,7 @@ export function buildProps(){
     table:{mesh:table(),shadow:1.2},
     snowman:{mesh:snowman(),shadow:1},
     turbine:{mesh:turbine(),shadow:2},
+    blades:{mesh:blades(),shadow:0,motion:1},
     tower:{mesh:tower(),shadow:3.4},
     tractor:{mesh:tractor(),shadow:2.2},
     stump:{mesh:stump(),shadow:.9},
@@ -367,7 +368,7 @@ export function buildProps(){
     stonetower:{mesh:coast.stonetower(),shadow:4},
     lighthouse:{mesh:coast.lighthouse(),shadow:4},
     stonewall:{mesh:coast.stonewall(),shadow:1},
-    sailboat:{mesh:coast.sailboat(),shadow:0},
+    sailboat:{mesh:coast.sailboat(),shadow:0,motion:5},
     searock:{mesh:coast.searock(105),shadow:0},
     salmonsnake:{mesh:coast.salmonsnake(),shadow:0}
   };

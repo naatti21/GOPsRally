@@ -1,9 +1,11 @@
-import {createDust} from "./dust.mjs";
+import {createDust,TONES} from "./dust.mjs";
 import {HALF,CENTER,smooth} from "./land.mjs";
 import {buildProps} from "./props.mjs";
 import {buildCar,buildWheel,WHEEL_VISUAL} from "./car.mjs";
 import {STRIDE,packVertices} from "./mesh.mjs";
 import {noisePixels,NOISE_SIZE,paintGround,paintRoad,paintAtlas,ROAD_MAP} from "./textures.mjs";
+import {createWreck,SOFT} from "./wreck.mjs";
+import {buildAlive,createAlive} from "./alive.mjs";
 import {createViews} from "./views.mjs";
 import * as glsl from "./shaders.mjs";
 import {TYRE_RADIUS} from "./contact.mjs";
@@ -178,12 +180,13 @@ const cellOf=(x,z)=>clamp(Math.floor((z-CENTER.z+HALF)/CELL),0,CELLS-1)*CELLS+cl
 function plant(lists){
 props=[];
 for(const [name,items] of Object.entries(lists)){
-  const {mesh,low,shadow,flat=false}=kinds[name];
+  const {mesh,low,shadow,flat=false,motion=0}=kinds[name];
   // Random order inside a cell, so thinning the cover stays even.
   items.forEach(o=>{o.cell=cellOf(o.x,o.z);o.key=o.cell+o.phase/6.2832*.99;});
   items.sort((a,b)=>a.key-b.key);
   const data=new Float32Array(items.length*8),runs=[];
   items.forEach((o,i)=>{
+    o.index=i;
     data.set([o.x,o.y,o.z,o.scale,Math.cos(o.angle),Math.sin(o.angle),o.tint,o.phase],i*8);
     const last=runs.at(-1);
     if(last?.cell===o.cell)last.count++;else runs.push({cell:o.cell,start:i,count:1});
@@ -193,9 +196,29 @@ for(const [name,items] of Object.entries(lists)){
     const buffer=gl.createBuffer(),model=upload(shape.verts);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
     instanceSlots(model.vao,buffer);
-    props.push({name,lod,...model,verts:model.buffer,buffer,data,runs,total:items.length,live:0,shadow,flat,thin:flat||name==="reeds",cheer:name==="fanCheer",crowd:name.startsWith("fan"),packed:new Float32Array(data.length)});
+    props.push({name,lod,...model,verts:model.buffer,buffer,data,runs,total:items.length,live:0,shadow,flat,motion,thin:flat||name==="reeds",cheer:name==="fanCheer",crowd:name.startsWith("fan"),packed:new Float32Array(data.length)});
   }
 }
+}
+// Props the car knocks over and everything that moves by itself.
+const wreck=createWreck(kinds), alive=createAlive();
+const AIR=["snow","leaf","rain","pollen"];
+const wreckVao=gl.createVertexArray(), wreckBuffer=gl.createBuffer();
+gl.bindVertexArray(wreckVao);gl.bindBuffer(gl.ARRAY_BUFFER,wreckBuffer);gl.bufferData(gl.ARRAY_BUFFER,wreck.buffer,gl.DYNAMIC_DRAW);
+for(const [slot,size,type,normalized,offset] of [[0,3,gl.FLOAT,false,0],[1,4,gl.BYTE,false,12],[2,4,gl.UNSIGNED_BYTE,true,16],[3,2,gl.UNSIGNED_SHORT,true,20]]){
+  gl.enableVertexAttribArray(slot);gl.vertexAttribPointer(slot,size,type,normalized,STRIDE,offset);
+}
+gl.bindVertexArray(null);
+const movers=Object.entries(buildAlive()).map(([name,{mesh,motion}])=>{
+  const model=upload(mesh.verts),buffer=gl.createBuffer(),group=alive.groups[name];
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,group.data.byteLength,gl.DYNAMIC_DRAW);
+  instanceSlots(model.vao,buffer);
+  return {...model,buffer,motion,group};
+});
+// A prop that is down is drawn at no size, a flattened plant at a low one.
+function resize(name,item,scale){
+  for(const p of props)if(p.name===name)p.data[item.index*8+3]=scale;
+  dirty=true;
 }
 const carMesh=upload(buildCar().verts), wheelMesh=upload(buildWheel().verts);
 
@@ -215,7 +238,7 @@ function bakeLight(){
   gl.viewport(0,0,size,size);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   gl.useProgram(bake.p);gl.uniform1f(bake.u.uCells,cells);gl.colorMask(true,false,false,false);
-  for(const p of props)if(!p.flat&&p.lod!=="far"&&p.name!=="reeds"){gl.bindVertexArray(p.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,p.count,p.total);}
+  for(const p of props)if(!p.flat&&p.lod!=="far"&&p.name!=="reeds"&&p.motion!==1){gl.bindVertexArray(p.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,p.count,p.total);}
   // Bridges shade what lies under them.
   gl.bindVertexArray(wireMesh.vao);gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,0,0);gl.drawArrays(gl.TRIANGLES,0,wireMesh.count);
   const square=gl.createBuffer(),vao=gl.createVertexArray();
@@ -259,7 +282,8 @@ function pool(corner,count){
   instanceSlots(vao,buffer);
   return {vao,buffer,data};
 }
-const puffs=pool(corners,(dust.data.length+dust.stones.length)/9), tracks=pool(strip,dust.marks.length/9);
+const SMOKE=150;
+const puffs=pool(corners,(dust.data.length+dust.stones.length)/9+SMOKE), tracks=pool(strip,dust.marks.length/9);
 
 // --- Courses -------------------------------------------------------------------
 // GPU objects made for one course are listed here and freed before the next.
@@ -280,9 +304,10 @@ function load(course){
   courseTextures.push(texture(7,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ROAD_MAP.width,ROAD_MAP.height,0,gl.RGBA,gl.UNSIGNED_BYTE,paintRoad(surface))));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   ground=buildGround();
-  plant(lists);wireMesh=upload(standing.verts);
+  plant(lists.turbine?{...lists,blades:lists.turbine.map(o=>({...o}))}:lists);wireMesh=upload(standing.verts);
   courseTextures.push(bakeLight());
-  dust.reset(theme.look);life.owner=null;dirty=true;
+  dust.reset(theme.look);life.owner=null;
+  wreck.load(lists,(x,z)=>Math.max(land.height(x,z),land.water(x,z)));alive.load(course);dirty=true;
   const look=theme.look;
   for(const {p,u} of Object.values(P)){
     gl.useProgram(p);
@@ -313,12 +338,16 @@ function pitch(t){const m=identity(),c=Math.cos(t),s=Math.sin(t);m[5]=c;m[6]=s;m
 const I=identity(), carLight=new Float32Array(16), wheelModels=[null,null,null,null];
 
 // --- Car life: everything here is drawing only ----------------------------------
-const views=createViews(), life={owner:null,spin:0,steer:0,lean:0,squat:0,brake:0,dirt:0,speed:0,time:0};
+const views=createViews(), life={owner:null,spin:0,steer:0,lean:0,squat:0,brake:0,dirt:0,speed:0,time:0,clock:0,hit:0,braked:false};
 function advance(state,body,dt){
   onDeck=Boolean(state.deck);
   dust.step(state,body,dt);views.step(state,dt,Math.max(dust.impact,state.hit*.8));
   if(life.owner!==state){Object.assign(life,{owner:state,spin:0,steer:0,lean:0,squat:0,brake:0,speed:state.speed});}
   if(!dt)return;
+  knock(state,body);wreck.step(dt);
+  life.clock+=dt;
+  // Birds and beasts need no more than 60 steps a second.
+  if(life.clock>=1/61){alive.step(state,surface.sample(state.x,state.z,below,body.y)?.s,life.clock);life.clock=0;snap(state);}
   const fx=Math.sin(state.theta),fz=Math.cos(state.theta),forward=state.vx*fx+state.vz*fz,side=state.vx*fz-state.vz*fx;
   const push=(state.speed-life.speed)/dt;life.speed=state.speed;life.time+=dt;
   life.spin=(life.spin+forward/WHEEL_VISUAL*dt)%(Math.PI*2);
@@ -329,6 +358,50 @@ function advance(state,body,dt){
   life.squat+=(clamp(push*-.0026,-.05,.085)-life.squat)*(1-Math.exp(-dt*8));
   life.brake+=((push<-14&&state.material==="road"?1:0)-life.brake)*(1-Math.exp(-dt*20));
   life.dirt=Math.min(1,life.dirt+dt*(state.speed>6?.007+dust.slip*.035+(state.material==="grass"?.03:0):0)+dust.impact*dt*.12);
+}
+
+const LEAVES={leaf:[TONES.gold,TONES.green],rain:[TONES.green],snow:[TONES.snow],pollen:[TONES.green,TONES.straw]};
+function knock(state,body){
+  const y=body.y+land.extra(state.x,state.z)*(onDeck?0:1);
+  for(const {type,item} of wreck.hit(state,y)){
+    const soft=SOFT[type];
+    if(soft){
+      resize(type,item,item.scale*.42);
+      if(type!=="crop"||Math.random()<.35)dust.scatter(TONES[soft],item.x,item.y+.5,item.z,state.vx*.35,state.vz*.35,type==="crop"?2:7,3+state.speed*.09);
+    }else{
+      resize(type,item,0);
+      dust.scatter(type==="tyres"?TONES.smoke:type==="marker"||type==="board"||type==="boardLeft"||type==="fence"?TONES.wood:TONES.straw,item.x,item.y+.9,item.z,state.vx*.6,state.vz*.6,9,3+state.speed*.14,false);
+    }
+  }
+  // A tree that is hit shakes its leaves, or its snow, down on the car.
+  if(state.hit>life.hit+.2){
+    const tones=LEAVES[courseLook.air],n=Math.round(10+state.hit*26);
+    for(const tone of tones)dust.scatter(tone,state.x,body.y+4.5,state.z,state.vx*.1,state.vz*.1,n/tones.length,2.6);
+    if(courseLook.snow)for(let k=0;k<8;k++)dust.puff(TONES.snow,state.x+(Math.random()-.5)*4,body.y+4,state.z+(Math.random()-.5)*4,0,0,-1.6,.5,1,1.1,1.5);
+    wreck.events.push("thud");
+  }
+  life.hit=state.hit;
+}
+// Photographers flash as the car goes by, and the exhaust pops off the throttle.
+function snap(state){
+  if(Math.random()<alive.cheer*.16){
+    const crowd=alive.crowds.reduce((a,b)=>b.near>a.near?b:a),a=crowd.theta;
+    const along=(Math.random()-.5)*20,x=crowd.x+Math.sin(a)*along,z=crowd.z+Math.cos(a)*along;
+    dust.puff(TONES.flash,x,land.height(x,z)+1.9,z,0,0,0,1,.55,.10,0);
+  }
+}
+// Everything stands again and nobody has been scared yet.
+function tidy(){
+  for(const {type,item} of wreck.mend())resize(type,item,item.scale);
+  alive.mend();
+}
+// Paper and stars from both sides of the finish arch.
+function celebrate(){
+  for(const side of [-1,1]){
+    const c=surface.track.centerline((surface.finish+40)%surface.lap),x=c.x+Math.cos(c.theta)*side*11,z=c.z-Math.sin(c.theta)*side*11,y=land.height(x,z);
+    for(const tone of [TONES.red,TONES.blue,TONES.gold,TONES.snow])dust.scatter(tone,x,y+5,z,-Math.cos(c.theta)*side*3,Math.sin(c.theta)*side*3,16,9);
+  }
+  wreck.events.push("cheer");
 }
 
 // --- Adaptive quality ------------------------------------------------------------
@@ -467,12 +540,31 @@ function render(state,body,mode="chase",now=performance.now()){
   drawCar(P.object,pose);
   gl.uniform1f(u.uOpen,0);gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
   draw(wireMesh);
+  if(wreck.used){
+    const fresh=wreck.pose();
+    if(fresh){
+      const from=fresh[0]*wreck.bytesPerPiece,size=(fresh[1]-fresh[0])*wreck.bytesPerPiece;
+      gl.bindBuffer(gl.ARRAY_BUFFER,wreckBuffer);gl.bufferSubData(gl.ARRAY_BUFFER,from,new Uint8Array(wreck.buffer,from,size));
+    }
+    gl.disable(gl.CULL_FACE);gl.uniform1f(u.uOpen,1);
+    draw({vao:wreckVao,count:wreck.used*wreck.ROOM});
+    gl.uniform1f(u.uOpen,0);
+  }
+  gl.enable(gl.CULL_FACE);
+  for(const {vao,buffer,count,motion,group} of movers){
+    if(!group.count)continue;
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,group.data,0,group.count*8);
+    gl.uniform1i(u.uMotion,motion);draw({vao,count},group.count);
+  }
+  gl.uniform1i(u.uMotion,0);
   for(const p of props){
     if(!p.live)continue;
+    if(p.motion)gl.uniform1i(u.uMotion,p.motion);
     if(p.thin)gl.disable(gl.CULL_FACE);else gl.enable(gl.CULL_FACE);
     if(p.cheer)gl.uniform1f(u.uCheer,1);
     if(p.crowd)gl.uniform1f(u.uCrowd,1);
     draw(p,p.live);
+    if(p.motion)gl.uniform1i(u.uMotion,0);
     if(p.crowd)gl.uniform1f(u.uCrowd,0);
     if(p.cheer)gl.uniform1f(u.uCheer,0);
   }
@@ -492,10 +584,11 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   let n=fillTracks();
   if(n){frame(P.mark,view,time);sprites(tracks,n);}
-  n=fillPuffs();
+  n=fillPuffs(time);
   if(n){frame(P.puff,view,time);sprites(puffs,n);}
-  if(courseLook.snow){
-    const f=frame(P.flake,view,time),count=Math.round(120+260*LADDER[rung][1]);
+  {
+    const air=AIR.indexOf(courseLook.air),f=frame(P.flake,view,time),count=Math.round([380,34,420,90][air]*(.35+.65*LADDER[rung][1]));
+    gl.uniform1i(f.uAir,air);
     gl.uniform1f(f.uScale,canvas.height);gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,count);stats.drawCalls++;stats.vertices+=count;
   }
   gl.depthMask(true);gl.disable(gl.BLEND);
@@ -514,8 +607,17 @@ function fillTracks(){
   }
   return o/8;
 }
-function fillPuffs(){
-  const {data}=puffs;let o=0;
+function fillPuffs(time){
+  const {data}=puffs,{view}=views;let o=0;
+  // Chimneys, camp fires and flares: each cloud's place follows from the time alone.
+  for(const c of alive.smoke){
+    if(c.show<=0||o>=SMOKE*8-48||!inside(c.x,c.z,12,view,170))continue;
+    for(let k=0;k<6;k++){
+      const t=(time*c.slow+c.phase+k/6)%1,age=t/c.slow;
+      data[o]=c.x+age*.9+Math.sin(age*1.3+c.phase*9)*.3*t;data[o+1]=c.y+c.rise*age*(1-.25*t);data[o+2]=c.z+age*.4;data[o+3]=c.size*(.7+t*4.2);
+      data[o+4]=1-t;data[o+5]=c.thick*c.show*Math.min(1,t*8);data[o+6]=c.tone+(k*.37+c.phase)%1*.98;data[o+7]=0;o+=8;
+    }
+  }
   for(let kind=1;kind>=0;kind--){
     const source=kind?dust.stones:dust.data;
     for(let i=0;i<source.length;i+=9){
@@ -527,5 +629,5 @@ function fillPuffs(){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,stats,dust,sampleFrame,get land(){return land;}};
+return {load,render,advance,tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

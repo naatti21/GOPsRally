@@ -204,13 +204,29 @@ void main(){
 export const objectVS=HEAD+WORLD+`
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNormal; layout(location=2) in vec4 aColor; layout(location=3) in vec2 aUv;
 layout(location=4) in vec4 aSpot; layout(location=5) in vec4 aTurn;
-uniform mat4 uViewProj,uModel; uniform vec3 uEye; uniform float uTime2; uniform vec3 uSun2; uniform float uCheer,uCrowd,uOpen; uniform vec3 uCarAt;
+uniform mat4 uViewProj,uModel; uniform vec3 uEye; uniform float uTime2; uniform vec3 uSun2; uniform float uCheer,uCrowd,uOpen; uniform int uMotion; uniform vec3 uCarAt;
 uniform sampler2D uGround,uLightMap;
 out vec3 vW; out vec3 vN; out vec3 vC; out vec2 vUv; out float vShade; out float vAway; out vec3 vLocal; flat out int vM;
 void main(){
   int m=int(aNormal.w+.5);
   vec3 p=aPos*aSpot.w;
   vLocal=aPos;
+  // 1 turbine blades, 2 wings, 3 legs, 4 rotor, 5 a boat on the swell.
+  if(uMotion==1){
+    float a=uTime2*.9+aTurn.w,h=30.4*aSpot.w,c=cos(a),s=sin(a);vec2 b=vec2(p.x,p.y-h);
+    p.xy=vec2(b.x*c-b.y*s,b.x*s+b.y*c+h);
+  } else if(uMotion==2){
+    // aTurn.z: 0 sits with folded wings, .5 glides, 1 beats them.
+    float side=abs(p.x)-.10,beat=aTurn.z>.75?sin(uTime2*17.+aTurn.w)*.75:.22+.06*sin(uTime2*2.+aTurn.w);
+    if(side>0.){if(aTurn.z<.25){p.x=sign(p.x)*(.10+side*.10);p.z-=side*.35;}else p.y+=side*beat;}
+  } else if(uMotion==3){
+    float low=max(0.,.55*aSpot.w-p.y);
+    p.z+=low*sin(uTime2*15.+aTurn.w+(p.z>0.?2.4:0.)+(p.x>0.?.7:0.))*1.1*aTurn.z;
+  } else if(uMotion==4){
+    float a=uTime2*31.,c=cos(a),s=sin(a);p.xz=vec2(p.x*c-p.z*s,p.x*s+p.z*c);
+  } else if(uMotion==5){
+    float a=sin(uTime2*1.1+aTurn.w)*.07;p.x+=p.y*a;p.y+=sin(uTime2*.9+aTurn.w*2.)*.22-p.x*a;
+  }
   if(m==5||m==11){
     float bend=m==5?.012*p.y:.10*p.y;
     p.x+=sin(uTime2*1.5+aTurn.w+p.y*.35)*bend;p.z+=cos(uTime2*1.13+aTurn.w*1.7)*bend*.6;
@@ -371,9 +387,11 @@ void main(){
 export const puffFS=HEAD+LIGHT+`
 in vec2 vC; in vec4 vI; in float vSun; in float vAway; in vec2 vSeed; flat in int vTone; out vec4 frag;
 uniform sampler2D uNoise; uniform vec3 uRight,uUp;
-// 0 gravel dust, 1 wet dirt, 2 snow, 3 water, 4 tyre smoke.
-const vec3 SHADE[5]=vec3[5](vec3(.215,.145,.145),vec3(.10,.062,.040),vec3(.42,.49,.62),vec3(.30,.36,.42),vec3(.34,.34,.37));
-const vec3 LIT[5]=vec3[5](vec3(.90,.60,.365),vec3(.30,.195,.125),vec3(1.05,1.02,1.02),vec3(.95,.97,.98),vec3(.72,.71,.72));
+// In the order of TONES in dust.mjs.
+const vec3 SHADE[14]=vec3[14](vec3(.215,.145,.145),vec3(.10,.062,.040),vec3(.42,.49,.62),vec3(.30,.36,.42),vec3(.34,.34,.37),
+  vec3(.30,.19,.11),vec3(.48,.20,.05),vec3(.12,.18,.06),vec3(.45,.33,.14),vec3(.28,.20,.44),vec3(.50,.05,.04),vec3(.05,.16,.42),vec3(4.),vec3(3.,1.1,.2));
+const vec3 LIT[14]=vec3[14](vec3(.90,.60,.365),vec3(.30,.195,.125),vec3(1.05,1.02,1.02),vec3(.95,.97,.98),vec3(.72,.71,.72),
+  vec3(.92,.66,.42),vec3(1.15,.62,.16),vec3(.42,.52,.18),vec3(1.05,.86,.46),vec3(.72,.58,1.),vec3(1.15,.22,.14),vec3(.20,.50,1.15),vec3(6.),vec3(5.,3.,.9));
 void main(){
   if(vI.w>.5){
     if(max(abs(vC.x)*1.2,abs(vC.y))+abs(vC.x*vC.y)*.6>.82)discard;
@@ -411,19 +429,36 @@ void main(){
   frag=vec4(finish(c,0.),1.);
 }`;
 
-// Drifting snowflakes: points in a box that travels with the camera.
+// Weather in the air: points in a box that travels with the camera.
+// uAir: 0 snow, 1 leaves, 2 rain, 3 pollen.
 export const flakeVS=HEAD+`
-uniform mat4 uViewProj; uniform vec3 uEye; uniform float uTime,uScale; out float vA;
+uniform mat4 uViewProj; uniform vec3 uEye; uniform float uTime,uScale; uniform int uAir; out float vA; flat out vec2 vSeed;
 float h(float n){return fract(sin(n*12.9898)*43758.5453);}
 void main(){
   float i=float(gl_VertexID);vec3 box=vec3(46.,26.,46.);
-  vec3 p=vec3(h(i),h(i+.37),h(i+.71))*box;
-  p+=vec3(uTime*1.5+sin(uTime*.9+i)*.7,-uTime*(1.7+h(i+.13)),uTime*.6+cos(uTime*.7+i)*.7);
+  vec3 p=vec3(h(i),h(i+.37),h(i+.71))*box;vSeed=vec2(h(i+.53),uTime*(1.5+3.*h(i+.29))+i);
+  if(uAir==2)p+=vec3(uTime*3.,-uTime*(23.+5.*h(i+.13)),uTime*1.2);
+  else if(uAir==3)p+=vec3(uTime*.5+sin(uTime*.6+i)*1.1,sin(uTime*.4+i*2.)*.8,cos(uTime*.5+i)*1.1);
+  else p+=vec3(uTime*1.5+sin(uTime*.9+i)*.7,-uTime*(1.7+h(i+.13)),uTime*.6+cos(uTime*.7+i)*.7);
   p=mod(p-uEye,box)-box*.5+uEye;
   gl_Position=uViewProj*vec4(p,1.);
-  float w=max(1.,gl_Position.w);
-  gl_PointSize=clamp(uScale*(.045+.05*h(i+.9))/w,1.,uScale*.012);
-  vA=smoothstep(2.,6.,w)*(1.-smoothstep(16.,23.,w))*.8;
+  float w=max(1.,gl_Position.w),size=uAir==2?1.25:uAir==1?.20+.12*h(i+.9):uAir==3?.05:.045+.05*h(i+.9);
+  gl_PointSize=clamp(uScale*size/w,1.,uScale*(uAir==2?.11:uAir==1?.026:.012));
+  vA=smoothstep(2.,6.,w)*(1.-smoothstep(16.,23.,w))*(uAir==2?.34:uAir==3?.55:.8);
 }`;
-export const flakeFS=HEAD+`in float vA; out vec4 frag;
-void main(){float r=length(gl_PointCoord-.5)*2.;frag=vec4(.97,.97,1.,vA*(1.-smoothstep(.4,1.,r)));}`;
+export const flakeFS=HEAD+`in float vA; flat in vec2 vSeed; uniform int uAir; out vec4 frag;
+void main(){
+  vec2 c=gl_PointCoord*2.-1.;
+  if(uAir==2){
+    float line=1.-smoothstep(.012,.05,abs(c.x+c.y*.13));if(line<=0.)discard;
+    frag=vec4(.80,.87,.95,vA*line*(1.-c.y*c.y));return;
+  }
+  if(uAir==1){
+    // A leaf turns as it falls: its width breathes.
+    float a=vSeed.y;vec2 r=vec2(c.x*cos(a)-c.y*sin(a),c.x*sin(a)+c.y*cos(a));r.x/=.18+.42*abs(sin(a*1.7));
+    if(abs(r.x)+r.y*r.y>.95)discard;
+    frag=vec4(mix(vec3(.93,.56,.14),vec3(.72,.26,.10),vSeed.x)*(.7+.3*abs(sin(a*1.7))),vA);return;
+  }
+  float r=length(c);
+  frag=vec4(uAir==3?vec3(1.,.93,.70):vec3(.97,.97,1.),vA*(1.-smoothstep(.4,1.,r)));
+}`;

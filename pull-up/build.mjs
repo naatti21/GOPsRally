@@ -4,7 +4,7 @@ const at=p=>new URL(p,import.meta.url);
 export function build(){
   const font=(name,file)=>`@font-face{font-family:"${name}";font-display:swap;src:url(data:font/woff2;base64,${read(at("fonts/"+file)).toString("base64")}) format("woff2")}`;
   const parts=[];
-  for(const f of ["world","sim","gfx","audio","main"]){
+  for(const f of ["world","sim","courses","gfx","audio","main"]){
     let code=read(at(`src/${f}.mjs`),"utf8").replace(/^import .*\n/gm,"");
     const out=[...code.matchAll(/^export (?:async )?(?:const|let|class|function\*?) (\w+)/gm)].map(m=>m[1]);
     code=code.replace(/^export /gm,"");
@@ -14,7 +14,7 @@ export function build(){
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Pull Up</title>
-<meta name="claude:search" content="Pull Up is a 3D wingsuit flying game for phone and desktop browsers. The player jumps from a snowy summit at sunset, dives through a sea of cloud into a narrow canyon, skims pine trees and lands by a lake, scoring for flying close to rock, trees and bridges.">
+<meta name="claude:search" content="Pull Up is a 3D wingsuit flying game for phone and desktop browsers. The player jumps from a snowy summit at sunset, dives through a sea of cloud into a narrow canyon, skims pine trees and lands by a lake, scoring for flying close to rock, trees and bridges. Modes: The Line, Gates with timed ring courses, Nerve, and Free flight.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#22406f">
 <style>

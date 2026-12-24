@@ -38,7 +38,9 @@ export const SECTIONS=[
 export const TOWERS=(()=>{const r=random(5),out=[];for(let s=880;s<2120;s+=112+r()*66){const side=out.length%2?1:-1,w=width(s);out.push({z:s,x:centre(s)+side*(14+r()*w*.6),r:11+r()*12,h:55+r()*75});}
   for(let s=4080;s<4900;s+=150+r()*80)out.push({z:s,x:centre(s)+(r()<.5?-1:1)*(30+r()*70),r:12+r()*8,h:38+r()*22});return out;})();
 const BLADE={a:2900,b:3180,h:120};
-export function farHeight(x,z){const n=ridge(x/2900+3.1,z/2900+7.7,4),low=smooth(3500,6500,z)*(1-smooth(8200,11000,z));return -80+n*n*4000*(1-.45*low)+fbm(x/900,z/900,3)*130;}
+export function farHeight(x,z){const wx=fbm(x/1300+5,z/1300,2)*620,wz=fbm(x/1300,z/1300+9,2)*620,away=smooth(2200,6000,Math.max(Math.abs(x),z-6500,-z*2)),U=(x+wx)/2900+3.1,W=(z+wz)/2900+7.7,n=away<=0?ridge(U,W,5):away>=1?ridge(U,W,3)*1.08:mix(ridge(U,W,5),ridge(U,W,3)*1.08,away),low=smooth(3500,6500,z)*(1-smooth(8200,11000,z));const h=-80+n*n*4000*(1-.45*low)+mix(fbm(x/900,z/900,5),fbm(x/900,z/900,2),away)*190,k=smooth(40,500,h)*(1-away),all=h+k*((ridge(x/520+2,z/520,4)-.42)*430+(ridge(x/170,z/170+3,3)-.4)*95);
+  // The lake fills a valley that bends away between the mountains.
+  const open=smooth(5500,6300,z)*(1-smooth(9800,12500,z)),bend=(z-5800)*.10+260*Math.sin((z-5800)/1500),side=smooth(420,1650,Math.abs(x-bend)+160*noise(x/420,z/420));return mix(all,mix(-34,all,side),open);}
 function raw(x,s){
   const wob=fbm(x/160+9,s/160,4),cx=centre(s)+wob*38,dx=x-cx,d=Math.abs(dx),w=width(s)*(1+.35*noise(s/130,dx>0?3.3:8.8)),fy=floorY(s);
   const n1=fbm(x/330,s/330+40,5),rg=ridge(x/860+1.7,s/860,5),t=Math.max(0,d-w);
@@ -61,6 +63,43 @@ function raw(x,s){
 // Rock breaks into bands on steep ground.
 function bands(h,x,s,steep){const T=34,n=h/T+fbm(x/120,s/120,2)*1.4,i=Math.floor(n),f=n-i,q=smooth(.30,.92,f);return mix(h,h+(q-f)*T,.72*steep);}
 
+// ---- Running water: every level only ever falls on its way to the lake ----
+function water(H){
+  const at=(x,z)=>{const u=clamp((x-X0)/S,0,NX-1.001),w=clamp(z/S,0,NZ-1.001),i=u|0,j=w|0,a=u-i,b=w-j,k=j*NX+i;return (H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+NX]*(1-a)+H[k+NX+1]*a)*b;};
+  const D=new Float32Array(NX*NZ).fill(1e3),streams=[],falls=[];
+  // Cuts a bed along a path, shapes the banks and keeps the surface for drawing.
+  function cut(path,half,end,step){
+    const n=path.length,lv=path.map(([x,z],i)=>{const a=path[Math.max(0,i-1)],b=path[Math.min(n-1,i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=(b[1]-a[1])/l,nz=-(b[0]-a[0])/l;let s=0;for(const q of [-9,-4,0,4,9])s+=at(x+nx*q,z+nz*q);return s/5;});
+    let run=1e9;for(let i=0;i<n;i++)run=lv[i]=Math.max(end,Math.min(run-.02,lv[i]));
+    // Pools and drops: half of the fall is gathered into steps.
+    const len=[0];for(let i=1;i<n;i++)len.push(len[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
+    const beat=len.map(d=>d/step+.40*Math.sin(d/97)+.22*Math.sin(d/43+1)),level=step?lv.map((h,i)=>{const j=Math.floor(beat[i]),f=beat[i]-j,find=d=>{let q=i;while(q>0&&beat[q]>d)q--;while(q<n-1&&beat[q]<d)q++;return lv[q];},a=find(j),b=find(j+1);return mix(h,mix(a,b,smooth(.0,.34,f)),.5);}):lv.slice();
+    run=1e9;for(let i=0;i<n;i++)run=level[i]=Math.max(end,Math.min(run,level[i]));
+    const near=new Map(),R=11;for(let i=1;i<n;i++){const [ax,az]=path[i-1],[bx,bz]=path[i],vx=bx-ax,vz=bz-az,vv=vx*vx+vz*vz||1;
+      for(let j=Math.max(0,Math.floor(Math.min(az,bz)/S)-R);j<=Math.min(NZ-1,Math.ceil(Math.max(az,bz)/S)+R);j++)for(let k=Math.max(0,Math.floor((Math.min(ax,bx)-X0)/S)-R);k<=Math.min(NX-1,Math.ceil((Math.max(ax,bx)-X0)/S)+R);k++){
+        const x=X0+k*S,z=j*S,t=clamp(((x-ax)*vx+(z-az)*vz)/vv,0,1),d=Math.hypot(x-ax-vx*t,z-az-vz*t),c=j*NX+k,o=near.get(c);if(!o||d<o[0])near.set(c,[d,mix(level[i-1],level[i],t),mix(half(i-1),half(i),t),clamp((level[i-1]-level[i])/Math.sqrt(vv),0,1)]);}}
+    for(const [c,[d,L,w,G]] of near){const e=d-w,was=H[c],hold=L<.6||!step&&D[c]<5;if(d<w+3.5)H[c]=L-.6-1.5*(1-Math.min(1,d/(w+3.5)))-G*9;else if(d<w+30){const bank=L+.5+(e-3)*.12;H[c]=mix(bank,H[c],smooth(3,30,e));}if(hold)H[c]=Math.min(was,H[c]);D[c]=Math.min(D[c],e);}
+    streams.push(path.map(([x,z],i)=>{const a=Math.max(0,i-1),b=Math.min(n-1,i+1);return [x,level[i],z,half(i)+2.5,len[i],(level[a]-level[b])/(len[b]-len[a]||1)];}));
+    return level;
+  }
+  let path=[];for(let z=2060;z<=5640;z+=6){let x=centre(z)+9*Math.sin(z/47)+6*Math.sin(z/21+1)+34*smooth(2800,2890,z)*(1-smooth(3190,3280,z));for(const t of TOWERS){const e=x-t.x,q=t.r*1.7+16,f=Math.max(0,1-Math.abs(z-t.z)/70);if(Math.abs(e)<q&&f>0)x+=(t.x<centre(z)?1:-1)*(q-Math.abs(e))*smooth(0,1,f)*(1.0);}path.push([x,z]);}
+  for(let k=0;k<5;k++)path=path.map((p,i)=>i&&i<path.length-1?[(path[i-1][0]+p[0]*2+path[i+1][0])/4,p[1]]:p);
+  const half=i=>mix(2.5,8.5,smooth(0,480,i)),level=cut(path,half,0,64);
+  // A fall drops down the steepest wall near its place, into a stream that joins the river.
+  for(const [z0,side,w] of [[2440,-1,6],[2690,1,8],[3110,-1,7],[3480,1,9],[3730,-1,6]]){
+    let best=null;for(let z=z0-80;z<=z0+80;z+=8){const f=at(path[Math.round((z-2060)/6)][0],z),pts=[];let last=null;for(let y=f+6;y<f+260;y+=8){let d=8;const c=path[Math.round((z-2060)/6)][0];while(d<200&&at(c+side*d,z)<y)d+=1.5;const x=c+side*d;if(d>=200||last!==null&&Math.abs(x-last)>11.5)break;last=x;pts.push([x,y,z]);}if(!best||pts.length>best.length)best=pts;}
+    if(best.length<8)continue;const [fx,,fz]=best[0],join=Math.min(path.length-1,Math.round((fz+44-2060)/6)),[jx,jz]=path[join],run=[],n=9;for(let i=0;i<=n;i++){const t=i/n,x=mix(fx-side*7,jx,t),z=mix(fz,jz,t*t);run.push([x,z]);}
+    const l=cut(run,()=>3,level[join],0);const top=best.slice().reverse(),out=[];let ex=null;for(const p of top){let x=p[0]-side*2.2;if(ex!==null)x=side>0?Math.min(ex,x):Math.max(ex,x);ex=x;out.push([x,p[1],p[2]]);}
+    out.push([ex-side*.8,l[0]-.4,fz]);falls.push({points:out,w,side});
+  }
+  return {D,streams,falls};
+}
+// A village by the lake: [x, y, z, width, length, wall height, painted?]. The first one is the church.
+function village(H,D){
+  const r=random(8),out=[],cell=(x,z)=>Math.round(z/S)*NX+Math.round((x-X0)/S),shore=x=>{let z=5250;while(z<5700&&H[cell(x,z)]>5)z+=4;return z;};
+  for(let i=0;i<70&&out.length<24;i++){const x=i?(r()-.5)*460+60:34,z=shore(x)-(i?26+r()*130:62),k=cell(x,z),y=H[k];if(y<3||D[k]<13||out.some(h=>Math.hypot(h[0]-x,h[2]-z)<20))continue;out.push(i?[x,y,z,7+r()*5,9+r()*6,5+r()*3,r()<.5]:[x,y,z,6,6,18,true]);}
+  return out;
+}
 export function* build(){
   const N=NX*NZ,H=new Float32Array(N);
   for(let j=0;j<NZ;j++){for(let i=0;i<NX;i++)H[j*NX+i]=raw(X0+i*S,j*S);if(j%24===23)yield j/NZ*.62;}
@@ -81,6 +120,9 @@ export function* build(){
     }
     if(n%9000===8999)yield .66+.16*n/110000;
   }
+  // Erosion leaves fine ripples on gentle slopes: smooth them, keep the cliffs sharp.
+  {const C=H.slice();for(let j=1;j<NZ-1;j++)for(let i=1;i<NX-1;i++){const k=j*NX+i,g=Math.hypot(C[k+1]-C[k-1],C[k+NX]-C[k-NX])/(2*S),q=.85*(1-smooth(.65,1.1,g));if(q>0)H[k]=mix(C[k],(C[k]*4+2*(C[k-1]+C[k+1]+C[k-NX]+C[k+NX])+C[k-NX-1]+C[k-NX+1]+C[k+NX-1]+C[k+NX+1])/16,q);}}
+  const wet=water(H),houses=village(H,wet.D);
   // Light: long shadows from the low sun, swept once across the field, and sky seen from every cell.
   const shade=new Float32Array(N),ray=new Float32Array(N),sx=SUN[0]/SUN[2],drop=SUN[1]/SUN[2]*S;
   for(let j=NZ-1;j>=0;j--)for(let i=0;i<NX;i++){const k=j*NX+i;let q=-1e4;if(j<NZ-1){const u=clamp(i+sx,0,NX-1.001),a=u|0,f=u-a,o=(j+1)*NX+a;q=ray[o]*(1-f)+ray[o+1]*f-drop;}
@@ -95,19 +137,25 @@ export function* build(){
     nor[k*4]=127.5-gx/L*127.5;nor[k*4+1]=127.5-gz/L*127.5;nor[k*4+2]=clamp(128+(h-b1[k])*7,0,255);nor[k*4+3]=clamp(Math.log2(1+flow[k])*26,0,255);
     const ao=clamp(1-Math.max(0,b1[k]-h)*.035-Math.max(0,b2[k]-h)*.011,.12,1);
     const lane=Math.abs(x-centre(z)),wood=smooth(1330,1050,h+fbm(x/90,z/90,3)*260)*smooth(1.15,.75,g)*smooth(3,9,h)*(lane<width(z)*.9?smooth(3700,3950,z)*.75:1);
-    tex[k*4]=shade[k]*255;tex[k*4+1]=ao*255;tex[k*4+2]=wood*255;tex[k*4+3]=z>1900&&z<5560?255*(1-smooth(3,8,Math.abs(x-centre(z)-10*Math.sin(z/33)))):0;
-    if(wood>.12&&j>2&&i>2&&i<NX-3&&Math.abs(x)<1100){const lanek=lane<70?.055:lane<260?.16:.10;if(r2()<wood*lanek){const X=x+(r2()-.5)*S,Z=z+(r2()-.5)*S,t=12+r2()*13;trees.push([X,h-.6,Z,t]);}}
+    tex[k*4]=shade[k]*255;tex[k*4+1]=ao*255;tex[k*4+2]=wood*255;tex[k*4+3]=255*(1-smooth(1,9,wet.D[k]));
+    if(wood>.12&&wet.D[k]>6&&j>2&&i>2&&i<NX-3&&Math.abs(x)<1100){const lanek=lane<70?.055:lane<260?.16:.10;if(r2()<wood*lanek){const X=x+(r2()-.5)*S,Z=z+(r2()-.5)*S,t=12+r2()*13;if(!houses.some(q=>Math.hypot(q[0]-X,q[2]-Z)<15))trees.push([X,h-.6,Z,t]);}}
   }
+  // Stones and tufts along the flight line: nothing to hit, only something to rush past.
+  const stones=[],tufts=[],r3=random(31),ground=(x,z)=>{const u=(x-X0)/S,w=z/S,i=u|0,j=w|0,a=u-i,b=w-j,k=j*NX+i;return [(H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+NX]*(1-a)+H[k+NX+1]*a)*b,Math.hypot(H[k+1]-H[k],H[k+NX]-H[k])/S,k];};
+  for(let n=0;n<9000;n++){const z=170+r3()*5340,x=centre(z)+(r3()+r3()-1)*Math.min(150,width(z)*1.7),[h,g,k]=ground(x,z);if(h<1||g>1.3||z<700&&r3()<.6)continue;const big=r3();stones.push([x,h-.12,z,.25+big*big*big*2.1+(wet.D[k]<5?.35:0)]);}
+  for(let n=0;n<42000;n++){const z=2300+r3()*3230,x=centre(z)+(r3()+r3()-1)*Math.min(170,width(z)*1.6),[h,g,k]=ground(x,z);if(h<1.5||g>.8||wet.D[k]<4.5||noise(x/23,z/23)<-.12)continue;tufts.push([x,h-.08,z,.5+r3()*.8]);}
   yield 1;
-  return {H,tex,nor,trees};
+  return {houses,stones,tufts,H,tex,nor,trees,streams:wet.streams,falls:wet.falls,near:wet.D};
 }
 export function createWorld(data){
   const {H,trees}=data,CELL=16,grid=new Map();
   trees.forEach(t=>{const k=Math.floor(t[0]/CELL)*4096+Math.floor(t[2]/CELL);(grid.get(k)||grid.set(k,[]).get(k)).push(t);});
-  const height=(x,z)=>{const u=clamp((x-X0)/S,0,NX-1.001),w=clamp(z/S,0,NZ-1.001),i=u|0,j=w|0,a=u-i,b=w-j,k=j*NX+i;return (H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+NX]*(1-a)+H[k+NX+1]*a)*b;};
-  return {...data,height,
+  // The lake counts as ground, so nothing flies under water.
+  const bed=(x,z)=>{const u=clamp((x-X0)/S,0,NX-1.001),w=clamp(z/S,0,NZ-1.001),i=u|0,j=w|0,a=u-i,b=w-j,k=j*NX+i;return (H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+NX]*(1-a)+H[k+NX+1]*a)*b;};
+  const height=(x,z)=>Math.max(0,bed(x,z)),wet=(x,z)=>data.near[clamp(Math.round(z/S),0,NZ-1)*NX+clamp(Math.round((x-X0)/S),0,NX-1)];
+  return {...data,height,bed,wet,
     normal(x,z,o){const e=3,gx=(height(x+e,z)-height(x-e,z))/(2*e),gz=(height(x,z+e)-height(x,z-e))/(2*e),l=Math.hypot(gx,1,gz);o[0]=-gx/l;o[1]=1/l;o[2]=-gz/l;return o;},
-    near(x,z,fn){const i=Math.floor(x/CELL),j=Math.floor(z/CELL);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const l=grid.get(a*4096+b);if(l)for(const t of l)fn(t);}},
+    around(x,z,fn){const i=Math.floor(x/CELL),j=Math.floor(z/CELL);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const l=grid.get(a*4096+b);if(l)for(const t of l)fn(t);}},
   };
 }
 export function buildNow(){const g=build();let r;while(!(r=g.next()).done);return createWorld(r.value);}

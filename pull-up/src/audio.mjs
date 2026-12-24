@@ -25,11 +25,14 @@ export function createAudio(){
     get on(){return on;},
     async set(v){on=!!v&&!!AC;if(on)try{if(!ctx)build();await ctx.resume();next=Math.max(next,ctx.currentTime+.05);}catch{on=false;}if(ctx)out.gain.setTargetAtTime(on?.72:0,ctx.currentTime,.05);},
     hush(v){if(ctx)out.gain.setTargetAtTime(on&&!v?.72:0,ctx.currentTime,.08);},
-    frame(s,play){if(!on||!ctx||ctx.state!=="running")return;if(next<ctx.currentTime-.3)next=ctx.currentTime+.05;const fly=play&&s.mode==="fly";music(fly&&s.hold>0?s.mult:0);
-      const t=ctx.currentTime,q=Math.max(0,1-s.clear/14),v=s.v/70,set=(p,x,k=.07)=>p.setTargetAtTime(x,t,k);set(wind.gain,(fly?.16+.42*v*v:.08));set(windF.frequency,220+v*620+Math.abs(s.bank)*160);set(edge.gain,fly?q*q*.75*v:0,.04);set(edgeF.frequency,700+q*2100*v);if(edgeP.pan)set(edgeP.pan,s.side*.75);set(padF.frequency,520+s.mult*230,.4);},
+    frame(s,play,heat){if(!on||!ctx||ctx.state!=="running")return;if(next<ctx.currentTime-.3)next=ctx.currentTime+.05;const fly=play&&s.mode==="fly";music(!fly?0:heat??(s.hold>0?s.mult:0));
+      const t=ctx.currentTime,q=Math.max(0,1-s.clear/14),v=s.v/70,set=(p,x,k=.07)=>p.setTargetAtTime(x,t,k);set(wind.gain,(fly?.16+.42*v*v+s.boost*.22:.08));set(windF.frequency,220+v*620+Math.abs(s.bank)*160);set(edge.gain,fly?q*q*.75*v:0,.04);set(edgeF.frequency,700+q*2100*v);if(edgeP.pan)set(edgeP.pan,s.side*.75);set(padF.frequency,520+s.mult*230,.4);},
     event(e){if(!on||!ctx)return;const t=ctx.currentTime;
       switch(e.type){case "close":hiss(t,2600,.42,.8,420);break;case "under":hiss(t,900,.7,.9,200);tone("triangle",hz(74),t,.5,.2,pad);break;case "tower":hiss(t,1500,.4,.5,300);break;case "mult":tone("triangle",hz(62+e.mult*2),t,.25,.14,pad,.005);break;
-        case "bank":[62,69,74].forEach((n,i)=>tone("triangle",hz(n+12),t+i*.07,.5,.13,pad,.005));break;case "crash":tone("sine",120,t,.6,.7,out,.003,28);hiss(t,700,.7,.7,110,"lowpass");break;case "thud":tone("sine",95,t,.22,.45,out,.003,34);hiss(t,900,.25,.3,200);break;case "scrape":hiss(t,3200,.3,.55,1500);break;
+        case "bank":[62,69,74].forEach((n,i)=>tone("triangle",hz(n+12),t+i*.07,.5,.13,pad,.005));break;case "crash":tone("sine",120,t,.6,.7,out,.003,28);hiss(t,700,.7,.7,110,"lowpass");break;case "ring":if(e.hit){const n=[0,2,4,7,9,12,14,16][Math.min(7,e.streak-1)];tone("triangle",hz(69+n),t,.32,.24,out,.004);tone("sine",hz(81+n),t+.05,.4,.11,pad,.004);hiss(t,1900,.22,.25,5200);}else{tone("sawtooth",150,t,.28,.13,out,.01,92);}break;
+        case "star":[69,73,76,81,85].forEach((n,i)=>tone("triangle",hz(n),t+i*.065,.5,.17,pad,.004));break;case "lap":[57,64,69,76].forEach((n,i)=>tone("triangle",hz(n),t+i*.09,.7,.18,pad,.01));break;
+        case "beat":tone("sine",62,t,.16,.55,out,.004,40);tone("sine",58,t+.17,.18,.4,out,.004,36);break;case "medal":[62,66,69,74,78].forEach((n,i)=>tone("triangle",hz(n+5),t+i*.1,1,.16,pad,.01));break;
+        case "thud":tone("sine",95,t,.22,.45,out,.003,34);hiss(t,900,.25,.3,200);break;case "scrape":hiss(t,3200,.3,.55,1500);break;
         case "canopy":hiss(t,300,.9,1.1,1400);tone("sine",80,t+.35,.3,.7,out,.01,45);break;case "section":tone("sine",hz(38),t,1.6,.5,pad,.05);break;case "jump":hiss(t,300,1.2,.6,1100);break;}},
   };
 }

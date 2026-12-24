@@ -2,14 +2,23 @@
 <div id="touch" hidden><i id="ring" hidden><u></u></i></div>
 <div id="hud" hidden>
   <div id="speed"><b id="kmh">0</b><span>km/h</span></div>
-  <div id="score"><b id="points">0</b><span id="chain"></span></div>
+  <div id="score"><b id="points">0</b><span id="chain"></span><i id="nerve" hidden><u></u></i></div>
   <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <div id="mark" hidden><svg viewBox="0 0 24 24"><path d="M12 2 21 20 12 15.5 3 20Z"/></svg><span id="far"></span></div>
   <div id="near" hidden><b id="metres"></b><span id="what"></span></div>
   <div id="pop" aria-live="polite"></div><div id="hint"></div>
 </div>
+<button id="boost" hidden>Boost</button>
 <div id="card"></div>
 <main id="home" class="screen"><h1>Pull Up</h1><p id="load"><i></i></p>
-  <div id="menu" hidden><button id="go" class="big">Jump</button><div class="row"><button id="invert"></button><button id="sound"></button></div><p id="best"></p></div></main>
+  <div id="menu" hidden>
+    <button class="mode main" data-mode="line"><b>The Line</b><span>Fly close, score big</span><em id="bLine"></em></button>
+    <button class="mode" data-open="gates"><b>Gates</b><span>Rings against the clock</span><em id="bGates"></em></button>
+    <button class="mode" data-mode="nerve"><b>Nerve</b><span>Stay close or lose it</span><em id="bNerve"></em></button>
+    <button class="mode" data-open="free"><b>Free flight</b><span>An engine and no rules</span><em id="bFree"></em></button>
+    <div class="row"><button id="invert"></button><button id="sound"></button></div></div></main>
+<section id="gates" class="screen list" hidden><h2>Gates</h2><div id="courses" class="stack"></div><button class="back">Back</button></section>
+<section id="free" class="screen list" hidden><h2>Free flight</h2><p>Where to start?</p><div id="starts" class="stack"></div><button class="back">Back</button></section>
 <section id="paused" class="screen" hidden><h2>Paused</h2><button id="resume" class="big">Keep flying</button><div class="row"><button id="again2">Start over</button><button id="quit">Quit</button></div></section>
 <section id="result" class="screen" hidden><h2 id="rTitle"></h2><b id="rScore"></b><p id="rBest"></p><dl id="rList"></dl><button id="again" class="big">Jump again</button><div class="row"><button id="quit2">Menu</button></div></section>
 <div id="fail" hidden><p>This game needs WebGL 2. Try a current version of Chrome, Firefox or Safari.</p></div>

@@ -211,3 +211,16 @@ html.menu .cues{visibility:hidden}
 .options small{display:block;font-size:9px;font-weight:900;letter-spacing:.1em;color:#b8c1d4}
 .options b{display:block;margin-top:2px;font-size:12px;font-weight:900}
 @media(max-height:520px){.options{margin-bottom:6px}.options button{min-height:44px;padding:2px}}
+
+/* Medal times of the course, the earned ones lit. */
+.medals{display:flex;gap:6px;margin:0 0 12px}
+.medals[hidden]{display:none}
+.medals span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 2px;border-radius:4px;background:#ffffff0a;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#9aa5bb}
+.medals i{width:13px;height:13px;border-radius:50%;background:none;border:2px solid var(--metal);box-sizing:border-box}
+.medals .won{color:#fff3d8;background:#ffffff17}.medals .won i{background:var(--metal)}
+.options b{font-size:11px;white-space:nowrap}
+@media(max-height:520px){.medals{margin-bottom:6px}.medals span{padding:1px}}
+@media(max-height:520px) and (min-width:600px){
+ .overlay .courses{grid-template-columns:repeat(4,1fr)}
+ .overlay .courses button{padding-inline:2px;font-size:11px;line-height:1.15}
+}

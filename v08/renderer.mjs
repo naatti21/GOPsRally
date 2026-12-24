@@ -221,7 +221,9 @@ function resize(name,item,scale){
   for(const p of props)if(p.name===name)p.data[item.index*8+3]=scale;
   dirty=true;
 }
-const carMesh=upload(buildCar().verts), wheelMesh=upload(buildWheel().verts);
+let carMesh=upload(buildCar().verts);
+function paint(colours){freeMesh(carMesh.vao,carMesh.buffer);carMesh=upload(buildCar(colours).verts);}
+const wheelMesh=upload(buildWheel().verts);
 
 // Static shadows and contact shade for the whole course, rendered once.
 function bakeLight(){
@@ -711,5 +713,5 @@ function fillPuffs(time){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
+return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},paint,tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

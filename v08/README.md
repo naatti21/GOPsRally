@@ -39,6 +39,7 @@ Kaikki tämä on pelkkää piirtämistä. Ajo ei lue siitä mitään, joten ajat
 - `alive.mjs`: linnut, peurat, porot, vuohet, jänis, kuvaushelikopteri, savupiiput ja soihdut. Eläimiin ei voi osua.
 - `ghost.mjs`: haamuauto on aiemmin ajettu kierros. Se ajetaan uusinnasta valmiiksi valikon aikana. Valinnat: oma paras, listan kärki tai pois.
 - `notes.mjs`: nuotit luetaan radan keskilinjasta. 1 on neulansilmä ja 6 täysillä. Puhe käyttää laitteen omaa ääntä ja vaatii, että pelin äänet ovat päällä.
+- `medals.mjs`: pronssi, hopea ja kulta radan parhaasta ajasta. Rajat ovat testiajurin varovaisen, reippaan ja nopean kierroksen aikoja, eivät ihmisten ajoista säädettyjä. Pronssi antaa 1, hopea 2 ja kulta 3 pistettä, ja pisteet avaavat auton maalauksia. Kaikki lasketaan laitteen omista ennätyksistä.
 - Yö on sama rata kuunvalossa ajovaloilla. Aika menee samalle listalle.
 - `renderer.mjs` piirtää kuvan ensin sivuun ja lisää hehkun ja vauhdin viuhahduksen. Laatuportaat säätävät tarkkuutta, peitettä ja näkymän pituutta tavoitteena 60 FPS.
 

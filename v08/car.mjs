@@ -2,7 +2,9 @@
 // physics chassis: +z forward, y=0 at the centre of mass, ground at about -1.03.
 import {createMesh,mixColor} from "./mesh.mjs";
 export const WHEEL_VISUAL=.63;
-const FOX=[1,.36,.05],CREAM=[1,.95,.84],NAVY=[.075,.115,.21],DARK=[.05,.055,.07],SKY=[.10,.16,.22],STEEL=[.62,.64,.68];
+// The first paint; medals.mjs lists the others.
+const PAINT=[[1,.36,.05],[1,.95,.84],[.075,.115,.21]];
+const DARK=[.05,.055,.07],SKY=[.10,.16,.22],STEEL=[.62,.64,.68];
 
 // Half sections: z, then [x,y] for sill, waist, belt, shoulder and deck centre height.
 const HULL=[
@@ -17,7 +19,7 @@ const HULL=[
   [3.00,[1.08,-.48],[1.25,-.26],[1.22,-.08],[1.02,.03],.09]
 ];
 
-export function buildCar(){
+export function buildCar([FOX,CREAM,NAVY]=PAINT){
   const m=createMesh();
   const point=(row,i,side)=>i<4?[row[i+1][0]*side,row[i+1][1],row[0]]:[0,row[5],row[0]];
   for(let k=0;k<HULL.length-1;k++){
@@ -162,7 +164,7 @@ function disc(m,x,y,z,r,depth,n){
   }
 }
 // One wheel, axle on x. Drawn mirrored by yaw for the left side.
-export function buildWheel(){
+export function buildWheel([FOX,CREAM,NAVY]=PAINT){
   const m=createMesh(),R=WHEEL_VISUAL,n=18,W=.27;
   const P=(t,r,x)=>[x,Math.cos(t)*r,Math.sin(t)*r];
   for(let i=0;i<n;i++){
@@ -193,4 +195,3 @@ export function buildWheel(){
   }
   return m;
 }
-export {FOX,CREAM,NAVY,mixColor};

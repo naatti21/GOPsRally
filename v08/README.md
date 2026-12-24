@@ -1,6 +1,6 @@
 # GOPs Rally 0.8: radat ja pinnat
 
-Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät laitteelle, eikä peli ota yhteyttä palvelimeen. 0.7 ja sen Top-lista ovat ennallaan.
+Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Jokaisella radalla ja suunnalla on oma yhteinen Top-lista. 0.7 ja sen listat ovat ennallaan.
 
 | Rata | Pinnat | Pituus |
 |---|---|---|
@@ -30,6 +30,13 @@ Neljä rataa, kumpikin suunta, 0.7:n ajotuntuma. Testiversio: ajat jäävät lai
 - Ajotapoja on yksi, 0.7:n CONTACT (`handling.mjs`). Ero 0.7:ään: pakittaessa auto peruuttaa painetun napin suuntaan.
 - `renderer.mjs` rakentaa valitun radan samaan piirtopintaan (`load`) ja vapauttaa edellisen.
 - Vain CHASE-kamera.
+
+## Top-listat
+
+- `community.mjs` ja `banner.mjs` toimivat kuten 0.7:ssä: tallennettu aika lähtee palvelimelle, joka ajaa ajon läpi ennen listausta ([server/leaderboard](../server/leaderboard/README.md)). Ilman yhteyttä näkyy laitteen oma lista, ja ajo lähtee seuraavalla kerralla.
+- Lista on nimeltään `rata.suunta`, esimerkiksi `salmon.reverse`. Linkki `#r=ID` avaa oikean radan ja suunnan.
+- Radan muodon, kiinteiden esineiden tai fysiikan muutos julkaisun jälkeen rikkoo listan vanhat uusinnat.
+- Paikallinen peli ei koskaan kirjoita oikealle listalle. Kokeile osoitteella `?board=http://127.0.0.1:8790`.
 
 ## Tarkistukset
 

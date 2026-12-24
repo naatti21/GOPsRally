@@ -56,12 +56,21 @@
       <form id="entry" class="entry" hidden>
         <label for="nick" id="entry-label">Your nickname</label>
         <div><input id="nick" autocomplete="nickname" spellcheck="false" enterkeyhint="done" maxlength="24"><button type="submit">SAVE</button></div>
-        <p>Test version: times stay on this device.</p>
+        <p>Your nickname, time and replay go on the Top list everyone sees.</p>
       </form>
+      <div id="share" class="share" hidden>
+        <img id="share-card" alt="" width="1200" height="300">
+        <div><button type="button" id="share-send">Share</button><button type="button" id="share-copy">Copy link</button><button type="button" id="share-watch">Watch replay</button></div>
+      </div>
+      <section id="challenge" class="challenge" hidden>
+        <p id="challenge-text"></p>
+        <button type="button" id="challenge-watch">Watch replay</button>
+      </section>
       <section id="board-wrap" class="board" aria-labelledby="board-title">
         <h2 id="board-title">TOP 10</h2>
         <p id="board-status" role="status"></p>
         <ol id="board"></ol>
+        <button type="button" id="board-more" hidden>Show top 20</button>
       </section>
       <div id="courses" class="courses" role="group" aria-label="Course"></div>
       <div id="directions" class="choice" role="group" aria-label="Direction">

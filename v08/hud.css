@@ -82,6 +82,9 @@
 .board li.mine{color:#16251b;background:#f2c34c;border-radius:4px;padding-inline:4px;margin-inline:-4px}
 .board li.mine b,.board li.mine button{color:#16251b}
 .board li.empty{color:#e9ecdf55}
+.share{margin:0 0 14px}.share[hidden]{display:none}
+.share div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.share div button{flex:1 1 40%}#share-watch{flex-basis:100%}
+.share button,.challenge button{flex:1;min-height:44px;border-radius:10px;border:1px solid #ffffff54;background:#192a20;color:#fff8e4;font-weight:800}
 .entry{margin:0 0 14px}
 .entry label{display:block;font-size:12px;font-weight:800;color:#f0c44c;margin-bottom:6px}
 .entry div{display:flex;gap:8px}
@@ -147,7 +150,7 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
 #loading{position:fixed;inset:0;z-index:30;display:grid;place-content:center;gap:8px;text-align:center;background:linear-gradient(#33406b,#c98d68 62%,#5b4335)}
 #loading b{font-size:clamp(34px,10vw,58px);font-style:italic;font-weight:950;letter-spacing:-.05em;color:#fff3d8}#loading em{color:#ff6a1f}
 #loading span{font-size:13px;font-weight:700;letter-spacing:.06em;color:#fff3d8}
-.secondary-button,.replay-bar button{background:#1d2a47;border-color:#ffffff33;border-radius:6px}
+.secondary-button,.share button,.challenge button,.replay-bar button{background:#1d2a47;border-color:#ffffff33;border-radius:6px}
 .entry input{background:#0a1120;border-radius:6px}
 .replay-bar{background:#141d33ea;border-radius:8px}
 .entry button,.board li.mine,.replay-bar button[aria-pressed=true]{background:#ffb84d;color:#141b2b}
@@ -162,7 +165,7 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
   .start-button{padding:12px 16px}
 }
 
-/* Top list. */
+/* Shared Top list and the banner. */
 .board li button{min-width:44px;text-align:right}
 /* A full list must not push the start button out of reach. */
 .panel .start-button{position:sticky;bottom:0;z-index:1;box-shadow:0 34px 0 10px #0d1527}
@@ -170,6 +173,12 @@ html.menu .overlay{background:linear-gradient(transparent 30%,#0c142480)}
 .panel .board p,.panel .entry p{font-size:12px;line-height:1.4;margin:0 0 8px;color:#c3cbdc}
 .panel .entry p{margin:6px 0 0}
 #board-status:empty{display:none}
+#board-more{width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:#ffce85;font-size:12px;font-weight:800;cursor:pointer}
+#board-more[hidden],.share button[hidden],.challenge button[hidden],.challenge[hidden],.challenge.off{display:none}
+.share img{display:block;width:100%;height:auto;border-radius:6px}
+.challenge{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 12px;border-left:4px solid #ff6a1f;background:#ffffff0f;border-radius:4px}
+.panel .challenge p{flex:1.6;margin:0;font-size:14px;font-weight:800;line-height:1.35;color:#fff3d8}
+@media(max-height:520px){.board ol.all{grid-template-rows:repeat(10,auto)}#board-more{min-height:36px;margin-top:2px}}
 
 /* 0.8: course and direction. */
 .courses{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:0 0 8px}

@@ -2,10 +2,10 @@ name: Leaderboard
 
 on:
   pull_request:
-    paths: ["server/leaderboard/**", "v07/**.mjs", ".github/workflows/leaderboard.yml"]
+    paths: ["server/leaderboard/**", "v07/**.mjs", "v08/*.mjs", ".github/workflows/leaderboard.yml"]
   push:
     branches: [main]
-    paths: ["server/leaderboard/**", "v07/**.mjs", ".github/workflows/leaderboard.yml"]
+    paths: ["server/leaderboard/**", "v07/**.mjs", "v08/*.mjs", ".github/workflows/leaderboard.yml"]
   workflow_dispatch:
 
 permissions:

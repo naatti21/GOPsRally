@@ -7,8 +7,12 @@ import { createRenderer } from "./renderer.mjs";
 import {TRACKS,trackById} from "./tracks.mjs";
 import {createCourse} from "./course.mjs";
 import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
-  addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,FLOAT_SECONDS,BOARD_SIZE} from "./race.mjs";
+  addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,FLOAT_SECONDS} from "./race.mjs";
 import {encodeReplay,decodeReplay,createPlayer} from "./replay.mjs";
+import {TOP,loadBoard,loadRun,sameName,sendRun,sendWaiting,sharedBoard} from "./community.mjs";
+import {drawBanner} from "./banner.mjs";
+
+export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v08/";
 const $=id=>document.getElementById(id);
 const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
 const read=key=>{ try { return localStorage.getItem(key); } catch { return null; } };
@@ -39,34 +43,120 @@ function start(renderer) {
   let race=createRace(surface,best), drive=race.drive;
   const entry=$("entry"), nick=$("nick");
   let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
+  let notice="", showAll=false, offline=false, bannerJob=null, shareFile=null, shareText="", watchShared=null, watchChallenge=null;
   nick.value=cleanName(read(NICK_KEY));
   nick.addEventListener("input",()=>{const v=cleanName(nick.value);if(v!==nick.value)nick.value=v;});
   function showRecords(){
     highlight=-1;best=readBest(store,board());race.best=best;
-    renderBoard();lastHud=-Infinity;
+    renderBoard();refreshBoard();lastHud=-Infinity;
   }
+  // Everyone's list when the server answers, otherwise this phone's own.
   function renderBoard(){
-    const list=readBoard(store,board());
-    $("board-title").textContent=`TOP ${BOARD_SIZE} · ${course.name.toUpperCase()}${reverse?" · REVERSE":""}`;
-    $("board-status").textContent=list.length?"This device only":"";
-    $("board").replaceChildren(...Array.from({length:BOARD_SIZE},(_,i)=>{
+    const shared=sharedBoard(board()), own=cleanName(nick.value).trim();
+    const list=shared?shared.runs.map(run=>({name:run.name,time:run.ticks*DT,id:run.id})):readBoard(store,board());
+    const size=shared&&showAll?list.length:TOP;
+    $("board-title").textContent=`TOP ${shared&&showAll?20:TOP} · ${course.name.toUpperCase()}${reverse?" · REVERSE":""}`;
+    $("board-status").textContent=notice||(shared?`Everyone · ${drivers(shared.drivers)}`
+      :offline?"This device only · the shared list is out of reach":"");
+    $("board-more").hidden=!shared||list.length<=TOP;
+    $("board-more").textContent=showAll?"Show top 10":"Show top 20";
+    $("board").classList.toggle("all",size>TOP);
+    $("board-wrap").classList.toggle("noted",Boolean(notice));
+    const rows=Array.from({length:Math.max(size,TOP)},(_,i)=>{
       const li=document.createElement("li"), rank=document.createElement("b"), name=document.createElement("span"), time=document.createElement("time");
       const row=list[i];
       rank.textContent=String(i+1);
       name.textContent=row?row.name:"---";
       time.textContent=row?clock(row.time):"--:--.--";
       if(!row)li.className="empty";
-      else if(i===highlight&&pending===null)li.className="mine";
+      else if(shared?own&&sameName(row.name,own):i===highlight&&pending===null)li.className="mine";
       li.append(rank,name,time);
-      if(row?.code){
+      if(row?.code||row?.id){
         const play=document.createElement("button");
         play.type="button";play.textContent="▶";
         play.setAttribute("aria-label",`Watch ${row.name}'s replay`);
-        play.addEventListener("click",()=>watchCode(row.code,row.name));
+        play.addEventListener("click",()=>row.code?watchCode(row.code,row.name):watchRun(row.id));
         li.append(play);
       }
       return li;
-    }));
+    });
+    $("board").replaceChildren(...rows);
+  }
+  async function refreshBoard(force=false){
+    const list=board();
+    let failed=false;
+    try { await loadBoard(list,force); } catch { failed=true; }
+    // Another course may have been opened while it loaded.
+    if(list!==board())return;
+    offline=failed;
+    renderBoard();
+  }
+  $("board-more").addEventListener("click",()=>{showAll=!showAll;renderBoard();});
+  async function watchRun(id){
+    const shown=screen;
+    notice="Loading the replay…";renderBoard();
+    try {
+      const run=await loadRun(id);
+      notice="";
+      // The player may have started a race while it loaded.
+      if(shown===screen&&!running)await watchCode(run.code,run.name);
+    } catch { notice="The replay did not load. Try again."; }
+    renderBoard();
+  }
+  const drivers=count=>`${count} driver${count===1?"":"s"}`;
+  const place=run=>`#${run.rank} of ${drivers(run.drivers)}`;
+  function hideShare(){$("share").hidden=true;bannerJob=null;shareFile=null;watchShared=null;}
+  // Offered only for a listed run that is the driver's best so far.
+  function offerShare(run,code){
+    const {entry:{name},way}=listOf(run.mode), time=clock(run.ticks*DT);
+    const where=name+(way?" · Reverse":""), next=sharedBoard(run.mode)?.runs[1];
+    // Links always open the public build, wherever this copy runs.
+    shareText=`${run.name} ${time} · ${place(run)} · GOPs Rally, ${where} ${PUBLIC_URL}#r=${run.id}`;
+    watchShared=()=>watchCode(code,run.name);
+    bannerJob={name:run.name,time,heading:`#${run.rank} · ${where.toUpperCase()}`,
+      detail:run.rank===1&&next?`${((next.ticks-run.ticks)*DT).toFixed(2)} s ahead of ${next.name}`:place(run)};
+  }
+  // Runs in the frame that drew the chase view, while the pixels still exist.
+  function finishBanner(){
+    const job=bannerJob;bannerJob=null;
+    const canvas=drawBanner($("scene3d"),job), shown=screen;
+    canvas.toBlob(blob=>{
+      if(!blob||shown!==screen)return;
+      shareFile=new File([blob],"gops-rally.jpg",{type:"image/jpeg"});
+      $("share-card").src=canvas.toDataURL("image/jpeg",.88);
+      $("share-card").alt=`${job.name} ${job.time}, ${job.heading}`;
+      $("share-send").hidden=!canShare();
+      $("share").hidden=false;
+    },"image/jpeg",.88);
+  }
+  const canShare=()=>Boolean(navigator.canShare?.({files:[shareFile],text:shareText}));
+  // The course and direction behind a list name, or null for a list of another version.
+  function listOf(mode){
+    const [id,way]=mode.split("."), entry=TRACKS.find(track=>track.id===id);
+    return entry&&way?{entry,way:way==="reverse"}:null;
+  }
+  // shown is the screen the run was saved on: a later race must not get its news.
+  async function publish(run,shown){
+    const here=()=>shown===screen&&run.board===board();
+    const say=text=>{if(here())notice=text;renderBoard();};
+    if(run.name==="???"){say("Saved on this device. Add a nickname to join the shared list.");return;}
+    say("Sending to the shared list…");
+    try {
+      const listed=await sendRun(run);
+      await loadBoard(run.board,true).catch(()=>{});
+      if(!here())return;
+      offline=false;
+      notice=listed.full?`Saved on this device. The shared list keeps the ${listed.full} fastest drivers.`
+        :listed.improved?`${listed.name} is ${place(listed)}`
+        :`${listed.name} already has ${clock(listed.ticks*DT)} on the list. Not you? Use another nickname.`;
+      if(listed.improved)offerShare(listed,run.code);
+    } catch (error) {
+      if(!error.refused)offline=true;
+      if(!here()){renderBoard();return;}
+      notice=error.refused?`Not added to the shared list: ${error.message}.`
+        :"Saved on this device. It goes to the shared list next time you are online.";
+    }
+    renderBoard();
   }
   // Saves the run waiting for a nickname. On page exit it saves at once
   // without a code, since packing the replay is asynchronous.
@@ -81,7 +171,8 @@ function start(renderer) {
       const rank=addToBoard(store,run.board,name,run.time,Date.now(),code).rank;
       // A later run or another course may already be on screen: then only the list changes.
       if(shown===screen&&run.board===board())highlight=rank;
-      renderBoard();
+      if(!code){renderBoard();return;}
+      return publish({board:run.board,name,ticks:run.ticks,code},shown);
     });
   }
   window.addEventListener("pagehide",()=>commitEntry(true));
@@ -90,6 +181,34 @@ function start(renderer) {
     commitEntry();
     nick.blur();startButton.focus({preventScroll:true});
   });
+  $("share-send").addEventListener("click",()=>{
+    // Closing the share sheet without choosing anything is not an error.
+    navigator.share({files:[shareFile],text:shareText}).catch(()=>{});
+  });
+  $("share-copy").addEventListener("click",async()=>{
+    let done="Copied";
+    try { await navigator.clipboard.writeText(shareText); } catch { done="Copying is blocked"; }
+    $("share-copy").textContent=done;
+    setTimeout(()=>{$("share-copy").textContent="Copy link";},2000);
+  });
+  $("share-watch").addEventListener("click",()=>watchShared?.());
+  // A shared link opens the course it was driven on, with a time to beat.
+  async function openLink(){
+    const id=/^#r=([2-9A-Z]{6})$/.exec(location.hash)?.[1];
+    if(!id)return;
+    const say=text=>{$("challenge-text").textContent=text;};
+    $("challenge").hidden=false;$("challenge-watch").hidden=true;say("Opening the run…");
+    try {
+      const run=await loadRun(id), list=listOf(run.mode);
+      if(!list){say("This run was driven in GOPs Rally 0.7. Open it there.");return;}
+      say(`Beat ${run.name}: ${clock(run.ticks*DT)} · ${list.entry.name}${list.way?" · Reverse":""} · #${run.rank}`);
+      watchChallenge=async()=>{await openCourse(list.entry,list.way);return watchCode(run.code,run.name);};
+      $("challenge-watch").hidden=false;
+      if(!pending)await openCourse(list.entry,list.way);
+    } catch { say("This run could not be opened. It may have left the list, or you are offline."); }
+  }
+  $("challenge-watch").addEventListener("click",()=>watchChallenge?.());
+  window.addEventListener("hashchange",openLink);
   async function watchCode(code,name){
     if(!code)return;
     let replay;
@@ -136,7 +255,7 @@ function start(renderer) {
   let opening=false;
   async function openCourse(entry,way){
     if(opening||running||entry===course&&way===reverse)return;
-    opening=true;commitEntry();screen++;
+    opening=true;commitEntry();screen++;notice="";hideShare();
     course=entry;reverse=way;
     write(COURSE_KEY,course.id);write(WAY_KEY,reverse?"reverse":"forward");
     markCourse();
@@ -249,11 +368,12 @@ function start(renderer) {
     // Short landscape screens show the board only after a run.
     $("board-wrap").classList.toggle("on-menu",!race.finished);
     $("board-wrap").hidden=showRestart;
+    $("challenge").classList.toggle("off",showRestart||Boolean(race.finished));
     renderBoard();
   }
   function startRace(){
     if(opening)return;
-    commitEntry();screen++;highlight=-1;
+    commitEntry();screen++;highlight=-1;notice="";hideShare();
     race=createRace(surface,best);drive=race.drive;renderer.advance(drive.state,drive.body,0);
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
@@ -261,7 +381,7 @@ function start(renderer) {
     logo.classList.add("hidden");clearInput();
   }
   function completeRace(){
-    running=false;paused=false;screen++;
+    running=false;paused=false;screen++;notice="";hideShare();
     logo.classList.remove("hidden");clearInput();
     const lap=bestLap(race);
     if(!lap){
@@ -395,11 +515,14 @@ function start(renderer) {
     sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip);
     const menu=!running&&!logo.classList.contains("hidden");
     document.documentElement.classList.toggle("menu",menu);
+    if(bannerJob){renderer.render(drive.state,drive.body,"chase");finishBanner();}
     renderer.render(drive.state,drive.body,menu?"hero":"chase");
     hud(now,ms);
     requestAnimationFrame(tick);
   }
   markCourse();drawMap();$("board-wrap").classList.add("on-menu");showMenu();
+  openLink();
+  sendWaiting().then(sent=>refreshBoard(sent>0));
   requestAnimationFrame(tick);
 
   if(qa)window.roadlabQA={

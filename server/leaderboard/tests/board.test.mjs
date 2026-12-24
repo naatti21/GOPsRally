@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createLocal} from "./local.mjs";
 import {encodeReplay} from "../../../v07/replay.mjs";
-import {drive,pack} from "./drive.mjs";
+import {drive,pack,drive08,pack08} from "./drive.mjs";
 
 function setup(vars){
   const {db,handle}=createLocal(vars);
@@ -98,4 +98,26 @@ test("only the owner's key removes a run; other routes and origins",async()=>{
   assert.equal((await call("/nothing")).status,404);
   const options=await call("/run",{method:"OPTIONS"});
   assert.equal(options.status,204);assert.equal(options.headers.get("access-control-allow-origin"),"https://game.test");
+});
+
+test("0.8 keeps a list for every course and direction, apart from 0.7",async()=>{
+  const {call,send}=setup();
+  const send08=(body,path="/v08/run")=>call(path,{method:"POST",body});
+  for(const course of ["ridge","rain","frost","salmon"])for(const reverse of [false,true]){
+    const run=drive08({course,reverse}), {status,body}=await send08(await pack08(run,"Teemu"));
+    assert.equal(status,200,course);
+    assert.deepEqual([body.mode,body.rank,body.drivers,body.ticks],[`${course}.${reverse?"reverse":"forward"}`,1,1,run.bestTicks]);
+    assert.equal((await call("/board?mode="+body.mode)).body.drivers,1);
+    assert.equal((await call("/run/"+body.id)).body.mode,body.mode);
+  }
+  await send(await pack(slow,"Teemu"));
+  assert.equal((await call("/board?mode=turnpp")).body.drivers,1);
+  assert.equal((await call("/board?mode=contact")).body.drivers,0);
+  // A run cannot be moved to another course or sent as another version of the game.
+  const easy=drive08({course:"ridge"});
+  assert.equal((await send08(await pack08({...easy,reverse:true},"Swap"))).status,422);
+  assert.equal((await send08(await pack08({...easy,course:"salmon"},"Swap"))).status,422);
+  assert.equal((await send08(await pack08(easy,"Old"),"/run")).status,422);
+  assert.equal((await send08(await pack(slow,"New"))).status,422);
+  assert.equal((await send08(await pack08({...easy,bestTicks:easy.bestTicks-600},"Liar"))).status,422);
 });

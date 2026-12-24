@@ -40,6 +40,6 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 
 ## Next
 
-Teemu runs every `v08/` course at 90 FPS on his phone (2026-12-24) and now tries Salmonsnake Tail and open water, where the car floats and is put back on the road (he liked the hillier land) on his phone: feel, FPS. He found the first courses "generic and boring" and the second round's road profiles much better, but the land too flat and small jumps too often right before bends; both are changed since, and reverse gear now steers like a real car. Then the shared list needs course and direction in `server/leaderboard` before a release.
+Teemu runs every `v08/` course at 90 FPS on his phone (2026-12-24) and now tries Salmonsnake Tail and open water, where the car floats and is put back on the road (he liked the hillier land) on his phone: feel, FPS. He found the first courses "generic and boring" and the second round's road profiles much better, but the land too flat and small jumps too often right before bends; both are changed since, and reverse gear now steers like a real car. The shared list for 0.8 is ready in PR 49 (`POST /v08/run`, lists named `course.direction`, same Durable Object as 0.7): merging PR 49 releases the game and deploys the server together. After release, changing a course, its solid scenery or physics breaks the listed replays.
 
 v07 on a mid-range Android and an iPhone (both cameras). Safari/iPhone replay determinism check. First deploy of the shared list, then the Share button on a real phone (Discord, WhatsApp).

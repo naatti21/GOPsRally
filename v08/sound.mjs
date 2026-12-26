@@ -64,6 +64,7 @@ export function createSound(button) {
     crowd = voice(grit, "bandpass", 950, 1.1);
     rain = voice(grit, "highpass", 5200, .4);
     chop = voice(grit, "lowpass", 260, 2);
+    prepare();
   }
   // A steady layer of filtered noise, silent until its gain is raised.
   function voice(source, type, frequency, q, out = master) {
@@ -133,12 +134,16 @@ export function createSound(button) {
     }
   });
 
+  // Drawing the waves of an engine takes long enough to drop frames, so it is
+  // done at the press of a button and never in the middle of a drive.
+  function prepare() {
+    if (ctx && kind === "new") for (const id of Object.keys(ENGINES)) engines[id] ??= createEngine(ctx, id, hiss, master);
+  }
   // Hands over between the two engine sounds, and between cars in a replay.
   function engineFor(car) {
     const id = kind === "new" && ENGINES[car] ? car : null;
     if (id !== current) {
       engines[current]?.stop();
-      if (id) engines[id] ??= createEngine(ctx, id, hiss, master);
       stock.gain.setTargetAtTime(id ? 0 : 1, ctx.currentTime, .03);
       current = id;
     }
@@ -180,6 +185,6 @@ export function createSound(button) {
     band.frequency.setTargetAtTime(state.hit > .1 ? 190 : pitch, t, .02);
     master.gain.setTargetAtTime(.105, t, .03);
   }
-  Object.defineProperty(sound, "engine", {get: () => kind, set(next) { kind = next; }});
+  Object.defineProperty(sound, "engine", {get: () => kind, set(next) { kind = next; prepare(); }});
   return Object.assign(sound, {play, get on() { return enabled; }});
 }

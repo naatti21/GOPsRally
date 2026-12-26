@@ -114,6 +114,8 @@ const pick=(sorted,q)=>sorted[Math.min(sorted.length-1,Math.floor(sorted.length*
 async function measure(repeats){
   if(measuring)return;
   measuring=true;endBlind();quiet();mark("");wake();
+  // Both engines are made ready first, as the game does in its menu.
+  sound.engine="new";
   $("drive").hidden=false;$("verdict").textContent="";$("copy").hidden=true;$("report").replaceChildren();
   await new Promise(resolve=>setTimeout(resolve,50));
   renderer??=createRenderer($("scene3d"));
@@ -170,7 +172,7 @@ function report(parts){
     const frames=sorted("frames"), scripts=sorted("scripts"), counted=mine.every(part=>part.gaps!==null);
     return {kind,p50:pick(frames,.5),p95:pick(frames,.95),slow:100*frames.filter(ms=>ms>20).length/Math.max(1,frames.length),
       fps:1000*frames.length/Math.max(1,frames.reduce((a,b)=>a+b,0)),script:pick(scripts,.95),
-      gaps:counted?mine.reduce((n,part)=>n+part.gaps,0):null,lag:Math.max(0,...mine.map(part=>part.lag))};
+      gaps:counted?mine.reduce((n,part)=>n+part.gaps,0):null,lost:counted?mine.reduce((n,part)=>n+part.lost,0):null,lag:Math.max(0,...mine.map(part=>part.lag))};
   };
   const results=["old","new"].map(kind=>sum(kind)), show=(n,d=1)=>n.toFixed(d).replace(".",",");
   const table=document.createElement("table");
@@ -180,6 +182,7 @@ function report(parts){
     ["Ruutuja sekunnissa",...results.map(r=>show(r.fps))],["Yli 20 ms ruutuja, %",...results.map(r=>show(r.slow))],
     ["Äänikoodi p95, ms",...results.map(r=>show(r.script,2))],
     ["Äänen katkoja",...results.map(r=>r.gaps===null?"ei mitattu":String(r.gaps))],
+    ["Katkojen kesto yhteensä, ms",...results.map(r=>r.lost===null?"ei mitattu":show(r.lost))],
     ["Äänikellon viive enint., ms",...results.map(r=>show(r.lag))]];
   // In a long run the last round shows the warm phone.
   if(parts.length>4){const late=["old","new"].map(kind=>sum(kind,parts.slice(-4)));lines.push(["Viimeinen kierros p95, ms",...late.map(r=>show(r.p95))]);}

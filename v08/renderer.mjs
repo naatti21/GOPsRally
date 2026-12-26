@@ -1,19 +1,17 @@
 import {createDust,TONES} from "./dust.mjs";
 import {HALF,CENTER,smooth} from "./land.mjs";
 import {buildProps} from "./props.mjs";
-import {buildCar,buildWheel,WHEEL_VISUAL} from "./car.mjs";
+import {buildCar,buildWheel,WHEEL_VISUAL,WHEEL_REST,CAR_SCALE,WHEEL_X,WHEEL_Z,SEAT} from "./car.mjs";
+import {createSuspension} from "./suspension.mjs";
 import {STRIDE,packVertices} from "./mesh.mjs";
 import {noisePixels,NOISE_SIZE,paintGround,paintRoad,paintAtlas,ROAD_MAP} from "./textures.mjs";
 import {createWreck,SOFT} from "./wreck.mjs";
 import {buildAlive,createAlive} from "./alive.mjs";
 import {createViews} from "./views.mjs";
 import * as glsl from "./shaders.mjs";
-import {TYRE_RADIUS} from "./contact.mjs";
 
 const SUN=(()=>{const v=[-.80,.50,-.34],d=Math.hypot(...v);return v.map(n=>n/d);})();
 const LIGHT_HALF=340, CELL=40, CELLS=Math.ceil(HALF*2/CELL), CAR_MAP=512;
-// The car is drawn a touch larger than its physics box so it reads on a phone.
-const CAR_SCALE=1.12, WHEEL_X=1.47, WHEEL_Z=2.2;
 const LATERALS=[0,3.2,6.5,9.5,10.3,11.2,12,13,14.6,15.8,18,20.5,23.5,27,31,36,42];
 const DECK_EDGE=11.98;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -398,11 +396,13 @@ function pitch(t){const m=identity(),c=Math.cos(t),s=Math.sin(t);m[5]=c;m[6]=s;m
 const I=identity(), carLight=new Float32Array(16), wheelModels=[null,null,null,null];
 
 // --- Car life: everything here is drawing only ----------------------------------
-const views=createViews(), life={owner:null,spin:0,steer:0,lean:0,squat:0,brake:0,dirt:0,speed:0,time:0,clock:0,hit:0,braked:false};
+const views=createViews(), life={owner:null,spin:0,steer:0,brake:0,dirt:0,speed:0,time:0,clock:0,hit:0,braked:false};
+const under={}, springs=createSuspension((x,z,y)=>surface.sample(x,z,under,y)?.y), {ride}=springs;
+const wheelRise=wheel=>sunk(wheel.x,wheel.z);
 function advance(state,body,dt){
   onDeck=Boolean(state.deck);
   dust.step(state,body,dt);views.step(state,dt,Math.max(dust.impact,state.hit*.8));
-  if(life.owner!==state){Object.assign(life,{owner:state,spin:0,steer:0,lean:0,squat:0,brake:0,speed:state.speed});}
+  if(life.owner!==state){Object.assign(life,{owner:state,spin:0,steer:0,brake:0,speed:state.speed});}
   if(!dt)return;
   knock(state,body);wreck.step(dt);
   life.clock+=dt;
@@ -413,9 +413,8 @@ function advance(state,body,dt){
   life.spin=(life.spin+forward/WHEEL_VISUAL*dt)%(Math.PI*2);
   // Front wheels follow the input and point into the slide.
   const slide=state.speed>5?Math.atan2(side,Math.abs(forward)):0;
-  life.steer+=(clamp(state.steer*.34+slide*.75,-.60,.60)-life.steer)*(1-Math.exp(-dt*16));
-  life.lean+=(clamp((state.sideAccel||0)*.0030,-.11,.11)-life.lean)*(1-Math.exp(-dt*9));
-  life.squat+=(clamp(push*-.0026,-.05,.085)-life.squat)*(1-Math.exp(-dt*8));
+  life.steer+=(clamp(state.steer*.34+slide*.75,-.45,.45)-life.steer)*(1-Math.exp(-dt*16));
+  ride.push+=(push-ride.push)*(1-Math.exp(-dt*30));springs.step(state,body,dt,wheelRise);
   life.brake+=((push<-14&&state.material==="road"?1:0)-life.brake)*(1-Math.exp(-dt*20));
   life.dirt=Math.min(1,life.dirt+dt*(state.speed>6?.007+dust.slip*.035+(state.material==="grass"?.03:0):0)+dust.impact*dt*.12);
 }
@@ -531,6 +530,11 @@ function draw(mesh,instances){
   if(instances)gl.drawArraysInstanced(gl.TRIANGLES,0,mesh.count,instances);else gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   stats.drawCalls++;stats.vertices+=mesh.count*(instances||1);
 }
+// Wheels hang on the body, so they tilt and move with it.
+function placeWheel(i,pose,height,steer,spin){
+  const left=i%2===0;
+  wheelModels[i]=multiply(pose,multiply(multiply(translate(left?-WHEEL_X:WHEEL_X,height,i>1?WHEEL_Z:-WHEEL_Z),yaw(steer+(left?Math.PI:0))),pitch(left?-spin:spin)));
+}
 function drawCar(shader,pose,car){
   gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(car.body);
   for(let i=0;i<4;i++){gl.uniformMatrix4fv(shader.u.uModel,false,wheelModels[i]);draw(car.wheel);}
@@ -567,14 +571,15 @@ function render(state,body,mode="chase",now=performance.now()){
   const time=now/1000%3600,aspect=w/h;
   cursor=1;stats.drawCalls=0;stats.vertices=0;stats.quality=ratio;
   onDeck=Boolean(state.deck);
-  let up=0;
-  for(let i=0;i<4;i++)up+=sunk(body.wheels[i].x,body.wheels[i].z)/4;
+  // Sets the springs when the car is new and otherwise leaves them alone.
+  springs.step(state,body,0,wheelRise);
+  let up=ride.up;
   // Afloat it lies level, rocks on the waves and settles deeper.
   const swim=smooth(0,.7,state.afloat),sway=swim*(Math.sin(life.time*2.6)*.10-.22*smooth(1.2,2.5,state.afloat));
   if(swim)up=up*(1-swim)+(land.water(state.x,state.z)-land.base(state.x,state.z)-DRAFT)*swim;
   up+=sway;
-  let axles=0;for(const wheel of body.wheels)axles+=wheel.y/4;
-  const y=body.y+up+Math.sin(life.time*61)*.010*clamp(state.speed/30,0,1)*(body.airborne?0:1);
+  // The camera follows the chassis, so the body is seen to move on its springs.
+  const y=body.y+up,dry=1-swim;
   const place=surface.sample(state.x,state.z,below,body.y);
   heights.car=(place?.y??body.y)+up+1;heights.duck=duckAt(place?.s);
   if(mode==="hero")views.hero(state,y,heights,aspect,time);
@@ -585,11 +590,8 @@ function render(state,body,mode="chase",now=performance.now()){
   lamp[0]=state.x+fx*2.6;lamp[1]=y+.35;lamp[2]=state.z+fz*2.6;lamp[3]=night?5.2:0;
   beam[0]=fx/flat;beam[1]=dip/flat;beam[2]=fz/flat;
 
-  const pose=multiply(multiply(translate(state.x,y+(CAR_SCALE-1)*1.03,state.z),grow(yaw(state.theta))),multiply(roll(body.roll*(1-swim)+life.lean+swim*Math.sin(life.time*2.1)*.06),pitch(body.pitch*(1-swim)+life.squat+swim*(.05+Math.sin(life.time*1.7+1)*.05))));
-  for(let i=0;i<4;i++){
-    const wheel=body.wheels[i],left=i%2===0,turn=state.theta+(i>1?life.steer:0)+(left?Math.PI:0);
-    wheelModels[i]=multiply(multiply(translate(state.x+(wheel.x-state.x)*CAR_SCALE,(wheel.y+sunk(wheel.x,wheel.z))*(1-swim)+(axles+up)*swim+WHEEL_VISUAL*CAR_SCALE-TYRE_RADIUS,state.z+(wheel.z-state.z)*CAR_SCALE),grow(yaw(turn))),pitch(left?-life.spin:life.spin));
-  }
+  const pose=multiply(multiply(translate(state.x,y+ride.heave*dry+SEAT,state.z),grow(yaw(state.theta))),multiply(roll((body.roll+ride.roll)*dry+swim*Math.sin(life.time*2.1)*.06),pitch((body.pitch+ride.pitch)*dry+swim*(.05+Math.sin(life.time*1.7+1)*.05))));
+  for(let i=0;i<4;i++)placeWheel(i,pose,ride.wheels[i]*dry+(WHEEL_REST-.12)*swim,i>1?life.steer:0,life.spin);
   aimCarLight(state.x,y,state.z);
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,carTarget);gl.viewport(0,0,CAR_MAP,CAR_MAP);gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -668,11 +670,8 @@ function drawGhost(pose,state,view,time){
   const away=Math.hypot(pose.x-state.x,pose.z-state.z);
   if(away>220||away<1.5)return;
   const up=pose.deck?0:Math.max(lift(pose.x,pose.z),0),y=pose.y+up;
-  const base=multiply(multiply(translate(pose.x,y+(CAR_SCALE-1)*1.03,pose.z),grow(yaw(pose.theta))),multiply(roll(pose.roll),pitch(pose.pitch)));
-  for(let i=0;i<4;i++){
-    const left=i%2===0,spin=life.time*24%6.283;
-    wheelModels[i]=multiply(base,multiply(multiply(translate(left?-WHEEL_X:WHEEL_X,WHEEL_VISUAL-1.03,i>1?WHEEL_Z:-WHEEL_Z),yaw(left?Math.PI:0)),pitch(left?-spin:spin)));
-  }
+  const base=multiply(multiply(translate(pose.x,y+SEAT,pose.z),grow(yaw(pose.theta))),multiply(roll(pose.roll),pitch(pose.pitch)));
+  for(let i=0;i<4;i++)placeWheel(i,base,WHEEL_REST,0,life.time*24%6.283);
   const car=carOf(pose.car);
   const u=frame(P.object,view,time);
   gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,0);gl.uniform1f(u.uBrake,0);gl.uniform1f(u.uOpen,1);
@@ -718,5 +717,5 @@ function fillPuffs(time){
   return o/8;
 }
 gl.frontFace(gl.CW);gl.cullFace(gl.BACK);gl.depthFunc(gl.LEQUAL);
-return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},setCar(id){ownCar=carOf(id);},tidy,celebrate,stats,dust,wreck,alive,sampleFrame,get land(){return land;}};
+return {load,render,advance,setGhost(pose){ghost=pose;},setNight(on){if(on!==night)light(on);},setCar(id){ownCar=carOf(id);},tidy,celebrate,stats,ride,dust,wreck,alive,sampleFrame,get land(){return land;}};
 }

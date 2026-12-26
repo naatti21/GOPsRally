@@ -1,9 +1,17 @@
 // Four original wide-arch rally cars: Kettu (fox) a hatchback, Susi (wolf) a
 // saloon, Ilves (lynx) a small coupe, Karhu (bear) a pickup. They share the
 // chassis, so they differ in body, colour and name only. Body space matches the
-// physics chassis: +z forward, y=0 at the centre of mass, ground at about -1.03.
+// physics chassis: +z forward, y=0 at the centre of mass, ground at GROUND.
 import {createMesh,mixColor} from "./mesh.mjs";
-export const WHEEL_VISUAL=.63;
+// The car is drawn a touch larger than its physics box so it reads on a phone.
+export const WHEEL_VISUAL=.63, CAR_SCALE=1.12, WHEEL_X=1.47, WHEEL_Z=2.2;
+// The body sits a little high, as on a gravel set-up. SEAT lifts the drawn body
+// from the simulated centre of mass so that its tyres stand on the simulated road.
+export const GROUND=-1.09, SEAT=-CAR_SCALE*GROUND-1.03;
+// Axle height at rest, how far a wheel may move from it, and the arch that has
+// room for all of it. suspension.mjs keeps the wheels inside these limits.
+export const WHEEL_REST=GROUND+WHEEL_VISUAL, BUMP=.23, DROOP=.30;
+export const ARCH={y:-.40,inner:.81,outer:.89,from:1.04};
 const DARK=[.05,.055,.07],SKY=[.10,.16,.22],STEEL=[.62,.64,.68];
 
 // Half sections: z, then [x,y] for sill, waist, belt, shoulder and deck centre height.
@@ -119,7 +127,7 @@ export function buildCar(id="kettu"){
   for(const s of [-1,1]){
     // Boxed arches, with a dark well painted on the flank behind each tyre.
     for(const z of [-2.2,2.2]){
-      const n=8,cy=-.40,flare=createArc(.75),from=m.verts.length;
+      const n=10,cy=ARCH.y,flare=ARCH,from=m.verts.length;
       for(let i=0;i<n;i++){
         const a=.05+(Math.PI-.10)*i/n,b=.05+(Math.PI-.10)*(i+1)/n;
         const P=(t,r,x)=>[s*x,cy+Math.sin(t)*r,z+Math.cos(t)*r];
@@ -131,6 +139,11 @@ export function buildCar(id="kettu"){
         face(P(b,flare.inner,1.83),P(a,flare.inner,1.83),P(a,flare.outer,1.80),P(b,flare.outer,1.80));
         m.paint(FOX,"paint");
         face(P(b,flare.outer,1.80),P(a,flare.outer,1.80),P(a,flare.outer+.05,1.30),P(b,flare.outer+.05,1.30));
+        // The crown runs in over the bonnet and closes there: under it the tyre has room to rise.
+        if(i>0&&i<n-1){
+          face(P(b,flare.outer+.05,1.30),P(a,flare.outer+.05,1.30),P(a,flare.outer+.01,flare.from),P(b,flare.outer+.01,flare.from));
+          face(P(b,flare.outer+.01,flare.from),P(a,flare.outer+.01,flare.from),P(a,.45,flare.from),P(b,.45,flare.from));
+        }
       }
       m.soften(from,40);
     }
@@ -224,7 +237,6 @@ const TAILS={
     m.paint(TRIM,"metal").box(0,-.26,3.12,2.0,.10,.09);
   }
 };
-const createArc=inner=>({inner,outer:inner+.085});
 function disc(m,x,y,z,r,depth,n){
   for(let i=0;i<n;i++){
     const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2;

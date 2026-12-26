@@ -1,3 +1,4 @@
+import {ENGINES, createEngine} from "./engine.mjs";
 // The road under the tyres: rolling level, pitch of the noise and how much a slide adds.
 const ROLL={gravel:[.28,1450,1.4],asphalt:[.09,900,1.1],mud:[.34,520,.8],snow:[.20,700,.9],ice:[.07,2600,.7],water:[.95,1050,.6]};
 // One reusable graph, created only by a user gesture. No samples or network.
@@ -5,6 +6,9 @@ export function createSound(button) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   let ctx, motor, gravel, band, filter, master, hiss, enabled = false;
   let deep, crowd, chop, rain, turbo, lastGear = 0, wasBraking = false, rotor = 0, audible = false;
+  // "old" is the released engine sound, "new" the one on trial (engine.mjs).
+  let stock, kind = "old", current = null;
+  const engines = {};
   function label() {
     button.textContent = enabled ? "Sound on" : "Sound off";
     button.setAttribute("aria-pressed", String(enabled));
@@ -12,7 +16,7 @@ export function createSound(button) {
   label();
   if (!Audio) {
     button.hidden = true;
-    return Object.assign(() => {}, {play() {}, get on() { return false; }});
+    return Object.assign(() => {}, {play() {}, engine: "old", get on() { return false; }});
   }
   function build() {
     ctx = new Audio();
@@ -20,13 +24,18 @@ export function createSound(button) {
     master.gain.value = 0;
     master.connect(ctx.destination);
 
+    // The old engine has a level of its own, so the new one can take its place.
+    stock = ctx.createGain();
+    stock.gain.value = 1;
+    stock.connect(master);
+
     motor = ctx.createOscillator();
     motor.type = "sawtooth";
     motor.frequency.value = 48;
     filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = 210;
-    motor.connect(filter).connect(master);
+    motor.connect(filter).connect(stock);
     motor.start();
 
     const grit = ctx.createBufferSource();
@@ -51,19 +60,19 @@ export function createSound(button) {
     body.gain.value = .5;
     deep.connect(body).connect(filter);
     deep.start();
-    turbo = voice(grit, "bandpass", 3800, 9);
+    turbo = voice(grit, "bandpass", 3800, 9, stock);
     crowd = voice(grit, "bandpass", 950, 1.1);
     rain = voice(grit, "highpass", 5200, .4);
     chop = voice(grit, "lowpass", 260, 2);
   }
   // A steady layer of filtered noise, silent until its gain is raised.
-  function voice(source, type, frequency, q) {
+  function voice(source, type, frequency, q, out = master) {
     const shape = ctx.createBiquadFilter(), gain = ctx.createGain();
     shape.type = type;
     shape.frequency.value = frequency;
     shape.Q.value = q;
     gain.gain.value = 0;
-    source.connect(shape).connect(gain).connect(master);
+    source.connect(shape).connect(gain).connect(out);
     return {shape, gain};
   }
   // One short knock of noise: what most breaking things sound like.
@@ -124,7 +133,18 @@ export function createSound(button) {
     }
   });
 
-  // around: how near the crowd is, metres to the helicopter, and rain or not.
+  // Hands over between the two engine sounds, and between cars in a replay.
+  function engineFor(car) {
+    const id = kind === "new" && ENGINES[car] ? car : null;
+    if (id !== current) {
+      engines[current]?.stop();
+      if (id) engines[id] ??= createEngine(ctx, id, hiss, master);
+      stock.gain.setTargetAtTime(id ? 0 : 1, ctx.currentTime, .03);
+      current = id;
+    }
+    return engines[current];
+  }
+  // around: how near the crowd is, metres to the helicopter, rain or not, and the car.
   function sound(state, body, active, slip, around = {}, braking = false) {
     if (!enabled || !active || document.hidden) {
       if (audible) silence();
@@ -133,15 +153,17 @@ export function createSound(button) {
     }
     audible = true;
     const t = ctx.currentTime;
+    const engine = engineFor(around.car);
+    engine?.sound(state, body.airborne, slip, braking);
     const speed = Math.min(60, Math.abs(state.speed));
     // Shorter low gears, then hold fifth. Smooth the RPM drop on upshifts.
     const gear = speed < 11 ? 0 : speed < 21 ? 1 : speed < 33 ? 2 : speed < 47 ? 3 : 4;
     const hz = 48 + speed * 11 / (1 + gear * .76) + 22 * slip;
     motor.frequency.setTargetAtTime(hz, t, .055);
     deep.frequency.setTargetAtTime(hz / 2, t, .055);
-    if (gear > lastGear) play("shift");
+    if (gear > lastGear && !engine) play("shift");
     // Off the throttle at speed the exhaust pops.
-    if (braking && !wasBraking && speed > 18) play("pop");
+    if (braking && !wasBraking && speed > 18 && !engine) play("pop");
     lastGear = gear;
     wasBraking = braking;
     turbo.gain.gain.setTargetAtTime(braking ? 0 : Math.min(.16, speed * .004), t, .15);
@@ -158,5 +180,6 @@ export function createSound(button) {
     band.frequency.setTargetAtTime(state.hit > .1 ? 190 : pitch, t, .02);
     master.gain.setTargetAtTime(.105, t, .03);
   }
+  Object.defineProperty(sound, "engine", {get: () => kind, set(next) { kind = next; }});
   return Object.assign(sound, {play, get on() { return enabled; }});
 }

@@ -49,6 +49,16 @@ Kaikki tämä on pelkkää piirtämistä. Ajo ei lue siitä mitään, joten ajat
 
 Kaikki autot ajavat samalle listalle, ja auton nimi näkyy rivillä. Uusintakoodi kertoo auton (versio 4). KETTU kirjoitetaan yhä versiona 3. Julkaisun jälkeen autojen lukuja ei saa muuttaa, koska listatut ajot ajetaan niillä uudelleen. `tests/cars.test.mjs` valvoo tätä.
 
+## Moottoriäänen kokeilu
+
+KETULLA ja KARHULLA on kokeiltavana uusi moottoriääni. Vanha on oletus ja ennallaan; valikon Engine-nappi ja uusintapalkin OLD/NEW vaihtavat niiden välillä. SUSI ja ILVES käyttävät vanhaa. Soraääni on molemmissa sama.
+
+- `engine.mjs`: sylinterien pulssit piirretään kerran silmukaksi, jonka nopeus on kierrosluku. Lyhyt konvoluutio on pakoputki, joten sointi pysyy paikallaan, kun kierrokset muuttuvat. KETTU on viisisylinterinen turbo ja kuusi vaihdetta, KARHU epätasaisesti käyvä V8 ja neljä vaihdetta. Ajatus pulssien ja putken erottamisesta on STRADAsta (Leonxlnx/Strada, MIT), mutta koodi ja luvut ovat omia.
+- Vain valmiita Web Audio -solmuja. AudioWorkletia ei ole, koska sille ei löytynyt tarvetta.
+- Ääni vain lukee auton tilaa. Uusinta ei kerro äänelle jarrua, joten se päätellään hidastumisesta.
+- `level` tasaa autojen voimakkuuden. Jos pulsseja tai putkea muuttaa, tasaus pitää mitata uudelleen.
+- `tests/listen.html`: sama ajopätkä vanhalla ja uudella, sokkokoe ja ruutuajan mittaus puhelimella.
+
 ## Top-listat
 
 - `community.mjs` ja `banner.mjs` toimivat kuten 0.7:ssä: tallennettu aika lähtee palvelimelle, joka ajaa ajon läpi ennen listausta ([server/leaderboard](../server/leaderboard/README.md)). Ilman yhteyttä näkyy laitteen oma lista, ja ajo lähtee seuraavalla kerralla.

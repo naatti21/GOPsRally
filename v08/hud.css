@@ -232,3 +232,7 @@ html.menu .cues{visibility:hidden}
 .specs span{flex:1;font-size:9px;font-weight:900;letter-spacing:.08em;color:#b8c1d4}
 .specs i{display:block;height:6px;margin-top:4px;border-radius:3px;background:linear-gradient(#ffb24c,#ffb24c) 0/var(--full) 100% no-repeat #ffffff1f}
 @media(max-height:520px){.specs{margin-bottom:6px}}
+/* Old or new engine sound. */
+#engine{float:right;clear:right;margin-top:6px;padding:5px 8px;background:#ffffff0d;color:#fff4db;font:700 11px system-ui;border:1px solid #ffffff38;border-radius:4px;cursor:pointer}
+#engine[aria-pressed=true]{color:#ffce85;border-color:currentColor}
+#engine[hidden],#replay-engine[hidden]{display:none}

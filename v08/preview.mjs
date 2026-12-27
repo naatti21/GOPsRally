@@ -14,6 +14,7 @@ import {createGhost,createTrace,lapFromReplay} from "./ghost.mjs";
 import {writeNotes,notesAhead} from "./notes.mjs";
 import {MEDALS,TARGETS,medalFor} from "./medals.mjs";
 import {CARS,carById} from "./cars.mjs";
+import {ENGINES} from "./engine.mjs";
 import {drawBanner} from "./banner.mjs";
 
 export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v08/";
@@ -21,7 +22,7 @@ const $=id=>document.getElementById(id);
 const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
 const read=key=>{ try { return localStorage.getItem(key); } catch { return null; } };
 const write=(key,value)=>{ try { localStorage.setItem(key,value); } catch { /* No storage. */ } };
-const COURSE_KEY="gops.rally08.course", WAY_KEY="gops.rally08.reverse", NICK_KEY="gops.rally08.nick", CAR_KEY="gops.rally08.car";
+const COURSE_KEY="gops.rally08.course", WAY_KEY="gops.rally08.reverse", NICK_KEY="gops.rally08.nick", CAR_KEY="gops.rally08.car", ENGINE_KEY="gops.rally08.engine";
 // Let the loading card paint before the landscape is built in one go.
 await new Promise(resolve=>setTimeout(resolve,40));
 const renderer=createRenderer($("scene3d"));
@@ -83,7 +84,7 @@ function start(renderer) {
     if(!race.finished){race=createRace(surface,best,car.id);drive=race.drive;renderer.advance(drive.state,drive.body,0);}
     // The list makes room, so the car is in sight while choosing.
     $("board-wrap").classList.toggle("away",!race.finished);
-    showSpecs();
+    showSpecs();showEngine();
     $("control-hint").textContent=`${car.name} · ${car.type} · ${car.about}`;$("control-hint").hidden=false;
   });
   function showSpecs(on=true){
@@ -111,6 +112,19 @@ function start(renderer) {
     const won=medalFor(course.id,best);
     return won>before?` ${MEDALS[won-1][0].toUpperCase()+MEDALS[won-1].slice(1)} medal!`:"";
   }
+  // --- Old or new engine sound, for the cars that have a new one ----------
+  const engineButtons=["engine","replay-engine"].map($);
+  sound.engine=read(ENGINE_KEY)==="old"?"old":"new";
+  function showEngine(){
+    const fresh=sound.engine==="new";
+    for(const button of engineButtons)button.hidden=!ENGINES[race.car];
+    engineButtons[0].textContent=`Engine: ${sound.engine}`;engineButtons[1].textContent=sound.engine.toUpperCase();
+    for(const button of engineButtons)button.setAttribute("aria-pressed",String(fresh));
+  }
+  for(const button of engineButtons)button.addEventListener("click",()=>{
+    sound.engine=sound.engine==="new"?"old":"new";write(ENGINE_KEY,sound.engine);showEngine();
+  });
+  showEngine();
   // --- The ghost car --------------------------------------------------------------
   const ghost=createGhost(), trace=createTrace();
   let ghostCall=0, ghostCode="";
@@ -351,7 +365,7 @@ function start(renderer) {
     race=watching.race;drive=race.drive;renderer.setCar(replay.car);renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();
     running=true;paused=false;countdown=0;accumulator=0;lastLap=0;
     $("replay-label").textContent=`REPLAY · ${name} · ${carById(replay.car).name}`;
-    $("replay-bar").hidden=false;
+    $("replay-bar").hidden=false;showEngine();
     document.documentElement.classList.add("watching");
     logo.classList.add("hidden");clearInput();
   }
@@ -361,7 +375,7 @@ function start(renderer) {
     $("replay-bar").hidden=true;
     document.documentElement.classList.remove("watching");
     race=createRace(surface,best,car.id);drive=race.drive;renderer.setCar(car.id);
-    showMenu();
+    showMenu();showEngine();
     logo.classList.remove("hidden");
   }
   for(const button of $("replay-bar").querySelectorAll("[data-speed]"))button.addEventListener("click",()=>{
@@ -623,7 +637,7 @@ function start(renderer) {
     }
   }
 
-  const around={cheer:0,rain:false,heli:null};
+  const around={cheer:0,rain:false,heli:null,car:car.id};
   function tick(now){
     const ms=Math.max(0,now-last);last=now;
     if(frame>0){intervals[(frame-1)%intervals.length]=ms;maxFrame=Math.max(maxFrame,ms);}
@@ -659,7 +673,7 @@ function start(renderer) {
       }
     }
     if(running&&!paused&&!manualSimulation)renderer.sampleFrame(ms);
-    around.cheer=renderer.alive.cheer;around.rain=built.theme.look.air==="rain";
+    around.car=race.car;around.cheer=renderer.alive.cheer;around.rain=built.theme.look.air==="rain";
     const {heli}=renderer.alive;
     around.heli=heli?Math.hypot(heli.x-drive.state.x,heli.z-drive.state.z):null;
     sound(drive.state,drive.body,running&&!paused&&countdown<=0,renderer.dust.slip,around,input.brake&&!watching);

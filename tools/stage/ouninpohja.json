@@ -1,0 +1,8 @@
+{
+  "name": "Ouninpohjantie", "municipality": "Jämsä",
+  "from": [391247, 6849912], "to": [393325, 6849570],
+  "roadNumber": 14249, "widthCm": 500, "surfaceCode": 3,
+  "dem": ["M4244C.tif", "M4244E.tif"],
+  "smoothXY": 9, "smoothHeight": 16, "playWidth": 15,
+  "runout": 60, "cell": 8, "corridor": 192
+}

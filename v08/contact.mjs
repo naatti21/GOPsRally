@@ -1,6 +1,7 @@
 // Four world-vertical spring rays, from mounts on the same rigid pose as the body.
 export const DT = 1/120;
-const MASS=930, G=9.81, K=37000, C=3900, REST=.43, TRAVEL=.74, MOUNT=-.18;
+const MASS=930, G=9.81, K=37000, C=3900, REST=.43, TRAVEL=.74;
+export const MOUNT=-.18;
 const I_PITCH=1840, I_ROLL=1460;
 const BODY_FLOOR=-.465;
 export const TYRE_RADIUS=.48;

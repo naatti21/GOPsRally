@@ -151,8 +151,11 @@ export function createEngine(ctx,id,noise,out){
   const dump=node("BiquadFilter",{type:"bandpass",frequency:2600,Q:1.6}), sigh=node("Gain",{gain:0});
   if(spec.turbo){spin.connect(whistle).connect(level);dump.connect(sigh).connect(level);}
 
-  let motor=null, hiss=null, last=0, boost=0;
+  let motor=null, hiss=null, fading=[], last=0, boost=0;
   function start(){
+    // Started again before the last ones had faded: never two at once.
+    for(const source of fading)source.stop();
+    fading=[];
     motor=node("BufferSource",{buffer:pulses,loop:true});
     hiss=node("BufferSource",{buffer:noise,loop:true});
     motor.playbackRate.value=spec.idle/120*beat;
@@ -210,6 +213,7 @@ export function createEngine(ctx,id,noise,out){
       for(const {gain} of [bang,sigh]){gain.cancelScheduledValues(t);gain.setTargetAtTime(0,t,.01);}
       level.gain.setTargetAtTime(0,t,.02);
       motor.stop(t+.25);hiss.stop(t+.25);
+      fading=[motor,hiss];
       motor=hiss=null;
     }
   };

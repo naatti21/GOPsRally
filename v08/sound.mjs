@@ -117,6 +117,8 @@ export function createSound(button) {
   }
   function silence() {
     if (master) master.gain.setTargetAtTime(0, ctx.currentTime, .015);
+    // The new engine stops for a pause and starts again by itself.
+    engines[current]?.stop();
   }
   document.addEventListener("visibilitychange", silence);
   window.addEventListener("pagehide", silence);

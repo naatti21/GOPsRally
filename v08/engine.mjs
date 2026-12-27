@@ -1,4 +1,4 @@
-// The new engine sound, on trial beside the old one in sound.mjs.
+// The new engine sound. The old one stays beside it in sound.mjs.
 //
 // Made the way an engine makes it: each cylinder lets out a pressure pulse and
 // the exhaust pipe rings to it. Studying STRADA (Leonxlnx/Strada, MIT) gave the

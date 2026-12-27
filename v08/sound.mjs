@@ -6,7 +6,7 @@ export function createSound(button) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   let ctx, motor, gravel, band, filter, master, hiss, enabled = false;
   let deep, crowd, chop, rain, turbo, lastGear = 0, wasBraking = false, rotor = 0, audible = false;
-  // "old" is the released engine sound, "new" the one on trial (engine.mjs).
+  // "old" is the released engine sound, "new" the one in engine.mjs.
   let stock, kind = "old", current = null;
   const engines = {};
   function label() {

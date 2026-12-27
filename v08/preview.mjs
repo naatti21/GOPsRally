@@ -112,9 +112,9 @@ function start(renderer) {
     const won=medalFor(course.id,best);
     return won>before?` ${MEDALS[won-1][0].toUpperCase()+MEDALS[won-1].slice(1)} medal!`:"";
   }
-  // --- Old or new engine sound, on trial for the cars that have a new one ----------
+  // --- Old or new engine sound, for the cars that have a new one ----------
   const engineButtons=["engine","replay-engine"].map($);
-  sound.engine=read(ENGINE_KEY)==="new"?"new":"old";
+  sound.engine=read(ENGINE_KEY)==="old"?"old":"new";
   function showEngine(){
     const fresh=sound.engine==="new";
     for(const button of engineButtons)button.hidden=!ENGINES[race.car];

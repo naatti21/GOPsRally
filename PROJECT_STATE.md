@@ -1,6 +1,6 @@
 # PROJECT_STATE: GOPsRally
 
-Updated: 2026-12-26 · Rules: `AGENTS.md`
+Updated: 2026-12-27 · Rules: `AGENTS.md`
 
 ## What it is
 
@@ -8,8 +8,7 @@ Arcade rally for the phone browser: left / brake / right, automatic throttle, le
 
 ## Current code
 
-- #55: Ouninpohjantie data-only prototype in `tools/stage/` (see its README for sources, build and measurements). The road is open, with two real runouts. Phase 2 needs Claude review before game integration. No v08 or leaderboard changes.
-
+- `v09/` is 0.9, one real road (Teemu 2026-12-27, #55): 2.5 km of Ouninpohjantie from A to B, both directions, isolated from `v08/` and the shared list. Codi packed the road, Claude built the rest at Teemu's request. `tools/stage/` turns open Digiroad and MML data into `v09/ouninpohja.mjs`; that file is generated, never edit it. Bumps are 2.2 times the real ones, because at real height the car hardly leaves the ground. Simulation code is 0.8's; the road is open instead of a lap and the world is a rectangle (`land.area`). `v09/README.md` and `v09/SOURCES.md` list files, checks, deviations and licences. Untested by people: feel, warm-phone frame rate, Safari.
 - `pull-up/` is a separate 3D wingsuit game, not part of the rally (Teemu chose the direction 2026-12-24 and liked the first taste): one self-contained `index.html` built from `src/` with `node pull-up/build.mjs`. Four modes: The Line, Gates, Nerve, Free flight. Public since 2026-12-24 at https://naatti21.github.io/GOPsRally/pull-up/ (not linked from the rally). Changing the mountain or the flight means running `node pull-up/tools/courses.mjs` before the build. Two earlier tries, `ride-or-tide/` and `no-skating/`, were rejected and remain only in the history of PR #50. Real-phone frame rate after the graphics round, Safari and medal times for people are untested. `pull-up/README.md` lists files, rules and checks.
 - `plush/` is Beat the Stuffing, a separate 3D plush-toy 3v3 brawler, not part of the rally (Teemu asked for it 2026-12-24): eight toys with physical skills, one arena (inside a claw machine), a five-fight cup. Plain modules, no build step; three.js is vendored. Not linked from anywhere; merging makes it public through Pages. Balanced with computer players only; real-phone frame rate, Safari, sound and control feel are untested. `plush/README.md` lists files, rules and checks.
 - `v08/` adds courses, surfaces and solid scenery on top of 0.7 (Teemu 2026-12-23), released 2026-12-24: Gravel Ridge, Rainy Hollow (3.5 km, asphalt, gravel, mud, puddles, 59 m of climb), Frost Lake (3.2 km, snow, ice, 49 m) and Salmonsnake Tail (3.0 km, asphalt and gravel, 51 m; coast, village, rock gallery; own line and art, only the mood of a seaside mountain course as inspiration, never copy a real game's layout or names), each also in reverse, CHASE camera only. One handling, 0.7's CONTACT (`handling.mjs`); TURN++ is gone at Teemu's request. `ground.mjs` holds factors on that gravel handling; gravel is exactly 1 and tested bit for bit against `v07/`. `course.mjs` builds road, land and scenery together, because trees, rocks, buildings, cars, rails and bridge piers stop the car (`solids.mjs`) and so belong to the simulation and to replays: moving a prop changes old replays. Bridges are a second surface layer that answers only when the car's height is given. Records per course and direction, on the device and on the shared list. Replay version 3. `v08/README.md` lists files and checks.
@@ -39,7 +38,7 @@ Two-thumb controls LEFT·BRAKE·RIGHT (#36/#37); no checkpoints, a lap counts wh
 - Replay verification needs near-identical floating point across browsers: Chromium tested, Safari/iPhone not. Simulated last-digit differences did not change lap times; the server allows 3 ticks.
 - Any change to track or physics in `v07/` changes what the server accepts: use a new object name in `worker.mjs` and a new list.
 - Many old draft PRs (#27–#33 experiments, RoadLab chain) remain open.
-- `sound.on` is always false: `Object.assign` in `v08/sound.mjs` copies the getter's first value, so the co-driver's VOICE never speaks. Found 2026-12-26, not fixed.
+- `sound.on` is always false: `Object.assign` in `v08/sound.mjs` copies the getter's first value, so the co-driver's VOICE never speaks. Found 2026-12-26, fixed only in `v09/`.
 
 ## Decisions (Teemu 2026-12-15)
 
@@ -48,6 +47,8 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 2026-12-22: long replay links filled the chat and did not work in practice, and pictures drown among about 20 drivers. Hence one shared list that fills by itself when a nickname is saved, and a small banner only for a driver's own best.
 
 ## Next
+
+`v09/`: Teemu's phone test of the private build decides. No merge to `main` before it, because Pages would publish the folder.
 
 Teemu ran every `v08/` course at 90 FPS on his phone before the life and night update and asked to spend that headroom on looks, aiming at 60 FPS (2026-12-24). To check on his phone: frame rate by day and night, the look of night stages, whether the notes and the ghost help or distract, sound by ear.
 

@@ -9,9 +9,9 @@ import numpy as np
 import rasterio
 from rasterio.merge import merge
 from scipy.ndimage import gaussian_filter1d, map_coordinates
-from scipy.spatial import cKDTree
 import shapefile
-from shapely import LineString, MultiLineString, Point, get_parts, line_merge, distance
+from shapely import LineString, MultiLineString, Point, box, contains_xy, distance, get_parts, line_merge, make_valid, points, prepare, union_all
+from shapely.geometry import shape as shape_of
 from shapely.ops import substring
 
 
@@ -64,6 +64,16 @@ def read_road(folder, cfg):
     return road, sorted(active)
 
 
+def read_geojson(path, cfg):
+    """The same road from the open WFS service. Width and surface are checked from the regional package only."""
+    links = {}
+    for item in json.loads(path.read_text(encoding='utf8'))['features']:
+        if item['properties']['tienimi_su'] == cfg['name'] and item['properties']['tienumero'] == cfg['roadNumber']:
+            links[item['properties']['link_id']] = LineString([c[:2] for c in item['geometry']['coordinates']])
+    road = select(links, cfg)
+    return road, sorted(k for k, line in links.items() if road.intersection(line).length > .01)
+
+
 def elevation(folder, cfg, bounds):
     with contextlib.ExitStack() as stack:
         tiles = [stack.enter_context(rasterio.open(folder / f)) for f in cfg['dem']]
@@ -80,7 +90,7 @@ def elevation(folder, cfg, bounds):
     return sample
 
 
-def pack(road, cfg, dem):
+def pack(road, cfg, dem, themes=None):
     extra, cell = cfg['runout'], cfg['cell']
     length = road.length-2*extra
     # Keep both timing gates at sample indices.
@@ -94,7 +104,7 @@ def pack(road, cfg, dem):
     stations = np.r_[np.linspace(-extra, 0, pad, endpoint=False),
                      np.linspace(0, length, count+1), np.linspace(length, length+extra, pad+1)[1:]]
     origin = np.rint(np.mean(raw, axis=0)).astype(int)
-    # x=east, z=north. Road coordinates in cm. Terrain in dm, stored as sparse row runs.
+    # x=east, z=north. Road coordinates in cm, land heights in dm.
     points = np.column_stack([np.interp(stations, s, v) for v in [*xy.T, heights]])
     points[:, :2] -= origin
     cm = np.rint(points*100).astype(int)
@@ -102,22 +112,77 @@ def pack(road, cfg, dem):
     decoded[:, :2] += origin
     center = decoded[pad:pad+count+1]
     ref = substring(road, extra, road.length-extra)
-    grid = []
-    tree = cKDTree(decoded[:, :2])
-    radius = cfg['corridor']
-    lo = np.floor((cm[:, :2].min(axis=0)/100-radius)/cell).astype(int)
-    hi = np.ceil((cm[:, :2].max(axis=0)/100+radius)/cell).astype(int)
-    for j in range(lo[1], hi[1]+1):
-        ids = np.arange(lo[0], hi[0]+1)
-        coords = np.column_stack((ids, np.full_like(ids, j)))*cell+origin
-        keep = ids[tree.query(coords)[0] <= radius]
-        for run in np.split(keep, np.where(np.diff(keep)>1)[0]+1):
-            if run.size:
-                dm = np.rint(dem(coords[run-lo[0]])*10).astype(int)
-                grid.append([int(j), int(run[0]), *dm.tolist()])
-    obj = dict(version=1, origin=origin.tolist(), name=cfg['name'], width=cfg['playWidth'],
-               start=pad, finish=pad+count, cell=cell, road=cm.tolist(), rows=grid)
+    # The land is a full rectangle around the road, so nothing has to be made up at its edges.
+    lo = np.floor((cm[:, :2].min(axis=0)/100-cfg['margin'])/cell).astype(int)
+    hi = np.ceil((cm[:, :2].max(axis=0)/100+cfg['margin'])/cell).astype(int)
+    xs, zs = np.meshgrid(np.arange(lo[0], hi[0]+1)*cell+origin[0], np.arange(lo[1], hi[1]+1)*cell+origin[1])
+    coords = np.column_stack((xs.ravel(), zs.ravel()))
+    shape = xs.shape
+    obj = dict(version=2, name=cfg['name'], origin=origin.tolist(), width=cfg['playWidth'], start=pad, finish=pad+count,
+               cell=cell, columns=shape[1], rows=shape[0], x=int(lo[0]*cell), z=int(lo[1]*cell),
+               road=deltas(cm), heights=deltas(np.rint(dem(coords)*10).astype(int).reshape(shape).T))
+    if themes:
+        obj |= surroundings(themes, coords, shape, origin, cfg)
     return obj, ref, center
+
+
+def deltas(table):
+    """Differences down each column, first value absolute. Small numbers pack well."""
+    table = np.asarray(table)
+    return np.vstack([table[:1], np.diff(table, axis=0)]).T.ravel().tolist()
+
+
+# Topographic database classes, in the order of the numbers in "cover". Later ones win.
+COVER = [('field', 32611), ('meadow', 32800), ('bog', (35300, 35411, 35412, 35421, 35422)), ('rock', 34100)]
+WATER = (36200, 36313)
+HOUSES = {42211: 'house', 42231: 'cabin', 42261: 'shed'}
+LANES = (12131, 12132, 12141, 12316)
+
+
+def read_themes(folder, sheets, bounds):
+    """Polygons and lines of the MML topographic database, by class."""
+    found = {}
+    for sheet in sheets:
+        for part in ('m', 'r', 'l'):
+            for path in sorted(folder.rglob(f'{part}_{sheet}_[pv].shp')):
+                with shapefile.Reader(str(path)) as source:
+                    for item in source.iterShapeRecords(fields=['LUOKKA'], bbox=bounds):
+                        geom = make_valid(shape_of(item.shape.__geo_interface__))
+                        found.setdefault(int(item.record.LUOKKA), []).append(geom)
+    return found
+
+
+def surroundings(themes, coords, shape, origin, cfg):
+    area = box(*coords.min(axis=0), *coords.max(axis=0))
+    def merged(classes):
+        classes = classes if isinstance(classes, tuple) else (classes,)
+        geom = union_all([g for c in classes for g in themes.get(c, [])]).intersection(area)
+        prepare(geom)
+        return geom
+    cover = np.zeros(len(coords), int)
+    for number, (_, classes) in enumerate(COVER, 1):
+        cover[contains_xy(merged(classes), coords)] = number
+    # Metres inside the shoreline in half metres, negative on land, up to 32 m either way.
+    water = merged(WATER)
+    inside = contains_xy(water, coords)
+    shore = np.where(inside, 1, -1)*np.minimum(32, distance(points(coords), water.boundary))
+    near = lambda geom: np.rint((np.array(geom.coords)[:, :2]-origin)).astype(int).ravel().tolist()
+    houses = []
+    for code, kind in HOUSES.items():
+        for geom in themes.get(code, []):
+            if geom.area < 12 or not area.contains(geom):
+                continue
+            ring = np.array(geom.minimum_rotated_rectangle.exterior.coords)[:3]
+            sides = np.hypot(*np.diff(ring, axis=0).T)
+            along = np.diff(ring, axis=0)[int(np.argmax(sides))]
+            x, z = np.array(geom.centroid.coords[0])-origin
+            # Angle of the long side from north towards east, in degrees.
+            houses.append([kind, round(x), round(z), round(np.degrees(np.arctan2(along[0], along[1])) % 180),
+                           round(max(sides)), round(min(sides))])
+    lanes = [near(line.simplify(1)) for code in LANES for road in themes.get(code, [])
+             for line in get_parts(road.intersection(area)) if line.geom_type == 'LineString' and line.length > 12]
+    return dict(cover=deltas(cover.reshape(shape).T), shore=deltas(np.rint(shore*2).astype(int).reshape(shape).T),
+                houses=sorted(houses, key=str), lanes=sorted(lanes))
 
 
 def compare(ref, center, dem, output):
@@ -158,21 +223,24 @@ def compare(ref, center, dem, output):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    for arg in ('config','roads','tiles','output'):
-        parser.add_argument(arg, type=Path)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('config', type=Path)
+    parser.add_argument('roads', type=Path, help='Digiroad folder (shp) or GeoJSON of the WFS layer dr_tielinkki_toim_lk')
+    parser.add_argument('tiles', type=Path)
+    parser.add_argument('themes', type=Path, help='Folder of unpacked topographic database sheets (shp)')
+    parser.add_argument('output', type=Path, help='.mjs module for the game')
     parser.add_argument('--plot', type=Path)
     args = parser.parse_args()
     cfg = json.loads(args.config.read_text(encoding='utf8'))
-    road, ids = read_road(args.roads, cfg)
+    road, ids = read_geojson(args.roads, cfg) if args.roads.is_file() else read_road(args.roads, cfg)
     print('Links:', len(ids))
-    margin = cfg['corridor'] + 16
-    dem = elevation(args.tiles, cfg, road.buffer(margin).bounds)
-    obj, ref, center = pack(road, cfg, dem)
+    bounds = road.buffer(cfg['margin']+4*cfg['cell']).bounds
+    dem = elevation(args.tiles, cfg, bounds)
+    obj, ref, center = pack(road, cfg, dem, read_themes(args.themes, cfg['sheets'], bounds))
     data = json.dumps(obj, separators=(',', ':'), allow_nan=False).encode()
-    packed = gzip.compress(data, compresslevel=9, mtime=0)
-    args.output.write_bytes(packed)
-    print('JSON bytes:',len(data),'gzip:',len(packed))
+    args.output.write_bytes(b'// Made by tools/stage/build.py. Sources and licences: SOURCES.md.\nexport default '+data+b';\n')
+    packed = gzip.compress(args.output.read_bytes(), compresslevel=9, mtime=0)
+    print('Module bytes:', args.output.stat().st_size, 'gzip:', len(packed))
     if args.plot:
         compare(ref, center, dem, args.plot)
 

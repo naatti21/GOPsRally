@@ -1,4 +1,4 @@
-# Ouninpohjantie · aineistovaihe (#55)
+# Oikea tie pelin radaksi: Ouninpohjantie (#55)
 
 Jämsän Ouninpohjantie, tie 14249. Tiegeometriaan perustuva oma reittivalinta. Virallisen kilpailun lähdön, maalin tai yksittäisten hyppyjen sijainteja ei ole vahvistettu.
 
@@ -6,28 +6,33 @@ Jämsän Ouninpohjantie, tie 14249. Tiegeometriaan perustuva oma reittivalinta. 
 
 - Sisältää Väyläviraston [Digiroad 2/2026](https://aineistot.vayla.fi/spa/?path=/ava/Tie/Digiroad/Aineistojulkaisut/latest/Maakuntajako_digiroad_K) -aineistoa, ladattu 27.12.2026. Maakuntapaketti KESKI-SUOMI.zip, kansio KESKI-SUOMI_2. DR_LINKKI_K (shp ja rinnakkaistiedostot), DR_LEVEYS_K ja DR_PAALLYSTETTY_TIE_K (dbf). [Ehdot](https://vayla.fi/vaylista/aineistot/avoindata/kayttoehdot). [Tietolajien kuvaus 2/2026](https://aineistot.vayla.fi/api/download/ava/Tie/Digiroad/Aineistojulkaisut/latest/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf?disposition=attachment), kohta 4.4.4, koodi 3 tarkoittaa sitomatonta kulutuskerrosta. Sora on pelitulkinta. Leveys 500 cm. Tarkistettu 12 linkkiä ja lisäalueen 13. linkki.
 - Sisältää Maanmittauslaitoksen [Korkeusmalli 2 m](https://www.maanmittauslaitos.fi/kartat-ja-paikkatieto/aineistot-ja-rajapinnat/tuotekuvaukset/korkeusmalli-2-m) -aineistoa, N2000. [CSC/Paituli, M4244C.tif ja M4244E.tif](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/M4/M42/), tiedostot 13.3.2020, ladattu 27.12.2026. [MML:n käyttöehdot](https://www.maanmittauslaitos.fi/avoindata-lisenssi-cc40).
-- Molemmat [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rajattu, tasoitettu, uudelleennäytteistetty ja pakattu peliä varten. Pelissä näytettävä lähteet ennen julkaisemista. Aineistojen tuottajat eivät ole hyväksyneet pelin tulkintoja.
+- Sisältää Maanmittauslaitoksen Maastotietokanta 2025 -aineistoa: vesi, pellot, niityt, suot, kalliot, sivutiet ja rakennukset. Lehdet [M4244L ja M4244R (shp)](https://www.nic.funet.fi/index/geodata/mml/maastotietokanta/2025/shp/M4/M42/), 24.2.2025 ja 19.2.2025, ladattu 27.12.2026.
+- Kaikki [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rajattu, tasoitettu, uudelleennäytteistetty ja pakattu peliä varten. Lähteet näkyvät pelin valikossa. Aineistojen tuottajat eivät ole hyväksyneet pelin tulkintoja.
 
 ## Toisto PC:llä
 
-Aja repon juuresta Python 3.12:lla. Lataa yllä mainitut tiedostot erillisiin kansioihin repon ulkopuolelle. Lähteen latest muuttuu ajan mittaan, tarkista alkuperäiset tiivisteet. Vaihda esimerkkipolut omiin kansioihisi.
+Aja repon juuresta Python 3.12:lla. Lataa aineistot erillisiin kansioihin repon ulkopuolelle ja vaihda esimerkkipolut omiisi. Pura maastotietokannan zipit samaan kansioon.
 
 ```sh
 python -m pip install -r tools/stage/requirements.txt
-python tools/stage/build.py tools/stage/ouninpohja.json /data/KESKI-SUOMI_2 /data/dem tools/stage/ouninpohja.stage --plot docs/evidence/ouninpohja/route.png
+curl -G https://avoinapi.vaylapilvi.fi/vaylatiedot/wfs -d service=WFS -d version=2.0.0 -d request=GetFeature \
+  -d typeNames=digiroad:dr_tielinkki_toim_lk -d srsName=EPSG:3067 -d outputFormat=application/json \
+  --data-urlencode "cql_filter=tienimi_su='Ouninpohjantie'" -o /data/tie.json
+python tools/stage/build.py tools/stage/ouninpohja.json /data/tie.json /data/dem /data/mtk v09/ouninpohja.mjs --plot docs/evidence/ouninpohja/route.png
 python tools/stage/test_stage.py
 ```
 
-Uutta tietä varten vaihda asetuksista nimi, tienumero, lähtö- ja maalipiste, korkeuslehdet, leveys ja pintakoodi. Yksi yhtäjaksoinen saman pintaluokan ja leveyden tie, molempien päiden oltava alle 2 m linjasta. Jatkeita ei keksitä. Ohjelma hylkää katkon, haarautuvan epäselvän reitin tai puuttuvan korkeuden.
+Tien voi antaa myös Digiroadin maakuntapaketin kansiona. Silloin työkalu tarkistaa lisäksi leveyden ja päällysteen. Molemmista tulee sama rata.
+
+Uutta tietä varten vaihda asetuksista nimi, tienumero, lähtö- ja maalipiste, karttalehdet, leveys ja pintakoodi. Yksi yhtäjaksoinen tie, molempien päiden oltava alle 2 m linjasta. Jatkeita ei keksitä. Ohjelma hylkää katkon, haarautuvan epäselvän reitin tai puuttuvan korkeuden.
 
 ## Paketti ja vertailu
 
-- ETRS-TM35FIN (EPSG:3067), x itään, z pohjoiseen. Valitut pisteet A (391247, 6849912) ja B (393325, 6849570) projisoidaan linjalle. Ei paluutietä. 60 m oikeaa tietä molemmissa päissä lähdön ja maalin ulkopuolella.
-- Digiroad 2500,08 m. Vaakamitat 1:1, noin 1 m välein interpoloitu linja. Gauss-tasoitus XY 9 m ja MML-korkeus 16 m keskihajonnalla. Noin 2 m välein pakatun murtoviivan pituus 2492,70 m. Korkeus 121,87–178,24 m, jyrkin nousu tai lasku 14,1 %. Pelileveydeksi ehdotettu 15 m, todellinen 5 m.
-- [Kartta ja korkeusprofiili](../../docs/evidence/ouninpohja/route.png). Suurin mitattu sivupoikkeama 0,996 m (molempiin suuntiin lähimpään viivaan), korkeuspoikkeama 0,759 m (MML samalla lähdepaalulla). Näyteväli enintään 25 cm. Ei sisällä tulevaa pelin mahdollisesti lisäämää interpolointia.
-- Gzip-pakattu UTF-8 JSON. origin metreinä, road-rivit [x,z,korkeus] senttimetreinä, vain x ja z suhteessa origoon. start ja finish ovat taulukkoindeksejä. Maastoruudukko 8 m välein 192 m säteellä linjasta. rows sisältää [z-indeksi, ensimmäinen x-indeksi, korkeus desimetreinä, seuraava korkeus, ...]. Käännä ajosuunta vaihtamalla indeksien kulkusuunta, säilytä maasto paikallaan.
-- Koko 114433 tavua, pakattuna 34527 tavua. Paikallinen HTTP, Chromium 156 työpöydällä, ensimmäinen lataus ja purku JSON-olioksi 18,6 ms, seuraavat 20 ilman välimuistia mediaani 9,8 ms ja p95 35,4 ms. Ei kata pelin alustusta, Androidia tai verkkoviivettä. Mittaa itse tarjoilemalla hakemisto paikallisella palvelimella ja ajamalla hakemistossa selaimen konsolissa `await (await import('./measure.mjs')).measure()`.
-- Testi tarkistaa 42 m kaistan taittumisen, leikkaukset ja korkeustuen kumpaankin suuntaan. Ensimmäinen 5 m XY-tasoitus taittoi kaistan tiukoissa mutkissa. Pelin mesh-saumat, ajot ja uusinnat tarkistetaan vasta pelivaiheessa.
+- ETRS-TM35FIN (EPSG:3067), x itään, z pohjoiseen. Pisteet A (391247, 6849912) ja B (393325, 6849570) projisoidaan linjalle. 160 m oikeaa tietä molemmissa päissä lähdön ja maalin ulkopuolella, maastoa vähintään 180 m tien ympärillä.
+- Digiroad 2500,08 m, pakattu 2492,70 m. Gauss-tasoitus XY 9 m ja korkeus 10 m keskihajonnalla (16 m hävitti nypyt). Suurin sivupoikkeama 0,996 m, korkeuspoikkeama 0,399 m, jyrkin kohta 15,6 %. Peli korottaa nyppyjä vielä itse, katso [v09](../../v09/README.md).
+- [Kartta ja korkeusprofiili](../../docs/evidence/ouninpohja/route.png).
+- Muoto (versio 2): JavaScript-moduuli, kaikki taulukot erotuksina. `road` senttimetreinä, ensin kaikki x, sitten z ja korkeus. `heights` desimetreinä, `cover` maankäyttö (0 metsä, 1 pelto, 2 niitty, 3 suo, 4 kallio) ja `shore` puolina metreinä rannasta (plus on vettä) 8 m:n ruudukossa riveittäin. `houses` [laji, x, z, asteet, pituus, leveys], `lanes` murtoviivoina.
+- Koko 295 279 tavua, pakattuna 45 545.
 
 SHA256-tiivisteet (2/2026):
 ~~~

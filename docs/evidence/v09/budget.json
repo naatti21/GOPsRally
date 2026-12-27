@@ -1,0 +1,46 @@
+{
+  "390": {
+    "forward": {
+      "buildMs": 1479,
+      "finished": true,
+      "verticesP50": 549178,
+      "verticesMax": 728192,
+      "drawCallsMax": 99,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 4.7,
+      "glError": 0
+    },
+    "reverse": {
+      "buildMs": 1710,
+      "finished": true,
+      "verticesP50": 551885,
+      "verticesMax": 712338,
+      "drawCallsMax": 98,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 0.5,
+      "glError": 0
+    }
+  },
+  "1280": {
+    "forward": {
+      "buildMs": 1395,
+      "finished": true,
+      "verticesP50": 840036,
+      "verticesMax": 1089837,
+      "drawCallsMax": 122,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 4.4,
+      "glError": 0
+    },
+    "reverse": {
+      "buildMs": 1719,
+      "finished": true,
+      "verticesP50": 834523,
+      "verticesMax": 1107675,
+      "drawCallsMax": 121,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 1.2,
+      "glError": 0
+    }
+  }
+}

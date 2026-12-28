@@ -1,3 +1,4 @@
+import { ROAD_HALF } from "./surface.mjs";
 import { DT, createContact, stepContact } from "./contact.mjs";
 import { stepHandling } from "./handling.mjs";
 import { stepSolids } from "./solids.mjs";
@@ -6,6 +7,8 @@ import { TYRES, carById } from "./cars.mjs";
 
 // Bridge rails: the car slides along them and loses a little speed.
 const RAIL=8.4;
+// Share of sideways grip that a lean of one metre in one adds.
+const CAMBER=1.3;
 const HEADROOM=2, LAUNCH=7;
 // Snow banks line a winter road. They push the car back softly and slow it,
 // so a wide slide costs time but not the lap. A hard hit still goes through.
@@ -16,14 +19,14 @@ const FLOATS=.6, WATER_DRAG=1.7;
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-export function createDrive(surface,{s=surface.start,direction=1,speed=0,lateral=0,car="kettu"}={}) {
+export function createDrive(surface,{s=surface.finish,direction=1,speed=0,lateral=0,car="kettu"}={}) {
   const at=surface.sampleRoad(s,lateral);
   const theta=at.theta+(direction<0?Math.PI:0);
   const state={x:at.x,y:at.y+1,z:at.z,theta,vx:Math.sin(theta)*speed,vz:Math.cos(theta)*speed,
     speed,steer:0,yawRate:0,traction:1,sideAccel:0,lap:1,lapTime:0,best:null,safeS:s,
     material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0,wade:0,afloat:0};
   const grounds=TYRES[car];
-  return {state,car,grounds,spec:carById(car),body:createContact(surface,state),tyre:{...grounds.gravel},camera:{x:state.x,y:at.y,z:state.z},
+  return {state,car,grounds,spec:carById(car),body:createContact(surface,state),tyre:{...grounds.gravel},leaning:{},camera:{x:state.x,y:at.y,z:state.z},
     scratch:{},road:{},finish:surface.sampleRoad(surface.finish)};
 }
 
@@ -42,7 +45,7 @@ function drift(state,dt) {
 export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=true) {
   const {state,body,camera,scratch,road,finish}=drive;
   const before=surface.sample(state.x,state.z,scratch,state.y);
-  road.onRoad=Boolean(before && Math.abs(before.lateral)<surface.half+.6);
+  road.onRoad=Boolean(before && Math.abs(before.lateral)<ROAD_HALF+.6);
   road.theta=before?.theta??state.theta;
   road.bank=before?.bank??0; road.curve=before?.curve??0;
   road.grade=road.onRoad ? before.gx*Math.sin(road.theta)+before.gz*Math.cos(road.theta) : 0;
@@ -51,11 +54,17 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
     road.theta=state.theta;
     road.grade=1.6*(before.gx*Math.sin(state.theta)+before.gz*Math.cos(state.theta));
   }
-  if (road.onRoad && Math.abs(before.lateral)<surface.half*.7 && body.grip>0) state.safeS=before.s;
+  if (road.onRoad && Math.abs(before.lateral)<ROAD_HALF*.7 && body.grip>0) state.safeS=before.s;
   const acrossFinish=finish.tangent;
   const pre=(state.x-finish.x)*acrossFinish[0]+(state.z-finish.z)*acrossFinish[2];
   stepTyre(drive.tyre,body.wheels,dt,drive.grounds);
+  // Gravity helps in a bend that leans in and pulls outwards in one that leans out.
   road.tyre=drive.tyre;
+  if(road.onRoad&&surface.track.lean){
+    const help=clamp(-road.bank*state.steer*CAMBER,-.16,.18);
+    road.tyre=Object.assign(drive.leaning,drive.tyre);
+    road.tyre.side*=1+help;road.tyre.yaw*=1+help*.6;
+  }
   state.bank=0;
   if(surface.track.snowBanks && road.onRoad && !before.deck && body.contacts>0){
     const deep=clamp((Math.abs(before.lateral)-BANK_FROM)/BANK_DEPTH,0,1);
@@ -106,7 +115,7 @@ export function stepDrive(surface,drive,input,dt=DT,portrait=true,trackLabLaps=t
   const post=(state.x-finish.x)*acrossFinish[0]+(state.z-finish.z)*acrossFinish[2];
   if (trackLabLaps && after?.s!=null) {
     const d=Math.abs(after.s-surface.finish);
-    if (pre<0&&post>=0&&Math.min(d,surface.lap-d)<8&&Math.abs(after.lateral)<surface.half+.6&&
+    if (pre<0&&post>=0&&Math.min(d,surface.lap-d)<8&&Math.abs(after.lateral)<ROAD_HALF+.6&&
         state.vx*acrossFinish[0]+state.vz*acrossFinish[2]>3&&state.lapTime>15) {
       state.best=Math.min(state.best??Infinity,state.lapTime);
       state.lap++;state.lapTime=0;

@@ -1,5 +1,5 @@
 import {createDust,TONES} from "./dust.mjs";
-import {smooth} from "./land.mjs";
+import {HALF,CENTER,smooth} from "./land.mjs";
 import {buildProps} from "./props.mjs";
 import {buildCar,buildWheel,WHEEL_VISUAL,WHEEL_REST,CAR_SCALE,WHEEL_X,WHEEL_Z,SEAT} from "./car.mjs";
 import {createSuspension} from "./suspension.mjs";
@@ -11,15 +11,16 @@ import {createViews} from "./views.mjs";
 import * as glsl from "./shaders.mjs";
 
 const SUN=(()=>{const v=[-.80,.50,-.34],d=Math.hypot(...v);return v.map(n=>n/d);})();
-const CELL=40, CAR_MAP=512;
-const LATERALS=[0,3.2,6.5,9.5,10.3,11.2,12,13,14.6,15.8,18,20.5,23.5,27,31,36,44];
+const LIGHT_HALF=340, CELL=40, CELLS=Math.ceil(HALF*2/CELL), CAR_MAP=512;
+const LATERALS=[0,3.2,6.5,9.5,10.3,11.2,12,13,14.6,15.8,18,20.5,23.5,27,31,36,42];
+const DECK_EDGE=11.98;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 // One renderer lives as long as the page; load() builds a course into it.
 export function createRenderer(canvas){
 const gl=canvas.getContext("webgl2",{antialias:false,alpha:false,powerPreference:"high-performance"});
 if(!gl)return null;
-let surface,land,ground,props=[],dust;
+let surface,land,ground,props=[],wireMesh,dust;
 const touch=matchMedia("(pointer:coarse)").matches;
 
 // --- Programs ---------------------------------------------------------------
@@ -38,14 +39,10 @@ function program(vs,fs){
   // Fixed texture units and world constants.
   gl.useProgram(p);
   [["uNoise",0],["uGround",1],["uLightMap",2],["uCarMap",3],["uAtlas",4],["uHeight",5],["uMap",6],["uRoadMap",7],["uImage",8],["uGlowMap",9]].forEach(([n,k])=>u[n]&&gl.uniform1i(u[n],k));
+  if(u.uArea)gl.uniform3f(u.uArea,HALF,LIGHT_HALF,0);
+  if(u.uCenter)gl.uniform2f(u.uCenter,CENTER.x,CENTER.z);
   for(const n of ["uSun","uSun2"])if(u[n])gl.uniform3fv(u[n],SUN);
   return {p,u};
-}
-// Where the land lies, for a program that reads one of its maps.
-function setArea({p,u}){
-  const {area}=land;gl.useProgram(p);
-  if(u.uArea)gl.uniform2f(u.uArea,area.w,area.d);
-  if(u.uCenter)gl.uniform2f(u.uCenter,area.x,area.z);
 }
 let P;
 try{
@@ -65,7 +62,7 @@ function texture(unit,upload,{wrap=gl.REPEAT,min=gl.LINEAR_MIPMAP_LINEAR,mag=gl.
 const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
 const sharpen=()=>aniso&&gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,4);
 texture(0,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,NOISE_SIZE,NOISE_SIZE,0,gl.RGBA,gl.UNSIGNED_BYTE,noisePixels()));sharpen();
-const mapSize=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),4096);
+const mapSize=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),2048);
 const carMap=texture(3,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT16,CAR_MAP,CAR_MAP),{wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR});
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
@@ -80,18 +77,18 @@ function buildGround(){
   const pos=[],road=[],index=[],parts=[];
   const reach=land.reach, half=LATERALS.filter(n=>n<=reach);
   const lats=[...half.slice(1).map(n=>-n).reverse(),...half], cols=lats.length;
-  const rows=surface.rows, stride=2, end=rows.length-1, count=Math.ceil(end/stride);
-  const curve=k=>rows[clamp(Math.round(k),0,end)].curve;
+  const rows=surface.rows, stride=2, count=Math.floor(rows.length/stride);
+  const curve=k=>rows[((Math.round(k)%rows.length)+rows.length)%rows.length].curve;
   const average=(k,reach)=>{let t=0;for(let i=-6;i<=6;i++)t+=clamp(curve(k+i*reach/6)/.0125,-1.2,1.2);return t/13;};
   const vertex=(x,y,z,lat,s,line,extra)=>{pos.push(x,y,z);road.push(lat,s,line,extra);};
   for(let r=0;r<=count;r++){
-    const k=Math.min(end,r*stride),row=rows[k],{s}=row;
+    const k=r===count?0:r*stride,row=rows[k],s=r===count?surface.lap:row.s;
     const near=average(k,26),line=near*4.3-average(k,95)*2.4,wear=Math.min(1,Math.abs(near)*1.1);
     for(const lat of lats){
-      // lat is where the shaders think the point is; the road itself is narrower.
-      const side=land.narrow(lat),edge=surface.track.offsets.at(-1)-.001;
-      const p=surface.sampleRoad(s,clamp(side,-edge,edge)),rise=Math.abs(lat)<land.flat?0:land.relief(p.x,p.z);
-      const level=land.water(p.x,p.z),depth=level-p.y-rise;
+      // On a bridge only the deck is drawn here; the land below is the grid's.
+      const side=row.deck?DECK_EDGE:reach-.001;
+      const p=surface.sampleRoad(row.s,clamp(lat,-side,side)),rise=Math.abs(lat)<land.flat||row.deck?0:land.relief(p.x,p.z);
+      const level=row.deck?-1e3:land.water(p.x,p.z),depth=level-p.y-rise;
       vertex(p.x,depth>0?level:p.y+rise,p.z,lat,s,line,Math.abs(lat)<20?wear:Math.max(-20,Math.min(0,-depth)));
     }
   }
@@ -108,23 +105,25 @@ function buildGround(){
   const face=(a,b,c,d)=>index.push(a,c,b,a,d,c); // a,b near row; d,c far row
   for(let r=0;r<count;r+=16)part(0,0,()=>{
     for(let i=r;i<Math.min(count,r+16);i++)for(let c=0;c<cols-1;c++){
+      const deck=rows[i*stride].deck||rows[(i+1)%count*stride].deck;
+      if(deck&&(lats[c]<-12||lats[c+1]>12))continue;
       const a=i*cols+c;face(a,a+1,a+cols+1,a+cols);
     }
   });
-  const {area}=land,under={},step=6,nx=Math.ceil(area.w*2/step),nz=Math.ceil(area.d*2/step),first=pos.length/3,near=new Float32Array((nx+1)*(nz+1));
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-    const x=area.x-area.w+i*step,z=area.z-area.d+j*step;
-    // How far inside the ribbon this point is. Past both ends of the road there is none.
-    const d=Math.abs(surface.sample(x,z,under).lateral)+land.inset;
-    near[j*(nx+1)+i]=d;
+  const under={},step=6,n=HALF*2/step,first=pos.length/3,near=new Float32Array((n+1)*(n+1));
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+    const x=CENTER.x-HALF+i*step,z=CENTER.z-HALF+j*step;
+    // How far inside the ribbon this point is; beside a bridge it is outside.
+    const d=Math.abs(surface.sample(x,z,under).lateral);
+    near[j*(n+1)+i]=d;
     const y=land.base(x,z)+land.relief(x,z),level=land.water(x,z),depth=d>reach-12?level-y:-1;
     vertex(x,(depth>0?level:y)-1.7*(1-smooth(reach-7,reach-.5,d)),z,999,0,0,Math.max(-20,Math.min(0,-depth)));
   }
-  for(let J=0;J<nz;J+=10)for(let I=0;I<nx;I+=10)part(0,0,()=>{
-    for(let j=J;j<Math.min(nz,J+10);j++)for(let i=I;i<Math.min(nx,I+10);i++){
-      const k=j*(nx+1)+i,below=k+nx+1;
-      if(Math.max(near[k],near[k+1],near[below],near[below+1])<reach-9)continue;
-      face(first+k,first+k+1,first+below+1,first+below);
+  for(let J=0;J<n;J+=10)for(let I=0;I<n;I+=10)part(0,0,()=>{
+    for(let j=J;j<Math.min(n,J+10);j++)for(let i=I;i<Math.min(n,I+10);i++){
+      const k=j*(n+1)+i;
+      if(Math.max(near[k],near[k+1],near[k+n+1],near[k+n+2])<reach-9)continue;
+      face(first+k,first+k+1,first+k+n+2,first+k+n+1);
     }
   });
   // Smooth normals.
@@ -134,6 +133,9 @@ function buildGround(){
     const ux=pos[b]-pos[a],uy=pos[b+1]-pos[a+1],uz=pos[b+2]-pos[a+2],vx=pos[c]-pos[a],vy=pos[c+1]-pos[a+1],vz=pos[c+2]-pos[a+2];
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
     for(const k of [a,b,c]){normal[k]+=nx;normal[k+1]+=ny;normal[k+2]+=nz;}
+  }
+  for(let c=0;c<cols;c++)for(let k=0;k<3;k++){
+    const a=c*3+k,b=(count*cols+c)*3+k,t=normal[a]+normal[b];normal[a]=normal[b]=t;
   }
   const bytes=new ArrayBuffer(total*32),v=new DataView(bytes);
   for(let i=0;i<total;i++){
@@ -173,9 +175,7 @@ function instanceSlots(vao,buffer,stride=32){
   gl.bindVertexArray(null);
 }
 const kinds=buildProps();
-// The land in squares of CELL metres: what is seen is decided square by square.
-const cells={wide:0,deep:0,seen:new Uint8Array(0),close:new Uint8Array(0)};
-const cellOf=(x,z)=>clamp(Math.floor((z-land.area.z+land.area.d)/CELL),0,cells.deep-1)*cells.wide+clamp(Math.floor((x-land.area.x+land.area.w)/CELL),0,cells.wide-1);
+const cellOf=(x,z)=>clamp(Math.floor((z-CENTER.z+HALF)/CELL),0,CELLS-1)*CELLS+clamp(Math.floor((x-CENTER.x+HALF)/CELL),0,CELLS-1);
 function plant(lists){
 props=[];
 for(const [name,items] of Object.entries(lists)){
@@ -229,23 +229,23 @@ let ownCar=carOf("kettu");
 
 // Static shadows and contact shade for the whole course, rendered once.
 function bakeLight(){
-  // As fine along the stage as across it, about 43 cm on a phone.
-  const {area}=land,width=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),touch?6144:8192),height=Math.round(width*area.d/area.w);
+  const size=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),touch?3072:4096);
   const bake=program(glsl.bakeVS,glsl.bakeFS),disc=program(glsl.discVS,glsl.discFS),blur=program(glsl.blurVS,glsl.blurFS);
-  for(const x of [bake,disc])setArea(x);
-  const nx=Math.round(area.w/2)+1,nz=Math.round(area.d/2)+1,heights=new Float32Array(nx*nz);
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)
-    heights[j*nx+i]=land.height(area.x-area.w+i/(nx-1)*area.w*2,area.z-area.d+j/(nz-1)*area.d*2);
+  const cells=241,heights=new Float32Array(cells*cells);
+  for(let j=0;j<cells;j++)for(let i=0;i<cells;i++)
+    heights[j*cells+i]=land.height(CENTER.x-HALF+i/(cells-1)*HALF*2,CENTER.z-HALF+j/(cells-1)*HALF*2);
   const clampTo={wrap:gl.CLAMP_TO_EDGE,min:gl.NEAREST,mag:gl.NEAREST};
-  const heightMap=texture(5,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,nx,nz,0,gl.RED,gl.FLOAT,heights),clampTo);
-  const raw=texture(6,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8,width,height),{wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR});
+  const heightMap=texture(5,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,cells,cells,0,gl.RED,gl.FLOAT,heights),clampTo);
+  const raw=texture(6,()=>gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG8,size,size),{wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR});
   const target=gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER,target);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,raw,0);
-  gl.viewport(0,0,width,height);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(0,0,size,size);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-  gl.useProgram(bake.p);gl.uniform2f(bake.u.uCells,nx,nz);gl.colorMask(true,false,false,false);
+  gl.useProgram(bake.p);gl.uniform1f(bake.u.uCells,cells);gl.colorMask(true,false,false,false);
   for(const p of props)if(!p.flat&&p.lod!=="far"&&p.name!=="reeds"&&p.motion!==1){gl.bindVertexArray(p.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,p.count,p.total);}
+  // Bridges shade what lies under them.
+  gl.bindVertexArray(wireMesh.vao);gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,0,0);gl.drawArrays(gl.TRIANGLES,0,wireMesh.count);
   const square=gl.createBuffer(),vao=gl.createVertexArray();
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,square);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
@@ -257,10 +257,10 @@ function bakeLight(){
     gl.uniform1f(disc.u.uRadius,p.shadow*1.5);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,p.total);
   }
   gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);
-  const levels=Math.floor(Math.log2(width))+1;
-  const soft=texture(2,()=>gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RG8,width,height),{wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR});
+  const levels=Math.floor(Math.log2(size))+1;
+  const soft=texture(2,()=>gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RG8,size,size),{wrap:gl.CLAMP_TO_EDGE,min:gl.LINEAR});
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,soft,0);
-  gl.useProgram(blur.p);gl.uniform2f(blur.u.uTexel,1/width,1/height);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.useProgram(blur.p);gl.uniform1f(blur.u.uTexel,1/size);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.activeTexture(gl.TEXTURE2);gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -298,14 +298,12 @@ const MOON={sun:[.17,.24,.42],sky:[.050,.072,.145],ground:[.030,.036,.060],fogNe
   zenith:[.010,.018,.050],glow:[.02,.03,.07],cloud:[.045,.06,.11]};
 function freeMesh(vao,...buffers){gl.deleteVertexArray(vao);for(const buffer of buffers)gl.deleteBuffer(buffer);}
 function load(course){
-  const {theme,lists}=course;
+  const {theme,lists,fixed:standing}=course;
   for(const t of courseTextures)gl.deleteTexture(t);
   if(ground)freeMesh(ground.vao,...ground.buffers);
+  if(wireMesh)freeMesh(wireMesh.vao,wireMesh.buffer);
   for(const p of props)freeMesh(p.vao,p.verts,p.buffer);
   surface=course.surface;land=course.land;courseLook=theme.look;
-  for(const program of Object.values(P))setArea(program);
-  cells.wide=Math.ceil(land.area.w*2/CELL);cells.deep=Math.ceil(land.area.d*2/CELL);
-  cells.seen=new Uint8Array(cells.wide*cells.deep);cells.close=new Uint8Array(cells.wide*cells.deep);
   courseTextures=[
     texture(1,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,paintGround(land,mapSize)),{wrap:gl.CLAMP_TO_EDGE}),
     texture(4,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,paintAtlas(theme.sign)),{wrap:gl.CLAMP_TO_EDGE})
@@ -314,7 +312,7 @@ function load(course){
   courseTextures.push(texture(7,()=>gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,ROAD_MAP.width,ROAD_MAP.height,0,gl.RGBA,gl.UNSIGNED_BYTE,paintRoad(surface))));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   ground=buildGround();
-  plant(lists);
+  plant(lists.turbine?{...lists,blades:lists.turbine.map(o=>({...o}))}:lists);wireMesh=upload(standing.verts);
   courseTextures.push(bakeLight());
   dust.reset(theme.look);life.owner=null;
   wreck.load(lists,(x,z)=>Math.max(land.height(x,z),land.water(x,z)));alive.load(course);dirty=true;
@@ -456,10 +454,10 @@ function tidy(){
   for(const {type,item} of wreck.mend())resize(type,item,item.scale);
   alive.mend();
 }
-// Paper from both sides of the finish arch.
+// Paper and stars from both sides of the finish arch.
 function celebrate(){
   for(const side of [-1,1]){
-    const c=surface.track.centerline(surface.finish),x=c.x+Math.cos(c.theta)*side*11,z=c.z-Math.sin(c.theta)*side*11,y=land.height(x,z);
+    const c=surface.track.centerline((surface.finish+40)%surface.lap),x=c.x+Math.cos(c.theta)*side*11,z=c.z-Math.sin(c.theta)*side*11,y=land.height(x,z);
     for(const tone of [TONES.red,TONES.blue,TONES.gold,TONES.snow])dust.scatter(tone,x,y+5,z,-Math.cos(c.theta)*side*3,Math.sin(c.theta)*side*3,16,9);
   }
   wreck.events.push("cheer");
@@ -484,6 +482,7 @@ function sampleFrame(ms){
 }
 
 // --- Visibility --------------------------------------------------------------------
+const seen=new Uint8Array(CELLS*CELLS), close=new Uint8Array(CELLS*CELLS);
 let dirty=true;
 const stats={terrainTriangles:0,batches:0,instances:0,drawCalls:0,vertices:0,quality:0};
 function inside(x,z,r,view,reach){
@@ -494,9 +493,8 @@ function inside(x,z,r,view,reach){
   return d>-r&&d<reach+r&&w<(Math.max(0,d)+14)*view.tanX*1.45+r;
 }
 function cull(view){
-  const {wide,deep,seen,close}=cells,{area}=land;
-  for(let j=0;j<deep;j++)for(let i=0;i<wide;i++){
-    const x=area.x-area.w+(i+.5)*CELL,z=area.z-area.d+(j+.5)*CELL,k=j*wide+i,r=CELL*.72;
+  for(let j=0;j<CELLS;j++)for(let i=0;i<CELLS;i++){
+    const x=CENTER.x-HALF+(i+.5)*CELL,z=CENTER.z-HALF+(j+.5)*CELL,k=j*CELLS+i,r=CELL*.72;
     const a=inside(x,z,r,view,view.far)?1:0,b=a&&inside(x,z,r,view,LADDER[rung][4])?1:0;
     if(a!==seen[k]||b!==close[k]){seen[k]=a;close[k]=b;dirty=true;}
   }
@@ -553,6 +551,15 @@ function aimCarLight(x,y,z){
   carLight[13]=-(UP_X*x+UP_Y*y+UP_Z*z)/LIGHT_BOX;
   carLight[14]=(SUN[0]*x+SUN[1]*y+SUN[2]*z)/LIGHT_DEPTH;
 }
+// The camera drops low where something crosses above the road.
+function duckAt(s){
+  let low=0;
+  if(s!=null)for(const at of surface.track.unders??[]){
+    const d=(s-at+surface.lap*1.5)%surface.lap-surface.lap/2;
+    low=Math.max(low,smooth(-78,-34,d)*(1-smooth(34,70,d)));
+  }
+  return low;
+}
 let ghost=null;
 const lamp=new Float32Array(4), beam=new Float32Array(3);
 const below={}, heights={car:0,duck:0,eye:(x,z)=>land.height(x,z)};
@@ -574,7 +581,7 @@ function render(state,body,mode="chase",now=performance.now()){
   // The camera follows the chassis, so the body is seen to move on its springs.
   const y=body.y+up,dry=1-swim;
   const place=surface.sample(state.x,state.z,below,body.y);
-  heights.car=(place?.y??body.y)+up+1;
+  heights.car=(place?.y??body.y)+up+1;heights.duck=duckAt(place?.s);
   if(mode==="hero")views.hero(state,y,heights,aspect,time);
   else views.chase(state,y,heights,aspect,LADDER[rung][2]);
   const view=views.view;
@@ -602,6 +609,7 @@ function render(state,body,mode="chase",now=performance.now()){
   gl.vertexAttrib4f(4,0,0,0,1);gl.vertexAttrib4f(5,1,0,.5,0);
   drawCar(P.object,pose,ownCar);
   gl.uniform1f(u.uOpen,0);gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
+  draw(wireMesh);
   if(wreck.used){
     const fresh=wreck.pose();
     if(fresh){

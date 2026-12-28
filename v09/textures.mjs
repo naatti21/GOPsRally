@@ -1,5 +1,5 @@
 // All textures are generated here at start-up: no image downloads.
-import {smooth} from "./land.mjs";
+import {HALF,CENTER,smooth} from "./land.mjs";
 import {createRandom,noise} from "./noise.mjs";
 
 export const NOISE_SIZE=256;
@@ -32,18 +32,16 @@ const CROPS={
 };
 // World albedo map, painted once. Shader noise supplies the fine detail.
 export function paintGround(land,size){
-  const {theme,area,lakeAt}=land;
-  // One small pixel for every four metres of land.
-  const wide=Math.round(area.w/2),deep=Math.round(area.d/2),small=document.createElement("canvas");
-  small.width=wide;small.height=deep;
-  const sc=small.getContext("2d"),image=sc.createImageData(wide,deep);
-  for(let j=0;j<deep;j++)for(let i=0;i<wide;i++){
-    const x=area.x-area.w+(i+.5)/wide*area.w*2,z=area.z-area.d+(j+.5)/deep*area.d*2;
-    // The map's squares get a ragged edge.
-    const wx=x+(noise(x*.09,z*.09)-.5)*14,wz=z+(noise(x*.09+9,z*.09)-.5)*14;
+  const {theme,lakeAt}=land, snow=theme.look.snow>0;
+  const low=192,small=document.createElement("canvas");
+  small.width=small.height=low;
+  const sc=small.getContext("2d"),image=sc.createImageData(low,low);
+  for(let j=0;j<low;j++)for(let i=0;i<low;i++){
+    const x=CENTER.x-HALF+(i+.5)/low*HALF*2,z=CENTER.z-HALF+(j+.5)/low*HALF*2;
+    const wx=x+(noise(x*.02,z*.02)-.5)*70,wz=z+(noise(x*.02+9,z*.02)-.5)*70;
     const [a,b]=theme.soil[land.section(wx,wz)],t=smooth(.3,.7,noise(x*.035+5,z*.035));
     const shore=smooth(-12,-1,lakeAt(x,z));
-    const k=(j*wide+i)*4;
+    const k=(j*low+i)*4;
     for(let c=0;c<3;c++){
       const v=a[c]*(1-t)+b[c]*t;
       image.data[k+c]=v*(1-shore)+theme.shore[c]*shore;
@@ -52,32 +50,31 @@ export function paintGround(land,size){
   }
   sc.putImageData(image,0,0);
   const canvas=document.createElement("canvas");
-  canvas.width=size;canvas.height=Math.round(size*area.d/area.w);
-  const g=canvas.getContext("2d"),k=size/(area.w*2);
+  canvas.width=canvas.height=size;
+  const g=canvas.getContext("2d"),k=size/(HALF*2);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";
-  g.drawImage(small,0,0,canvas.width,canvas.height);
-  g.setTransform(k,0,0,k,(area.w-area.x)*k,(area.d-area.z)*k);
+  g.drawImage(small,0,0,size,size);
+  g.setTransform(k,0,0,k,(HALF-CENTER.x)*k,(HALF-CENTER.z)*k);
   const random=createRandom(881);
   // Mottled patches break up the flat fills.
-  for(let i=0;i<5200;i++){
-    const x=area.x+(random()-.5)*area.w*2,z=area.z+(random()-.5)*area.d*2,r=2+random()*8;
-    g.fillStyle=random()<.5?"rgba(70,84,36,.13)":random()<.6?"rgba(206,170,86,.12)":"rgba(120,84,50,.12)";
+  for(let i=0;i<1500;i++){
+    const x=CENTER.x+(random()-.5)*HALF*2,z=CENTER.z+(random()-.5)*HALF*2,r=2+random()*8;
+    g.fillStyle=snow?(random()<.6?"rgba(150,170,205,.10)":"rgba(255,250,244,.20)"):random()<.5?"rgba(70,84,36,.13)":random()<.6?"rgba(206,170,86,.12)":"rgba(120,84,50,.12)";
     g.beginPath();g.ellipse(x,z,r,r*(.4+random()*.6),random()*3,0,7);g.fill();
   }
   // Heather patches.
-  for(let i=0;i<2600;i++){
-    const x=area.x+(random()-.5)*area.w*2,z=area.z+(random()-.5)*area.d*2,r=1.5+random()*5;
-    if(land.section(x,z)!==theme.heather)continue;
-    g.fillStyle=random()<.6?"rgba(128,70,92,.30)":"rgba(150,128,96,.34)";
+  const {heather}=theme;
+  if(heather)for(let i=0;i<520;i++){
+    const x=heather.x+random()*heather.w,z=heather.z+random()*heather.d,r=1.5+random()*5;
+    if(land.section(x,z)!==heather.place)continue;
+    g.fillStyle=random()<.6?"rgba(128,70,92,.34)":"rgba(150,128,96,.40)";
     g.beginPath();g.ellipse(x,z,r,r*(.35+random()*.5),random()*3,0,7);g.fill();
   }
-  // Rows along each field, inside its own cells.
-  for(const f of land.fields){
-    g.save();g.beginPath();
-    for(const [x,z] of f.cells)if(land.fieldAt(x-8,z)&&land.fieldAt(x+8,z)&&land.fieldAt(x,z-8)&&land.fieldAt(x,z+8))g.rect(x-4.2,z-4.2,8.4,8.4);
-    g.clip();g.translate(f.x,f.z);g.rotate(-f.a);
+  for(const f of theme.fields){
+    g.save();g.translate(f.x,f.z);g.rotate(-f.a);
     const [light,dark]=CROPS[f.crop];
-    g.globalAlpha=.75;g.fillStyle=light;g.fillRect(-f.w,-f.d,f.w*2,f.d*2);g.globalAlpha=1;
+    g.fillStyle="rgba(96,92,44,.75)";g.fillRect(-f.w-2.2,-f.d-2.2,f.w*2+4.4,f.d*2+4.4);
+    g.fillStyle=light;g.fillRect(-f.w,-f.d,f.w*2,f.d*2);
     g.fillStyle=dark;
     if(f.crop!=="meadow")for(let x=-f.w+1;x<f.w;x+=3.4)g.fillRect(x,-f.d,1.3,f.d*2);
     // Tramlines left by the tractor.
@@ -87,9 +84,9 @@ export function paintGround(land,size){
   }
   // Farm lanes meet the stage from the yards.
   g.lineCap="round";g.lineJoin="round";
-  for(const [color,width] of [["rgba(110,92,54,.8)",6.4],["#b79a6c",4.6],["rgba(128,120,62,.75)",.9]]){
+  for(const [color,width] of snow?[["rgba(236,240,248,.9)",6.4],["#bcc6d8",4.4]]:[["rgba(110,92,54,.8)",6.4],["#b79a6c",4.6],["rgba(128,120,62,.75)",.9]]){
     g.strokeStyle=color;g.lineWidth=width;
-    for(const path of land.lanes){g.beginPath();path.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.stroke();}
+    for(const path of theme.lanes){g.beginPath();path.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.stroke();}
   }
   return canvas;
 }

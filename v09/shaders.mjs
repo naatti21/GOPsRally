@@ -34,7 +34,7 @@ float carShade(vec3 w,float bias){
   p.z-=bias;float t=1./512.;
   return .25*(texture(uCarMap,p+vec3(-t,-t,0))+texture(uCarMap,p+vec3(t,-t,0))+texture(uCarMap,p+vec3(-t,t,0))+texture(uCarMap,p+vec3(t,t,0)));
 }`;
-const WORLD=`uniform vec2 uArea,uCenter;`; // half width and depth, middle
+const WORLD=`uniform vec3 uArea; uniform vec2 uCenter;`; // half world, half light map
 
 export const groundVS=HEAD+`
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aRoad;
@@ -51,8 +51,8 @@ void main(){
   vec2 turned=vec2(w.x*.8-w.y*.6,w.x*.6+w.y*.8);
   vec4 fine=texture(uNoise,turned*.103);
   float away=vAway;
-  vec2 light=texture(uLightMap,(w-uCenter)/(uArea*2.)+.5).rg;
-  float edgeLight=smoothstep(0.,20.,min(uArea.x-abs(w.x-uCenter.x),uArea.y-abs(w.y-uCenter.y)));
+  vec2 light=texture(uLightMap,(w-uCenter)/(uArea.y*2.)+.5).rg;
+  float edgeLight=smoothstep(uArea.y,uArea.y-20.,max(abs(w.x-uCenter.x),abs(w.y-uCenter.y)));
   light=mix(vec2(1),light,edgeLight);
   // The light map holds the ground below a bridge, not its deck.
   float along=vRoad.y;
@@ -65,7 +65,7 @@ void main(){
   vec3 n=normalize(vN);
 
   // Land: painted map, broken up by three scales of noise.
-  vec3 land=texture(uGround,(w+(mid.rg-.5)*7.+(fine.rg-.5)*1.4-uCenter)/(uArea*2.)+.5).rgb;
+  vec3 land=texture(uGround,(w+(mid.rg-.5)*7.+(fine.rg-.5)*1.4-uCenter)/(uArea.x*2.)+.5).rgb;
   land*=land;
   float snow=uWeather.x, wet=uWeather.y;
   land*=mix(.66+.36*mid.g+.42*fine.r,.74+.12*mid.g+.16*fine.r,snow);
@@ -255,7 +255,7 @@ void main(){
   vN=mat3(uModel)*n/127.;vW=w.xyz;vM=m;vUv=aUv;
   vec3 c=aColor.rgb;
   if(m==11){
-    vec3 g=texture(uGround,(aSpot.xz-uCenter)/(uArea*2.)+.5).rgb;
+    vec3 g=texture(uGround,(aSpot.xz-uCenter)/(uArea.x*2.)+.5).rgb;
     c*=mix(g,vec3(.78,.62,.30),.22+aTurn.z*.25)*1.22;
   } else if(m==10){
     float t=aTurn.z*8.;
@@ -266,7 +266,7 @@ void main(){
   vC=c;
   // Shade from neighbours: read the light map one step towards the sun.
   vec2 spot=w.xz+uSun2.xz*(m==11?.4:2.2*max(1.,aSpot.w));
-  float s=texture(uLightMap,(spot-uCenter)/(uArea*2.)+.5).r;
+  float s=texture(uLightMap,(spot-uCenter)/(uArea.y*2.)+.5).r;
   vShade=mix(mix(.18,1.,s),1.,max(uOpen,smoothstep(1.5,8.5,q.y-aSpot.y)));
   vAway=distance(w.xyz,uEye);
   gl_Position=uViewProj*w;
@@ -332,9 +332,9 @@ export const depthFS=HEAD+`void main(){}`;
 // Bakes static shadows: slide every vertex down the sun ray until it meets the terrain.
 export const bakeVS=HEAD+WORLD+`
 layout(location=0) in vec3 aPos; layout(location=4) in vec4 aSpot; layout(location=5) in vec4 aTurn;
-uniform sampler2D uHeight; uniform vec3 uSun; uniform vec2 uCells;
+uniform sampler2D uHeight; uniform vec3 uSun; uniform float uCells;
 float ground(vec2 p){
-  vec2 u=clamp((p-uCenter)/(uArea*2.)+.5,0.,.999)*(uCells-1.);ivec2 i=ivec2(u);vec2 f=fract(u);
+  vec2 u=clamp((p-uCenter)/(uArea.x*2.)+.5,0.,.999)*(uCells-1.);ivec2 i=ivec2(u);vec2 f=fract(u);
   float a=texelFetch(uHeight,i,0).r,b=texelFetch(uHeight,i+ivec2(1,0),0).r,c=texelFetch(uHeight,i+ivec2(0,1),0).r,d=texelFetch(uHeight,i+ivec2(1,1),0).r;
   return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
@@ -343,15 +343,15 @@ void main(){
   vec3 w=vec3(p.x*aTurn.x+p.z*aTurn.y,p.y,-p.x*aTurn.y+p.z*aTurn.x)+aSpot.xyz;
   vec2 g=w.xz;
   for(int i=0;i<4;i++)g=w.xz-uSun.xz/uSun.y*max(0.,w.y-ground(g));
-  gl_Position=vec4((g-uCenter)/uArea,0.,1.);
+  gl_Position=vec4((g-uCenter)/uArea.y,0.,1.);
 }`;
 export const bakeFS=HEAD+`out vec4 frag; void main(){frag=vec4(0,0,0,1);}`;
 export const discVS=HEAD+WORLD+`
 layout(location=0) in vec2 aCorner; layout(location=4) in vec4 aSpot; uniform float uRadius; out vec2 vC;
-void main(){vC=aCorner;gl_Position=vec4((aSpot.xz+aCorner*uRadius*aSpot.w-uCenter)/uArea,0.,1.);}`;
+void main(){vC=aCorner;gl_Position=vec4((aSpot.xz+aCorner*uRadius*aSpot.w-uCenter)/uArea.y,0.,1.);}`;
 export const discFS=HEAD+`in vec2 vC; out vec4 frag; void main(){float k=1.-.52*pow(max(0.,1.-dot(vC,vC)),1.4);frag=vec4(1.,k,1.,1.);}`;
 export const blurVS=HEAD+`out vec2 vUv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
-export const blurFS=HEAD+`in vec2 vUv; out vec4 frag; uniform sampler2D uMap; uniform vec2 uTexel;
+export const blurFS=HEAD+`in vec2 vUv; out vec4 frag; uniform sampler2D uMap; uniform float uTexel;
 void main(){vec4 s=texture(uMap,vUv)*.28;
 for(int i=0;i<8;i++){float a=float(i)*.7854;s+=texture(uMap,vUv+vec2(cos(a),sin(a))*uTexel*(i%2==0?1.1:1.5))*.09;}frag=s;}`;
 
@@ -387,7 +387,7 @@ void main(){
   vC=aCorner;vI=aInfo;vSeed=vec2(seed*7.1,seed*3.3);
   vec2 r=aInfo.w>.5?vec2(aCorner.x*cos(a*9.)-aCorner.y*sin(a*9.),aCorner.x*sin(a*9.)+aCorner.y*cos(a*9.)):aCorner;
   vec3 p=aSpot.xyz+(uRight*r.x+uUp*r.y)*aSpot.w;
-  vSun=mix(.35,1.,texture(uLightMap,(aSpot.xz-uCenter)/(uArea*2.)+.5).r);
+  vSun=mix(.35,1.,texture(uLightMap,(aSpot.xz-uCenter)/(uArea.y*2.)+.5).r);
   vAway=distance(p,uEye);
   gl_Position=aInfo.x>0.?uViewProj*vec4(p,1.):vec4(3.,3.,3.,1.);
   // Depth of a point nearer the eye, so clouds do not end in a hard line on the road.
@@ -431,10 +431,10 @@ void main(){
   float h=max(0.,d.y);
   vec3 c=skyAt(d);
   float cl=texture(uNoise,d.xz/(h+.16)*.045+uTime*.0006).a;
-  // Low forest hills stand on the horizon.
+  // Two ranges of hills stand on the horizon.
   vec2 way=normalize(d.xz);
-  float far=.024+.052*texture(uNoise,way*.21).r+.014*texture(uNoise,way*.93+.4).g;
-  float mid=.008+.036*texture(uNoise,way*.29+.37).g+.012*texture(uNoise,way*1.7).r;
+  float far=.040+.15*texture(uNoise,way*.21).r+.030*texture(uNoise,way*.93+.4).g;
+  float mid=.012+.10*texture(uNoise,way*.29+.37).g+.022*texture(uNoise,way*1.7).r;
   vec3 haze=mix(uFogNear,uFogFar,.35);
   float hills=max(1.-smoothstep(far-.004,far+.004,d.y),0.);
   c=mix(c,uCloud.rgb,smoothstep(uCloud.a,uCloud.a+.26,cl)*smoothstep(.02,.22,h)*.6);

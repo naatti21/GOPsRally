@@ -1,10 +1,19 @@
+import {ROAD_HALF,place} from "./widths.mjs";
 import {createTerrain} from "./terrain.mjs";
 // RoadLab row strips, with shoulders and grass sharing the exact boundary vertices.
 // Every vertex is rounded once to the precision uploaded to WebGL.
-const GRASS_EDGE = 52;
+export {ROAD_HALF};
+export const SHOULDER = 12;
+export const GRASS_EDGE = 52;
+export const STRAIGHT = 320;
+export const RADIUS = 70;
+export const CREST_S = 175;
+export const LAP = 2 * STRAIGHT + 2 * Math.PI * RADIUS;
+export const FINISH_S = 34;
 const LIMIT = 8000;
 // How far below a deck something may be and still count as standing on it.
 const DECK_DEPTH = 1.2;
+const STEP = .8;
 const CELL = 16;
 const offsets = [-52,-38,-26,-18,-14,-12,-9.5,-3.6,0,3.6,9.5,12,14,18,26,38,52];
 const palette = [
@@ -17,44 +26,74 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const smooth = (n) => { const t = clamp(n,0,1); return t*t*(3-2*t); };
 const wrapDistance = (s, lap) => ((s % lap) + lap) % lap;
 
+export function centerline(distance) {
+  const s = wrapDistance(distance,LAP);
+  const arc = Math.PI * RADIUS;
+  if (s < STRAIGHT) return {x:-RADIUS,z:s-STRAIGHT/2,theta:0,curve:0};
+  if (s < STRAIGHT + arc) {
+    const angle = (s - STRAIGHT) / RADIUS;
+    return {x:-RADIUS*Math.cos(angle),z:STRAIGHT/2+RADIUS*Math.sin(angle),theta:angle,curve:1/RADIUS};
+  }
+  if (s < 2*STRAIGHT+arc) return {x:RADIUS,z:STRAIGHT/2-(s-STRAIGHT-arc),theta:Math.PI,curve:0};
+  const angle=(s-2*STRAIGHT-arc)/RADIUS;
+  return {x:RADIUS*Math.cos(angle),z:-STRAIGHT/2-RADIUS*Math.sin(angle),theta:Math.PI+angle,curve:1/RADIUS};
+}
+
+function relief(s) {
+  // The narrow real crest and broad rise/fall use RoadLab's Gaussian profile.
+  const arc = Math.PI * RADIUS;
+  const north = s - STRAIGHT;
+  const bankWeight = smooth(north/60) * smooth((arc-north)/60);
+  const crest = 5.8 * Math.exp(-(((s-CREST_S)/35)**2)) * smooth(s/35) * smooth((STRAIGHT-s)/35);
+  const southbound = s - STRAIGHT - arc;
+  const rise = 3.9 * Math.exp(-(((southbound-150)/62)**2)) *
+    smooth(southbound/45)*smooth((STRAIGHT-southbound)/45);
+  return {height:crest+rise+4.6*bankWeight,bank:-.235*bankWeight};
+}
+
 function rowAt(s,track,terrain) {
   const {x,z,theta,curve} = track.centerline(s);
-  const {height,bank} = track.relief(s);
+  const {height,bank,crown=0} = track.relief(s);
+  const {left,right} = track.width?.(s) ?? {left:ROAD_HALF,right:ROAD_HALF};
   const dx = Math.cos(theta), dz = -Math.sin(theta);
   const deck = Boolean(track.bridges?.some(([from,to])=>s>=from&&s<=to));
-  const SHOULDER = track.half+track.verge;
+  // lateral counts as on an even road; across is in metres.
   const vertices = track.offsets.map(lateral => {
-    const d = Math.abs(lateral);
-    let y = height + bank*lateral;
-    if (d > SHOULDER) {
-      const side = Math.sign(lateral);
-      const edge = height+bank*side*SHOULDER, slope=bank*side;
+    const d = Math.abs(lateral), side = Math.sign(lateral), half = side<0 ? left : right;
+    const out = d-SHOULDER, edgeAt = SHOULDER+half-ROAD_HALF, beyond = track.offsets.at(-1)-SHOULDER;
+    // Inside a tight bend the strip ends before the middle of the bend, where it would fold.
+    const room = curve*side>0 ? Math.min(1,(.93/Math.abs(curve)-edgeAt)/beyond) : 1;
+    const across = out>0 ? side*(edgeAt+out*room) : place(lateral,half);
+    let y = height + bank*across - crown*Math.abs(across);
+    if (out > 0) {
+      const shoulder = edgeAt, slope = bank*side-crown, edge = height+slope*shoulder;
       if (terrain) {
         // Ease from the shoulder to the land that surrounds the course.
-        const t=smooth((d-SHOULDER)/(track.offsets.at(-1)-SHOULDER));
-        y=(edge+slope*(d-SHOULDER)*(1-t))*(1-t)+terrain.height(x+dx*lateral,z+dz*lateral)*t;
+        const t=smooth(out/(track.offsets.at(-1)-SHOULDER));
+        y=(edge+slope*out*room*(1-t))*(1-t)+terrain.height(x+dx*across,z+dz*across)*t;
       } else {
         // On the descending side shorten the tail enough to end at zero
         // without overshooting below the flat infield.
         const span=track.offsets.at(-1)-SHOULDER;
-        const run=slope<0 ? Math.min(span,2.9*edge/-slope) : span;
-        const t=clamp((d-SHOULDER)/run,0,1);
+        const run=slope<0 ? Math.min(span,Math.max(2,2.9*edge/-slope)) : span;
+        const t=clamp(out/run,0,1);
         // Hermite to the surrounding flat ground, matching the shoulder slope.
         y = (1-t)**2 * ((1+2*t)*edge+t*run*slope);
       }
     }
-    return {x:Math.fround(x+dx*lateral),y:Math.fround(y),z:Math.fround(z+dz*lateral),lateral};
+    return {x:Math.fround(x+dx*across),y:Math.fround(y),z:Math.fround(z+dz*across),lateral};
   });
-  return {s,x,z,theta,curve,bank,height,vertices,deck};
+  return {s,x,z,theta,curve,bank,height,left,right,vertices,deck};
 }
 
-// track.open: the road ends at both ends instead of closing into a lap.
-export function createSurface(track) {
-  const {lap,finish,step,open=false,half}=track, SHOULDER=half+track.verge;
+const roadLab = {lap:LAP,finish:FINISH_S,step:STEP,offsets,centerline,relief};
+
+export function createSurface(track=roadLab) {
+  const {lap,finish,step}=track;
   const widths=track.offsets;
   const wrap=s=>wrapDistance(s,lap);
   const count = Math.ceil(lap/step);
-  const terrain = createTerrain(track);
+  const terrain = track.rolling ? createTerrain(track) : null;
   const rows = Array.from({length:count}, (_,i) => rowAt(i*lap/count,track,terrain));
   const colors=widths.slice(1).map((right,i)=>{
     const mid=(right+widths[i])/2;
@@ -72,11 +111,11 @@ export function createSurface(track) {
     const gx = ((b.y-a.y)*vz-(c.y-a.y)*uz)/det;
     const gz = (ux*(c.y-a.y)-vx*(b.y-a.y))/det;
     const normalScale = 1/Math.hypot(gx,1,gz);
-    const onGravel=widths[band]>=-half && widths[band+1]<=half;
+    const onGravel=widths[band]>=-ROAD_HALF && widths[band+1]<=ROAD_HALF;
     const stripe = row && row.s>=finish-1.6 && row.s<finish+1.6 && onGravel;
     let color=stripe ? ((band+Math.floor((row.s-finish+1.6)/1.6))%2 ? [.90,.87,.74] : [.19,.22,.20])
       : row ? colors[band] : grass;
-    if (onGravel && !stripe && row) {
+    if (track!==roadLab && onGravel && !stripe && row) {
       // Static variation in the terrain material gives the gravel optical flow.
       const shade=1+.025*Math.sin(row.s*.49+band*.88)+.024*Math.sin(row.s*.17);
       color=color.map(value=>value*shade);
@@ -102,7 +141,7 @@ export function createSurface(track) {
   triangle(a,c,b,-1,null,null);
   triangle(a,d,c,-1,null,null);
 
-  for (let i=0;i<rows.length-(open?1:0);i++) {
+  for (let i=0;i<rows.length;i++) {
     const row=rows[i], next=rows[(i+1)%rows.length];
     const deck=row.deck||next.deck;
     for (let band=0;band<widths.length-1;band++) {
@@ -126,7 +165,7 @@ export function createSurface(track) {
     out.curve=t.row.curve;
     out.theta=t.row.theta;
     out.deck=t.deck;
-    out.material=Math.abs(out.lateral)<=half ? "road" :
+    out.material=Math.abs(out.lateral)<=ROAD_HALF ? "road" :
       Math.abs(out.lateral)<=SHOULDER ? "shoulder" : "grass";
     return out;
   }
@@ -165,8 +204,7 @@ export function createSurface(track) {
 
   function sampleRoad(s,lateral=0) {
     if (Math.abs(lateral)>widths.at(-1)) throw new RangeError("Lateral sample outside the ribbon");
-    // An open road is read up to its last row.
-    const phase=open?clamp(s*count/lap,0,count-1.0001):wrap(s)*count/lap;
+    const phase=wrap(s)*count/lap;
     const i=Math.floor(phase), f=phase-i;
     const a=rows[i], b=rows[(i+1)%count];
     const nextBand=widths.findIndex(n=>n>lateral);
@@ -176,12 +214,12 @@ export function createSurface(track) {
     const blend = key => t>=f ? p[key]*(1-t)+q[key]*(t-f)+r[key]*f
       : p[key]*(1-f)+u[key]*(f-t)+r[key]*t;
     const hit=sample(blend("x"),blend("z"),{},blend("y"));
-    const {theta}=track.centerline(phase*lap/count);
+    const {theta}=track.centerline(wrap(s));
     const fx=Math.sin(theta), fz=Math.cos(theta), rx=fz, rz=-fx;
     const unit=(x,y,z)=>{const m=Math.hypot(x,y,z);return [x/m,y/m,z/m];};
     return {...hit,theta,
       normal:[hit.nx,hit.ny,hit.nz], tangent:unit(fx,hit.gx*fx+hit.gz*fz,fz),
       lateralDirection:unit(rx,hit.gx*rx+hit.gz*rz,rz)};
   }
-  return {track,terrain,decks,solids:null,rows,triangles,sample,sampleRoad,groundAt,lap,finish,start:track.start,open,half};
+  return {track,terrain,decks,solids:null,rows,triangles,sample,sampleRoad,groundAt,lap,finish};
 }

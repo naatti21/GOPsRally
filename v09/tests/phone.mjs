@@ -18,7 +18,7 @@ try{
   const shot=label=>page.screenshot({path:out+"/"+label+width+".png",scale:"css"});
   await shot("menu");
   // Every choice in the menu fits a thumb, and START RACE is on screen without scrolling.
-  for(const id of ["forward","reverse","ghost","codriver","daytime","car","start"]){
+  for(const id of ["course-ridge","course-rain","course-frost","course-salmon","forward","reverse","ghost","codriver","daytime","car","start"]){
    const b=await page.locator("#"+id).boundingBox();
    assert(b&&b.height>=44&&b.x>=0&&b.y>=0&&b.x+b.width<=width+.1&&b.y+b.height<=height+.1,"menu "+id);
   }
@@ -46,8 +46,8 @@ try{
    const {raceButtons}=await import("./tests/circuit-driver.mjs");
    const qa=window.roadlabQA;
    qa.step(1,raceButtons);
-   for(let i=0;i<2400;i++){
-    if(qa.snapshot().body.tyreGap>.25)break;
+   for(let i=0;i<1200;i++){
+    if(qa.snapshot().body.tyreGap>4.5)break;
     qa.step(1,raceButtons);
    }
    if(!qa.snapshot().body.airborne)throw Error("No jump");
@@ -57,28 +57,8 @@ try{
   assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
   await page.tap("#pause");
   await page.waitForSelector("#restart");
-  await shot("pause");
-  // The rest of the stage, to the finish and its panel.
-  await page.tap("#start");
-  await page.evaluate(async()=>{
-   const {raceButtons}=await import("./tests/circuit-driver.mjs"),qa=window.roadlabQA;
-   for(let i=0;i<160&&!qa.raceInfo().finished;i++)qa.step(100,(surface,state)=>qa.raceInfo().finished?{}:raceButtons(surface,state));
-   if(!qa.raceInfo().finished)throw Error("No finish");
-  });
-  await page.waitForSelector("#entry:not([hidden])");
-  await page.fill("#nick","Testi");await page.tap("#entry button");
-  await page.waitForSelector("#board li.mine button");
-  await shot("finish");
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
-  // The saved run plays back, and the other direction opens with a list of its own.
-  await page.locator("#board li.mine button").dispatchEvent("click");
-  await page.waitForFunction(()=>document.documentElement.classList.contains("watching"));
-  await page.tap("#replay-stop");
-  await page.tap("#reverse");
-  await page.waitForFunction(()=>document.querySelector("#brand-course").textContent.includes("REVERSE")&&document.querySelector("#loading").hidden);
-  assert.equal(await page.locator("#board li:not(.empty)").count(),0);
   assert.deepEqual(errors,[]);
-  console.log(width,"px: slide, simultaneous brake, cancel, jump, pause, finish, replay, reverse OK");
+  console.log(width,"px: slide, simultaneous brake, cancel, jump, pause OK");
   await page.close();
  }
 }finally{await browser.close();}

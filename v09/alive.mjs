@@ -61,7 +61,10 @@ export function buildAlive(){
 }
 
 // Who lives where.
-const LIFE={ouninpohja:{bird:"crow",herd:"deer",soarBird:"crow",soar:2}};
+const LIFE={
+  ridge:{bird:"crow",herd:"deer",soarBird:"crow",soar:1},rain:{bird:"crow",herd:"deer",soarBird:"crow",soar:1},
+  frost:{bird:"crow",herd:"reindeer",soarBird:"crow",soar:1},salmon:{bird:"gull",herd:"goat",soarBird:"gull",soar:4}
+};
 const FLOCK=9, BIRDS=96, HERD=24, REACH=230;
 // Chimneys as [x,y,z] on the prop.
 const CHIMNEYS={cottage:[1.15,6.4,1.5],villa:[1.22,7.9,1.55],campfire:[0,.9,0]};
@@ -121,7 +124,7 @@ export function createAlive(){
       const flare={x:p.x,y:land.height(p.x,p.z)+1.9,z:p.z,tone:(i+k)%2?10:11,size:.55,rise:3.0,thick:.62,slow:.30,phase:random(),show:0};
       smoke.push(flare);return flare;
     })}));
-    // The helicopter follows two stretches of the stage.
+    // The helicopter follows two stretches of every lap.
     flights=[[.13,.33],[.60,.80]].map(f=>f.map(v=>v*surface.lap));
   }
   function mend(){for(const o of [...flocks,...herds,...hares])o.age=-1;}
@@ -188,7 +191,7 @@ export function createAlive(){
     const on=s!=null&&flights.some(([a,b])=>s>a&&s<b);
     heli.show=clamp(heli.show+(on?dt*.35:-dt*.35),0,1);
     if(!heli.show){heli.ready=false;return;}
-    const lap=surface.lap,ahead=surface.track.centerline(Math.min(lap,(s??0)+88)),k=ease(heli.show);
+    const lap=surface.lap,ahead=surface.track.centerline(((s??0)+88+lap)%lap),k=ease(heli.show);
     const side=24+(1-k)*90,tx=ahead.x+Math.cos(ahead.theta)*side,tz=ahead.z-Math.sin(ahead.theta)*side;
     const ty=Math.max(land.height(tx,tz),state.y)+12+(1-k)*30;
     if(!heli.ready)Object.assign(heli,{x:tx,y:ty,z:tz,angle:ahead.theta,ready:true});

@@ -237,9 +237,7 @@ html.menu .cues{visibility:hidden}
 #engine[aria-pressed=true]{color:#ffce85;border-color:currentColor}
 #engine[hidden],#replay-engine[hidden]{display:none}
 
-/* 0.9: frame times and data sources under the menu. */
-.panel .meter,.panel .credits{margin:8px 0 0;font-size:11px;line-height:1.45;color:#b8c1d4}
-.panel .meter{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.panel .meter[hidden],.panel .credits[hidden]{display:none}
+/* 0.9: frame times under the menu. */
+.panel .meter{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 0;font-size:11px;line-height:1.45;color:#b8c1d4}
+.panel .meter[hidden]{display:none}
 .meter button{min-height:44px;padding:0 10px;border:0;background:none;color:#ffce85;font-size:11px;font-weight:800;cursor:pointer}
-.credits a{color:#ffce85}

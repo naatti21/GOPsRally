@@ -2,8 +2,9 @@ import {DT} from "./contact.mjs";
 import {createDrive,stepDrive} from "./drive.mjs";
 import {carById} from "./cars.mjs";
 
-// One run from the start line to the finish line, from a standing start.
-export const RACE_LAPS=1;
+// Up to five laps; the best one counts. Lap 1 is a standing start, the rest
+// are flying laps. The driver may end the session after any completed lap.
+export const RACE_LAPS=5;
 export const RECOVERY_SECONDS=3;
 // A car in the water floats this long before it is put back on the road.
 export const FLOAT_SECONDS=2.5;
@@ -14,8 +15,8 @@ export const RECOVER=8;
 // A session lasts at most 15 minutes of driving, then it ends by itself
 // (timedOut), so every saved run fits a replay code (replay.mjs MAX_TICKS).
 export const SESSION_TICKS=15*60*120;
-// A run counts when the car crosses the finish line having covered most of the
-// stage. There are no hidden gates: grass already costs time, and only a
+// A lap counts when the car crosses the line having covered most of the
+// course. There are no hidden gates: grass already costs time, and only a
 // cut far off the terrain ribbon loses coverage.
 export const COVERAGE=.8;
 // Forward movement per 1/120 s step above this is a jump between ribbon
@@ -23,8 +24,8 @@ export const COVERAGE=.8;
 const MAX_STEP=4;
 // Every course and direction has its own record and list.
 export const boardId=(course,reverse)=>`${course}.${reverse?"reverse":"forward"}`;
-const bestKey=id=>"gops.rally09.best.v1."+id;
-const boardKey=id=>"gops.rally09.top10.v1."+id;
+const bestKey=id=>"gops.rally9.best.v2."+id;
+const boardKey=id=>"gops.rally9.top10.v2."+id;
 
 export function readBest(storage,id) {
   try {
@@ -71,7 +72,7 @@ export function addToBoard(storage,id,name,seconds,at=Date.now(),code=null,car="
 }
 
 export function createRace(surface,best=null,car="kettu") {
-  const safeS=surface.start;
+  const safeS=surface.finish+5;
   return {drive:createDrive(surface,{s:safeS,car}),car,safeS,safeProgress:0,lastS:safeS,progress:0,
     laps:[],lapCounts:[],lapEnds:[],lapTicks:0,best,finished:false,tape:[],tick:0,rescues:0};
 }
@@ -139,10 +140,14 @@ export function stepRace(surface,race,input,portrait=true) {
     if(race.tick>=SESSION_TICKS){race.finished=true;race.timedOut=true;}
     return;
   }
-  const delta=at.s-race.lastS;
+  const lap=surface.lap;
+  let delta=at.s-race.lastS;
+  if(delta>lap/2)delta-=lap;
+  if(delta<-lap/2)delta+=lap;
   if(Math.abs(delta)<=MAX_STEP){
     race.progress+=delta;
-    if(delta>0&&race.lastS<surface.finish&&at.s>=surface.finish&&race.progress>=(surface.finish-surface.start)*COVERAGE&&race.tick<=SESSION_TICKS){
+    const before=(race.lastS-surface.finish+lap)%lap, after=(at.s-surface.finish+lap)%lap;
+    if(delta>0&&after<before&&race.progress>=lap*COVERAGE&&race.tick<=SESSION_TICKS){
       const seconds=race.lapTicks*DT;
       race.lapCounts.push(race.lapTicks);
       race.lapEnds.push(race.tick);

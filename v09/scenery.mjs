@@ -1,6 +1,10 @@
 // Places every prop once, from a fixed seed. Returns plain instance lists;
 // the renderer sorts them into cells and draws each prop type instanced.
+import {CENTER,HALF} from "./land.mjs";
 import {createRandom,noise} from "./noise.mjs";
+import {createMesh} from "./mesh.mjs";
+import {place} from "./widths.mjs";
+import {buildBridges} from "./bridges.mjs";
 
 // What stops the car: [radius, height] of upright cylinders, scaled with the
 // prop. Long things are a row of them: [radius, height, half length].
@@ -9,17 +13,22 @@ const FIRM={
   spruceTall:[.34,9],spruceWide:[.34,7],pine:[.34,8],birchGold:[.26,7],birchGreen:[.26,7],birchFrost:[.26,7],rowan:[.26,7],
   rock:[.95,.95],rockMoss:[.95,.95],stump:[.42,.5],bale:[1.0,1.3],logs:[1.5,2.4,2.4],pole:[.25,9],moose:[.8,2.4],cow:[.7,1.6],
   barn:[4.6,7,5],cottage:[3.3,5,2.6],villa:[3.5,6.5,2.7],shed:[1.9,3.5,1],van:[1.2,2.4,2],tent:[2.1,3],tentOrange:[2.1,3],
-  camper:[1.3,3,2.2],caravan:[1.2,2.5,1.4],parked:[1.0,1.5,1.3],dome:[1.3,1.2],table:[.9,.8],snowman:[.6,2.2],
-  tower:[2.0,11],tractor:[1.1,2.5,1],arch:null
+  camper:[1.3,3,2.2],caravan:[1.2,2.5,1.4],parked:[1.0,1.5,1.3],dome:[1.3,1.2],table:[.9,.8],snowman:[.6,2.2],turbine:[.9,30],
+  tower:[2.0,11],tractor:[1.1,2.5,1],
+  olive:[.40,4],cypress:[.45,9],umbrella:[.36,8],palm:[.30,6],limestone:[.95,1.1],stonehouse:[3.4,7,2.6],stonetower:[2.6,14],lighthouse:[4,16],
+  stonewall:[.5,1,1.3],sailboat:[1.2,6,2.4],searock:[4.2,7],salmonsnake:[2,8,1],arch:null
 };
 
 export function dressCourse(surface,land){
-  const {theme,area,lanes,beside,fieldAt,lakeAt}=land, {track}=surface;
-  const lists={}, random=createRandom(97633), solids=[], firm=[];
+  const {theme,beside,fieldAt,lakeAt}=land, {track}=surface;
+  const lists={}, random=createRandom(97633), solids=[], firm=[], rails=[], runoff=[];
+  for(const [from,to,lat] of theme.runoff??[])for(let s=from;s<=to;s+=8)runoff.push(land.beside(s,lat));
   const pick=list=>list[Math.floor(random()*list.length)];
   function add(type,x,z,{scale=1,angle=random()*6.283,tint=random(),sink=0,y=null}={}){
     const body=FIRM[type];
+    // Nothing of one road's edge lands on another road below a bridge.
     if(type!=="arch"&&type!=="pebbles"&&land.distance(x,z)<10.2)return;
+    if(body&&runoff.some(p=>Math.hypot(x-p.x,z-p.z)<13))return;
     const base=(y??land.height(x,z))-sink;
     (lists[type]??=[]).push({x,y:base,z,scale,angle,tint,phase:random()*6.283});
     // Solid parts use the height the car is simulated at, not the drawn hills.
@@ -32,54 +41,44 @@ export function dressCourse(surface,land){
   }
   const blocked=(x,z,r)=>solids.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+r)**2);
   function solid(type,x,z,r,options){solids.push({x,z,r});add(type,x,z,options);}
-  // Side roads, sorted into squares so that one look is enough. r is at most SPAN.
-  const SPAN=8, SQUARE=24, squares=new Map(), square=(x,z)=>Math.floor(x/SQUARE)*4096+Math.floor(z/SQUARE);
-  for(const path of lanes)for(let i=1;i<path.length;i++){
-    const [a,b]=[path[i-1],path[i]],low=k=>Math.min(a[k],b[k])-SPAN,high=k=>Math.max(a[k],b[k])+SPAN+SQUARE;
-    for(let x=low(0);x<high(0);x+=SQUARE)for(let z=low(1);z<high(1);z+=SQUARE){
-      const key=square(x,z);
-      if(!squares.has(key))squares.set(key,[]);
-      squares.get(key).push([a[0],a[1],b[0]-a[0],b[1]-a[1]]);
-    }
-  }
-  const onLane=(x,z,r)=>squares.get(square(x,z))?.some(([ax,az,dx,dz])=>{
-    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
-    return Math.hypot(x-ax-dx*t,z-az-dz*t)<r;
-  })??false;
+  const onLane=(x,z,r)=>theme.lanes.some(path=>path.some((p,i)=>{
+    if(!i)return false;
+    const a=path[i-1],dx=p[0]-a[0],dz=p[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));
+    return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<r;
+  }));
   // The road as it is driven, for signs that face the driver.
   const ahead=(s,lateral)=>{
-    const c=track.centerline(Math.max(0,Math.min(surface.lap,s))),side=land.narrow(lateral);
+    const on=(s%surface.lap+surface.lap)%surface.lap,c=track.centerline(on),{left,right}=track.width(on),side=place(lateral,lateral<0?left:right);
     return {x:c.x+Math.cos(c.theta)*side,z:c.z-Math.sin(c.theta)*side,theta:c.theta,curve:c.curve};
   };
 
-  // --- Buildings: every one on the map stands at its own place and angle. Those
-  // that reach the widened road step back from it, and the car can go round ---------
-  for(const [kind,hx,hz,degrees,long,short] of track.houses){
-    const type=kind==="shed"?long>=13?"barn":"shed":kind==="cabin"?"cottage":"villa";
-    const [length,width]={barn:[14,9],shed:[4.4,3.6],cottage:[8.4,6.4],villa:[8.6,6.8]}[type];
-    const scale=Math.max(.8,Math.min(1.5,Math.sqrt(long*short/length/width))),r=Math.hypot(length,width)/2*scale;
-    let x=hx,z=hz;
-    for(let i=0;i<60&&land.clearance(x,z)<r+12.5;i++){
-      const e=1,dx=land.clearance(x+e,z)-land.clearance(x-e,z),dz=land.clearance(x,z+e)-land.clearance(x,z-e),m=Math.hypot(dx,dz)||1;
-      x+=dx/m;z+=dz/m;
-    }
-    if(lakeAt(x,z)>-1||blocked(x,z,r))continue;
-    solid(type,x,z,r,{angle:degrees*Math.PI/180,scale});
+  // --- Landmarks, one place each -------------------------------------------
+  for(const [type,x,z,r,turn] of theme.yards){
+    if(typeof x==="number"){solid(type,x,z,r,{angle:turn});continue;}
+    const p=beside(x.s,x.lat);solid(type,p.x,p.z,r,{angle:p.theta+turn});
   }
-  // Service park behind the start line.
-  for(const [type,ds,lat,turn,r] of [["van",-52,21,.12,3.4],["tentOrange",-43,20.5,0,3.2],["van",-32,22,-.1,3.4],["tent",-22,20.5,0,3.2],
-    ["van",-10,22.5,.2,3.4],["tent",-30,-20.5,0,3.2],["van",-18,-22,.1,3.4]]){
-    const p=ahead(surface.start+ds,lat);
-    if(!blocked(p.x,p.z,r)&&lakeAt(p.x,p.z)<-2)solid(type,p.x,p.z,r,{angle:p.theta+turn});
+  for(const [x,z,a] of theme.jetties){
+    let px=x,pz=z;
+    for(let i=0;i<40&&lakeAt(px,pz)<-.5;i++){px+=Math.sin(a);pz+=Math.cos(a);}
+    solid("jetty",px-Math.sin(a)*1.5,pz-Math.cos(a)*1.5,4,{angle:a,y:-1.0});
   }
-  // One arch over the start, one over the finish line.
-  for(const s of [surface.start+24,surface.finish]){
-    const p=ahead(s,0),scale=.85,y=land.base(p.x,p.z);
-    add("arch",p.x,p.z,{angle:p.theta,y,scale});
-    for(const side of [-1,1]){
-      const at=side*12.6*scale,leg={x:p.x+Math.cos(p.theta)*at,z:p.z-Math.sin(p.theta)*at};
-      firm.push({...leg,r:.65,top:y+7,foot:y-3});solids.push({...leg,r:2});
+  // Service park on the start straight.
+  for(const [type,ds,lat,turn,r] of [["van",6,21,.12,3.4],["tentOrange",15,20.5,0,3.2],["van",25,22,-.1,3.4],["tent",34,20.5,0,3.2],
+    ["van",44,22.5,.2,3.4],["tent",27,-20.5,0,3.2],["van",36,-22,.1,3.4]]){
+    const p=beside(18+ds,lat);solid(type,p.x,p.z,r,{angle:p.theta+turn});
+  }
+  {
+    const p=ahead(surface.finish+40,0),y=land.base(p.x,p.z);
+    add("arch",p.x,p.z,{angle:p.theta,y});
+    for(const side of [-1,1]){const leg=ahead(surface.finish+40,side*12.6);firm.push({x:leg.x,z:leg.z,r:.75,top:y+7,foot:y-3});}
+  }
+  // Rock faces are solid, and a guard rail stands at every drop.
+  for(const [from,to,side,rise] of theme.cuts??[]){
+    if(rise>0)for(let s=from;s<=to;s+=5.5){
+      const p=beside(s,side*(17.4+random()*1.6));
+      if(!blocked(p.x,p.z,1))solid((theme.rocks??["rock","rockMoss"])[random()<.6?0:1],p.x,p.z,2.2,{scale:2.1+random()*1.1,angle:random()*6.28,sink:.5});
     }
+    else rails.push([from,to,side]);
   }
   // Rally camps: campers in a row, a fire between them and people around it.
   for(const [s,lat,count] of theme.camps??[]){
@@ -105,11 +104,14 @@ export function dressCourse(surface,land){
     const p=beside(s,lat+random()*.8);
     if(!blocked(p.x,p.z,1.8)&&random()<.86)solid("parked",p.x,p.z,2,{angle:p.theta+Math.PI/2+(random()-.5)*.12});
   }
+  for(const [type,s,lat,turn=0] of theme.things??[]){
+    const p=beside(s,lat);solid(type,p.x,p.z,type==="tower"?4:2.4,{angle:p.theta-Math.sign(lat)*Math.PI/2+(type==="turbine"?.5:turn)});
+  }
   // Timber landings and one curious moose.
   for(const [s,lat,a] of theme.logs){
     const p=beside(s,lat);solid("logs",p.x,p.z,4.6,{angle:p.theta+Math.PI/2+(a-1.5)*.08});
   }
-  {const p=beside(...theme.moose);solid("moose",p.x,p.z,3,{angle:p.theta+1.9,scale:1.25});}
+  if(theme.moose){const p=beside(...theme.moose);solid("moose",p.x,p.z,3,{angle:p.theta+1.9,scale:1.25});}
   // --- Trackside furniture --------------------------------------------------
   const crowd=(s,lat,n,spread=5)=>{
     for(let i=0;i<n;i++){
@@ -125,7 +127,7 @@ export function dressCourse(surface,land){
       add(type,p.x,p.z,{angle:p.theta+Math.PI/2,scale});solids.push({x:p.x,z:p.z,r:1.4});
     }
   };
-  // Tape in front, people behind it. Jumps, big bends, start and finish.
+  // Tape in front, people behind it. Both jumps, the hairpin and the start.
   for(const [s0,s1,lat,n] of theme.crowds){
     const inner=Math.abs(lat)+2.0,step=4;
     line("tape",s0,s1,step,lat);crowd((s0+s1)/2,Math.sign(lat)*inner,n,4.6);
@@ -134,7 +136,7 @@ export function dressCourse(surface,land){
   for(const c of track.jumps)for(const side of [-1,1])for(const [ds,type] of [[-15,"flagSun"],[-5,"flagFox"],[5,"flagSun"],[15,"flagFox"]]){
     const p=ahead(c+ds,side*12.7);add(type,p.x,p.z,{angle:.2,scale:.95});
   }
-  for(const side of [-1,1]){const p=ahead(surface.finish-14,side*12.6);add("flagFox",p.x,p.z,{angle:.2,scale:1.1});}
+  for(const side of [-1,1]){const p=ahead(surface.finish,side*12.2);add("flagFox",p.x,p.z,{angle:.2,scale:1.1});}
   for(const [type,s,lat] of theme.banners){
     const p=beside(s,lat);add(type,p.x,p.z,{angle:p.theta+Math.PI/2});solids.push({x:p.x,z:p.z,r:3});
   }
@@ -151,40 +153,37 @@ export function dressCourse(surface,land){
       for(let i=-1;i<=1;i++){const q=ahead(s+i*1.5,Math.sign(p.curve)*11.7);add("tyres",q.x,q.z,{scale:1.05});}
       lastTyres=s;
     }
-    if(s%24===0)for(const side of [-1,1]){const q=ahead(s,side*11.3);add("marker",q.x,q.z,{angle:p.theta});}
+    if(s%(theme.bank?12:24)===0)for(const side of [-1,1]){const q=ahead(s,side*11.3);add("marker",q.x,q.z,{angle:p.theta,scale:theme.bank?1.9:1});}
   }
-  // Fences where a field comes down to the road, with gaps.
-  for(let s=0;s<surface.lap;s+=3.2)for(const side of [-1,1]){
-    const p=beside(s,side*17),q=beside(s,side*24);
-    if(!fieldAt(q.x,q.z)||noise(s*.02+side*40,3)<.42||onLane(p.x,p.z,5)||blocked(p.x,p.z,1.2)||land.clearance(p.x,p.z)<16)continue;
-    add("fence",p.x,p.z,{angle:p.theta+Math.PI/2});
-  }
+  // Fences along the pasture and the village, with gaps.
+  for(const [s0,s1,lat] of theme.fences)
+    for(let s=s0;s<s1;s+=3.2){const p=beside(s,lat);if(!onLane(p.x,p.z,5)&&!blocked(p.x,p.z,1.2)){add(theme.fence??"fence",p.x,p.z,{angle:p.theta+Math.PI/2});}}
   // --- Fields ---------------------------------------------------------------
-  for(const f of land.fields){
+  for(const f of theme.fields){
     const c=Math.cos(f.a),n=Math.sin(f.a),at=(u,v)=>[f.x+u*c+v*n,f.z-u*n+v*c];
     if(f.crop==="barley"){
       for(let u=-f.w+1.2;u<f.w;u+=2.3)for(let v=-f.d+1;v<f.d;v+=2.1){
-        const [x,z]=at(u,v),d=land.clearance(x,z);
-        if(d>76||d<15.5||!fieldAt(x,z)||Math.abs((u+f.w)%24-13)<1.7||onLane(x,z,3)||blocked(x,z,1))continue;
+        const [x,z]=at(u,v);
+        if(land.clearance(x,z)>84||land.clearance(x,z)<13.5||Math.abs((u+f.w)%24-13)<1.7||blocked(x,z,1))continue;
         add("crop",x,z,{angle:f.a+(random()-.5)*.3,scale:.95+random()*.25});
       }
-    } else for(let i=0;i<f.cells.length/(f.crop==="stubble"?7:14);i++){
-      const [x,z]=pick(f.cells),d=land.clearance(x,z);
-      if(d<24||d>150||blocked(x,z,6)||onLane(x,z,5)||lakeAt(x,z)>-4)continue;
+    } else for(let i=0;i<(f.crop==="stubble"?20:9);i++){
+      const [x,z]=at((random()*1.7-.85)*f.w,(random()*1.7-.85)*f.d);
+      if(land.clearance(x,z)<20||blocked(x,z,6)||lakeAt(x,z)>-4)continue;
       if(f.crop==="stubble")solid("bale",x,z,3,{scale:1.2});
       else solid("cow",x,z,3,{scale:1.25});
     }
   }
   // --- Woodland and ground cover -------------------------------------------
   const step=5.6;
-  for(let z=area.z-area.d+4;z<area.z+area.d-10;z+=step)for(let x=area.x-area.w+4;x<area.x+area.w-10;x+=step){
+  for(let z=CENTER.z-HALF+20;z<CENTER.z+HALF-20;z+=step)for(let x=CENTER.x-HALF+20;x<CENTER.x+HALF-20;x+=step){
     const px=x+random()*step,pz=z+random()*step,d=land.clearance(px,pz),roll=random();
-    if(d<15.5||d>140)continue;
-    const place=land.section(px,pz),wood=theme.woods[place];
+    if(d<15.5||d>200)continue;
+    const place=land.section(px+(noise(px*.03,pz*.03)-.5)*60,pz+(noise(px*.03+5,pz*.03)-.5)*60),wood=theme.woods[place];
     // Beyond the first belts everything thickens into forest.
     const clump=noise(px*.03+31,pz*.03+7),far=Math.max(0,Math.min(1,(d-70)/60));
     let chance=wood[0]*(clump>.62-wood[0]*.42?1:.10);
-    if(wood[0]>.6)chance=chance+(1-chance)*far*.62;
+    chance=chance+(1-chance)*far*.62;
     if(d>125)chance*=.62;
     if(roll>chance)continue;
     const type=pick(far>.7&&random()<.6?theme.far:wood[1]);
@@ -200,7 +199,7 @@ export function dressCourse(surface,land){
       if(d<10.9||noise(p.x*.11,p.z*.11)<(k>1?.40:.22)||lakeAt(p.x,p.z)>-1.5||onLane(p.x,p.z,3.2)||fieldAt(p.x,p.z,1))continue;
       add("tuft",p.x,p.z,{scale:.75+random()*.65});
     }
-    if(random()<.55){const p=beside(s,side*(8.6+random()*3.2));add("pebbles",p.x,p.z,{scale:.7+random()*.8});}
+    if(!theme.bank&&random()<.55){const p=beside(s,side*(8.6+random()*3.2));add("pebbles",p.x,p.z,{scale:.7+random()*.8});}
     if(random()<.30){
       const p=beside(s,side*(15+random()*26)),place=land.section(p.x,p.z),d=land.clearance(p.x,p.z);
       if(d<14||fieldAt(p.x,p.z,1.5)||lakeAt(p.x,p.z)>-2||onLane(p.x,p.z,4)||blocked(p.x,p.z,1.6))continue;
@@ -209,11 +208,11 @@ export function dressCourse(surface,land){
     }
     if(random()<.05&&land.section(beside(s,side*20).x,beside(s,side*20).z)===theme.bigRocks){
       const p=beside(s,side*(21+random()*14));
-      if(land.clearance(p.x,p.z)>19)add("rock",p.x,p.z,{scale:2+random()*1.6,sink:.3});
+      if(land.clearance(p.x,p.z)>19)add(theme.rocks?.[0]??"rock",p.x,p.z,{scale:2+random()*1.6,sink:.3});
     }
   }
   for(let i=0;i<theme.reeds;i++){
-    const x=area.x+(random()-.5)*2*area.w,z=area.z+(random()-.5)*2*area.d,l=lakeAt(x,z);
+    const x=CENTER.x+(random()-.5)*640,z=CENTER.z+(random()-.5)*640,l=lakeAt(x,z);
     if(l>-1.6&&l<1.0&&land.clearance(x,z)>15&&noise(x*.06,z*.06)>.40&&!blocked(x,z,1.5))add("reeds",x,z,{y:land.water(x,z)+.1,scale:.8+random()*.6});
   }
   // --- Richer ground, from a seed of its own: nothing here is solid, so the
@@ -239,5 +238,26 @@ export function dressCourse(surface,land){
       }
     }
   }
-  return {lists,solids:firm};
+  // --- Bridges and power lines: one mesh with sagging wires, poles instanced ------------
+  const wires=createMesh();
+  wires.paint([.13,.13,.16]);
+  for(const route of theme.wires){
+    route.forEach(([x,z],i)=>{
+      const n=route[Math.min(i+1,route.length-1)],p=route[Math.max(i-1,0)],angle=Math.atan2(n[0]-p[0],n[1]-p[1]);
+      solid("pole",x,z,1.5,{angle});
+      if(!i)return;
+      const a=route[i-1],ya=land.height(a[0],a[1])+8.9,yb=land.height(x,z)+8.9,dir=Math.atan2(x-a[0],z-a[1]);
+      for(const off of [-1.4,0,1.4]){
+        const ox=Math.cos(dir)*off,oz=-Math.sin(dir)*off,W=.045,N=8;
+        for(let k=0;k<N;k++){
+          const P=t=>[a[0]+(x-a[0])*t+ox,ya+(yb-ya)*t-1.5*4*t*(1-t),a[1]+(z-a[1])*t+oz];
+          const p0=P(k/N),p1=P((k+1)/N),dx=Math.cos(dir)*W,dz=-Math.sin(dir)*W;
+          const A=[p0[0]-dx,p0[1],p0[2]-dz],B=[p0[0]+dx,p0[1],p0[2]+dz],C=[p1[0]+dx,p1[1],p1[2]+dz],D=[p1[0]-dx,p1[1],p1[2]-dz];
+          wires.quad(A,B,C,D).quad(D,C,B,A);
+        }
+      }
+    });
+  }
+  buildBridges(surface,land,wires,firm,rails);
+  return {lists,fixed:wires,solids:firm};
 }

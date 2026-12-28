@@ -10,8 +10,8 @@ import {createSolids} from "./solids.mjs";
 
 export function createCourse(id,reverse=false){
   const theme=THEMES[id], surface=createSurface(courseTrack(id,reverse)), land=createLand(surface,theme);
-  const {lists,solids}=dressCourse(surface,land);
+  const {lists,fixed,solids}=dressCourse(surface,land);
   surface.solids=createSolids(solids);
   surface.depth=land.depth;
-  return {id,reverse,theme,surface,land,lists};
+  return {id,reverse,theme,surface,land,lists,fixed};
 }

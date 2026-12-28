@@ -1,4 +1,4 @@
-// Drives the stage both ways and holds the renderer to its budget.
+// Drives one full lap of every course and holds the renderer to its budget.
 // Vertex, draw call and main thread figures do not depend on the GPU.
 import assert from "node:assert/strict";
 import {writeFile,mkdir} from "node:fs/promises";
@@ -22,13 +22,13 @@ await Promise.all([[390,844],[1280,800]].map(async([width,height])=>{
     await page.waitForFunction(()=>window.roadlabQA);
     report[width]=await page.evaluate(async()=>{
       const load=name=>import("./"+name);
-      const {createCourse}=await load("course.mjs"),{createRace,stepRace}=await load("race.mjs");
+      const {createCourse}=await load("course.mjs"),{TRACKS}=await load("tracks.mjs"),{createRace,stepRace}=await load("race.mjs");
       const {raceButtons}=await load("tests/circuit-driver.mjs"),{createRenderer}=await load("renderer.mjs");
       history.replaceState(null,"","?quality=2");
       const canvas=document.createElement("canvas"),renderer=createRenderer(canvas),out={};
       const gl=canvas.getContext("webgl2"),pick=(list,q)=>list.sort((a,b)=>a-b)[Math.floor((list.length-1)*q)];
-      for(const id of ["forward","reverse"]){
-        const began=performance.now(),course=createCourse("ouninpohja",id==="reverse"),{surface}=course;
+      for(const {id} of TRACKS){
+        const began=performance.now(),course=createCourse(id),{surface}=course;
         renderer.load(course);
         const buildMs=Math.round(performance.now()-began);
         const race=createRace(surface),vertices=[],calls=[],script=[];
@@ -41,7 +41,7 @@ await Promise.all([[390,844],[1280,800]].map(async([width,height])=>{
           renderer.render(race.drive.state,race.drive.body,"chase",frame*333);
           script.push(performance.now()-start);vertices.push(renderer.stats.vertices);calls.push(renderer.stats.drawCalls);
         }
-        out[id]={buildMs,finished:race.laps.length===1,verticesP50:pick(vertices,.5),verticesMax:pick(vertices,1),drawCallsMax:pick(calls,1),
+        out[id]={buildMs,lapDriven:race.laps.length===1,verticesP50:pick(vertices,.5),verticesMax:pick(vertices,1),drawCallsMax:pick(calls,1),
           scriptMsP50:+pick(script,.5).toFixed(2),scriptMsP95:+pick(script,.95).toFixed(2),glError:gl.getError()};
       }
       return out;
@@ -53,7 +53,7 @@ console.log(JSON.stringify(report,null,2));
 await writeFile(join(folder,"budget.json"),JSON.stringify(report,null,2)+"\n");
 for(const [width,result] of Object.entries(report))for(const [id,r] of Object.entries(result)){
   const limit=Number(width)<1000?850000:1400000;
-  assert(r.finished,"finished");
+  assert(r.lapDriven,"full lap");
   assert.equal(r.glError,0);
   assert(r.verticesMax<limit,`${width} ${id} vertices ${r.verticesMax}`);
   assert(r.drawCallsMax<160,`${width} ${id} draw calls ${r.drawCallsMax}`);

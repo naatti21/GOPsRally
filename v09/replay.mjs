@@ -6,9 +6,11 @@ import {TRACKS} from "./tracks.mjs";
 import {CARS,carById} from "./cars.mjs";
 import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS,SESSION_TICKS} from "./race.mjs";
 
-// 1 to 4 belong to earlier games. 5 has stage and direction, driven with
-// KETTU; 6 names the car too.
-const VERSION=5, CAR_VERSION=6;
+// 1 was 0.5 to 0.7: one course, no surfaces. 2 was the
+// first 0.8 test. 3 has course, direction and solid scenery, driven with KETTU.
+// 4 names the car. 5 and 6 are the open stage of 0.9. 7 and 8 are the same as
+// 3 and 4 on roads that change their width and lean.
+const VERSION=7, CAR_VERSION=8;
 // The longest session a lap can count in; also caps the work a code can
 // cause (about two seconds of re-driving on a phone).
 export const MAX_TICKS=SESSION_TICKS;
@@ -167,13 +169,13 @@ export function createPlayer(surface,replay){
 }
 
 // Re-drives the whole tape headless (about a second on a phone) and checks
-// that it really produces the claimed time.
+// that it really produces the claimed best lap.
 export function verifyReplay(surface,replay){
   const player=createPlayer(surface,replay);
   while(!player.done())player.step();
   const best=bestLap(player.race);
-  if(!best)return {ok:false,reason:"The replay never reaches the finish"};
+  if(!best)return {ok:false,reason:"The replay never completes a lap"};
   if(player.race.laps.length>RACE_LAPS)return {ok:false,reason:"Too many laps"};
-  if(best.ticks!==replay.bestTicks)return {ok:false,reason:"The time does not match the replay"};
+  if(best.ticks!==replay.bestTicks)return {ok:false,reason:"Lap time does not match the replay"};
   return {ok:true,ticks:best.ticks,lap:best.lap,laps:player.race.lapCounts.slice()};
 }

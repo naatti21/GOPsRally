@@ -4,23 +4,26 @@ import { createDrive } from "./drive.mjs";
 import { SPEED_SCALE } from "./handling.mjs";
 import { createRenderer } from "./renderer.mjs";
 
-import {TRACKS,trackById,unpack} from "./tracks.mjs";
+import {TRACKS,trackById} from "./tracks.mjs";
 import {createCourse} from "./course.mjs";
-import {createRace,recoverRace,stepRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
-  addToBoard,boardId,cleanName,BOARD_SIZE,RECOVERY_SECONDS,FLOAT_SECONDS} from "./race.mjs";
+import {createRace,recoverRace,stepRace,endRace,bestLap,tapeUntil,readBest,saveBest,readBoard,boardRank,
+  addToBoard,boardId,cleanName,RACE_LAPS,RECOVERY_SECONDS,FLOAT_SECONDS} from "./race.mjs";
 import {encodeReplay,decodeReplay,createPlayer} from "./replay.mjs";
+import {OPEN,TOP,loadBoard,loadRun,sameName,sendRun,sendWaiting,sharedBoard} from "./community.mjs";
 import {createGhost,createTrace,lapFromReplay} from "./ghost.mjs";
 import {writeNotes,notesAhead} from "./notes.mjs";
 import {MEDALS,TARGETS,medalFor} from "./medals.mjs";
 import {CARS,carById} from "./cars.mjs";
 import {ENGINES} from "./engine.mjs";
+import {drawBanner} from "./banner.mjs";
 import {createMeter} from "./meter.mjs";
 
+export const PUBLIC_URL="https://naatti21.github.io/GOPsRally/v09/";
 const $=id=>document.getElementById(id);
 const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
 const read=key=>{ try { return localStorage.getItem(key); } catch { return null; } };
 const write=(key,value)=>{ try { localStorage.setItem(key,value); } catch { /* No storage. */ } };
-const WAY_KEY="gops.rally09.reverse", NICK_KEY="gops.rally09.nick", CAR_KEY="gops.rally09.car", ENGINE_KEY="gops.rally09.engine";
+const COURSE_KEY="gops.rally9.course", WAY_KEY="gops.rally9.reverse", NICK_KEY="gops.rally9.nick", CAR_KEY="gops.rally9.car", ENGINE_KEY="gops.rally9.engine";
 // Let the loading card paint before the landscape is built in one go.
 await new Promise(resolve=>setTimeout(resolve,40));
 const renderer=createRenderer($("scene3d"));
@@ -34,20 +37,18 @@ function start(renderer) {
   $("scene3d").addEventListener("webglcontextlost",event=>event.preventDefault());
   $("scene3d").addEventListener("webglcontextrestored",()=>location.reload());
   const params=new URLSearchParams(location.search);
-  const course=trackById(params.get("track"));
-  let reverse=(params.get("way")??read(WAY_KEY))==="reverse";
-  const meter=createMeter();
-  let built,surface;
-  function build(){
-    const from=performance.now();
-    built=createCourse(course.id,reverse);({surface}=built);
-    const drawn=performance.now();
-    renderer.load(built);
-    Object.assign(meter.load,{course:drawn-from,picture:performance.now()-drawn});
-  }
-  meter.load.unpack=unpack.ms;
-  build();
+  let course=trackById(params.get("track")??read(COURSE_KEY)), reverse=(params.get("way")??read(WAY_KEY))==="reverse";
+  let built=createCourse(course.id,reverse), {surface}=built;
+  renderer.load(built);
   $("loading").hidden=true;
+  // What the drawing costs on this device, for a line that can be copied.
+  const meter=createMeter();
+  function showMeter(){$("meter-text").textContent=meter.text();$("meter").hidden=running&&!paused;}
+  $("meter-copy").addEventListener("click",async()=>{
+    let done="COPIED";
+    try { await navigator.clipboard.writeText(`GOPs Rally 0.9 ${course.name} · ${meter.text()}`); } catch { done="BLOCKED"; }
+    $("meter-copy").textContent=done;setTimeout(()=>{$("meter-copy").textContent="COPY";},2000);
+  });
   const telemetry=$("telemetry");
   const debug=params.get("debug")==="1", qa=params.get("qa")==="1";
   telemetry.hidden=!debug;
@@ -58,15 +59,16 @@ function start(renderer) {
   let race=createRace(surface,best,car.id), drive=race.drive;
   const entry=$("entry"), nick=$("nick");
   let pending=null, highlight=-1, watching=null, speed=1, endTimer=0, screen=0;
+  let notice="", showAll=false, offline=false, bannerJob=null, shareFile=null, shareText="", watchShared=null, watchChallenge=null;
   nick.value=cleanName(read(NICK_KEY));
   nick.addEventListener("input",()=>{const v=cleanName(nick.value);if(v!==nick.value)nick.value=v;});
   function showRecords(){
     highlight=-1;best=readBest(store,board());race.best=best;showMedals();
-    renderBoard();lastHud=-Infinity;
+    renderBoard();refreshBoard();lastHud=-Infinity;
     notes=writeNotes(surface);spoken=null;callGhost();
   }
   // --- Options: each button steps through its choices ---------------------------
-  const GHOSTS=[["best","MY BEST"],["off","OFF"]], READERS=[["notes","NOTES"],["voice","VOICE"],["off","OFF"]];
+  const GHOSTS=[["best","MY BEST"],...(OPEN?[["leader","LEADER"]]:[]),["off","OFF"]], READERS=[["notes","NOTES"],["voice","VOICE"],["off","OFF"]];
   function option(id,key,choices,changed){
     const button=$(id);
     let at=Math.max(0,choices.findIndex(([value])=>value===read(key)));
@@ -75,8 +77,8 @@ function start(renderer) {
     show();
     return {get value(){return choices[at][0];},note(text){button.lastElementChild.textContent=text??choices[at][1];}};
   }
-  const ghostOption=option("ghost","gops.rally09.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally09.codriver",READERS,()=>{});
-  const daytime=option("daytime","gops.rally09.time",[["day","DAY"],["night","NIGHT"]],()=>renderer.setNight(daytime.value==="night"));
+  const ghostOption=option("ghost","gops.rally9.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally9.codriver",READERS,()=>{});
+  const daytime=option("daytime","gops.rally9.time",[["day","DAY"],["night","NIGHT"]],()=>renderer.setNight(daytime.value==="night"));
   renderer.setNight((params.get("time")??daytime.value)==="night");
   // --- The car and the medals ---------------------------------------------------------
   function takeCar(next){
@@ -119,13 +121,6 @@ function start(renderer) {
     const won=medalFor(course.id,best);
     return won>before?` ${MEDALS[won-1][0].toUpperCase()+MEDALS[won-1].slice(1)} medal!`:"";
   }
-  // --- What the drawing costs on this device -------------------------------------------
-  function showMeter(){$("meter-text").textContent=meter.text();$("meter").hidden=running&&!paused;}
-  $("meter-copy").addEventListener("click",async()=>{
-    let done="COPIED";
-    try { await navigator.clipboard.writeText(`GOPs Rally 0.9 Ouninpohja · ${meter.text()}`); } catch { done="BLOCKED"; }
-    $("meter-copy").textContent=done;setTimeout(()=>{$("meter-copy").textContent="COPY";},2000);
-  });
   // --- Old or new engine sound, for the cars that have a new one ----------
   const engineButtons=["engine","replay-engine"].map($);
   sound.engine=read(ENGINE_KEY)==="old"?"old":"new";
@@ -148,6 +143,11 @@ function start(renderer) {
     let code=null, name="";
     try {
       if(wanted==="best"){const own=readBoard(store,list).find(row=>row.code);code=own?.code;name="your best";}
+      else if(wanted==="leader"){
+        const first=(sharedBoard(list)??await loadBoard(list)).runs[0];
+        if(!here())return;
+        if(first){const run=await loadRun(first.id);code=run.code;name=run.name;}
+      }
       if(!here())return;
       if(!code){ghost.set(null);ghostCode="";ghostOption.note(wanted==="off"?null:"NONE YET");return;}
       if(code===ghostCode){ghost.rename(name);ghostOption.note();return;}
@@ -156,13 +156,13 @@ function start(renderer) {
       if(!here())return;
       if(!lap){ghostOption.note("NONE YET");return;}
       ghost.set(lap,name);ghostCode=code;ghostOption.note();
-    } catch { if(here()){ghost.set(null);ghostCode="";ghostOption.note("NONE YET");} }
+    } catch { if(here()){ghost.set(null);ghostCode="";ghostOption.note("OUT OF REACH");} }
   }
   // A better lap than the ghost's becomes the ghost at once.
   function traceLap(){
     const lap=trace.follow(race);
     if(lap){
-      if(!watching&&ghostOption.value==="best"&&(!ghost.ticks||lap.ticks<ghost.ticks)){ghost.set(lap,"your best");ghostCode="";ghostCall++;ghostOption.note();}
+      if(!watching&&ghostOption.value==="best"&&(!ghost.ticks||lap.ticks<ghost.ticks)){ghost.set(lap,"your best");ghostCode="";ghostCall++;}
       ghost.restart();
     }
   }
@@ -186,7 +186,7 @@ function start(renderer) {
   function readNotes(s){
     const {state}=drive;
     if(reader.value==="off"||s==null||!running||paused)nextNotes.length=0;
-    else notesAhead(notes,s,Math.max(55,state.speed*3.4+18),nextNotes);
+    else notesAhead(notes,s,surface.lap,Math.max(55,state.speed*3.4+18),nextNotes);
     const look=nextNotes.slice(0,2).map(note=>note.s).join();
     if(look!==shownNotes){shownNotes=look;$("notes").replaceChildren(...nextNotes.slice(0,2).map(card));}
     const next=nextNotes[0];
@@ -199,33 +199,118 @@ function start(renderer) {
       } catch { /* No voice on this device. */ }
     }
   }
-  // This device's own list. The game never talks to a server.
+  // Everyone's list when the server answers, otherwise this phone's own.
   function renderBoard(){
-    const list=readBoard(store,board());
-    $("board-title").textContent=`TOP ${BOARD_SIZE} · THIS DEVICE${reverse?" · REVERSE":""}`;
-    $("board").replaceChildren(...Array.from({length:BOARD_SIZE},(_,i)=>{
+    const shared=sharedBoard(board()), own=cleanName(nick.value).trim();
+    const list=shared?shared.runs.map(run=>({name:run.name,time:run.ticks*DT,id:run.id,car:run.car})):readBoard(store,board());
+    const size=shared&&showAll?list.length:TOP;
+    $("board-title").textContent=`TOP ${shared&&showAll?20:TOP} · ${course.name.toUpperCase()}${reverse?" · REVERSE":""}`;
+    $("board-status").textContent=notice||(shared?`Everyone · ${drivers(shared.drivers)}`
+      :offline?"This device only · 0.9 has no shared list yet":"");
+    $("board-more").hidden=!shared||list.length<=TOP;
+    $("board-more").textContent=showAll?"Show top 10":"Show top 20";
+    $("board").classList.toggle("all",size>TOP);
+    $("board-wrap").classList.toggle("noted",Boolean(notice));
+    const rows=Array.from({length:Math.max(size,TOP)},(_,i)=>{
       const li=document.createElement("li"), rank=document.createElement("b"), name=document.createElement("span"), time=document.createElement("time");
       const row=list[i];
       rank.textContent=String(i+1);
       name.textContent=row?row.name:"---";
       time.textContent=row?clock(row.time):"--:--.--";
       if(!row)li.className="empty";
-      else if(i===highlight&&pending===null)li.className="mine";
+      else if(shared?own&&sameName(row.name,own):i===highlight&&pending===null)li.className="mine";
       li.append(rank,name);
       if(row){
         const kind=document.createElement("small");
         kind.textContent=carById(row.car).name;li.append(kind);
       }
       li.append(time);
-      if(row?.code){
+      if(row?.code||row?.id){
         const play=document.createElement("button");
         play.type="button";play.textContent="▶";
         play.setAttribute("aria-label",`Watch ${row.name}'s replay`);
-        play.addEventListener("click",()=>watchCode(row.code,row.name));
+        play.addEventListener("click",()=>row.code?watchCode(row.code,row.name):watchRun(row.id));
         li.append(play);
       }
       return li;
-    }));
+    });
+    $("board").replaceChildren(...rows);
+  }
+  async function refreshBoard(force=false){
+    const list=board();
+    let failed=false;
+    try { await loadBoard(list,force); } catch { failed=true; }
+    // Another course may have been opened while it loaded.
+    if(list!==board())return;
+    offline=failed;
+    renderBoard();
+  }
+  $("board-more").addEventListener("click",()=>{showAll=!showAll;renderBoard();});
+  async function watchRun(id){
+    const shown=screen;
+    notice="Loading the replay…";renderBoard();
+    try {
+      const run=await loadRun(id);
+      notice="";
+      // The player may have started a race while it loaded.
+      if(shown===screen&&!running)await watchCode(run.code,run.name);
+    } catch { notice="The replay did not load. Try again."; }
+    renderBoard();
+  }
+  const drivers=count=>`${count} driver${count===1?"":"s"}`;
+  const place=run=>`#${run.rank} of ${drivers(run.drivers)}`;
+  function hideShare(){$("share").hidden=true;bannerJob=null;shareFile=null;watchShared=null;}
+  // Offered only for a listed run that is the driver's best so far.
+  function offerShare(run,code){
+    const {entry:{name},way}=listOf(run.mode), time=clock(run.ticks*DT);
+    const where=name+(way?" · Reverse":""), next=sharedBoard(run.mode)?.runs[1];
+    // Links always open the public build, wherever this copy runs.
+    shareText=`${run.name} ${time} · ${place(run)} · GOPs Rally, ${where} ${PUBLIC_URL}#r=${run.id}`;
+    watchShared=()=>watchCode(code,run.name);
+    bannerJob={name:run.name,time,heading:`#${run.rank} · ${where.toUpperCase()}`,
+      detail:run.rank===1&&next?`${((next.ticks-run.ticks)*DT).toFixed(2)} s ahead of ${next.name}`:place(run)};
+  }
+  // Runs in the frame that drew the chase view, while the pixels still exist.
+  function finishBanner(){
+    const job=bannerJob;bannerJob=null;
+    const canvas=drawBanner($("scene3d"),job), shown=screen;
+    canvas.toBlob(blob=>{
+      if(!blob||shown!==screen)return;
+      shareFile=new File([blob],"gops-rally.jpg",{type:"image/jpeg"});
+      $("share-card").src=canvas.toDataURL("image/jpeg",.88);
+      $("share-card").alt=`${job.name} ${job.time}, ${job.heading}`;
+      $("share-send").hidden=!canShare();
+      $("share").hidden=false;
+    },"image/jpeg",.88);
+  }
+  const canShare=()=>Boolean(navigator.canShare?.({files:[shareFile],text:shareText}));
+  // The course and direction behind a list name, or null for a list of another version.
+  function listOf(mode){
+    const [id,way]=mode.split("."), entry=TRACKS.find(track=>track.id===id);
+    return entry&&way?{entry,way:way==="reverse"}:null;
+  }
+  // shown is the screen the run was saved on: a later race must not get its news.
+  async function publish(run,shown){
+    const here=()=>shown===screen&&run.board===board();
+    const say=text=>{if(here())notice=text;renderBoard();};
+    if(run.name==="???"){say("Saved on this device. Add a nickname to join the shared list.");return;}
+    
+    try {
+      const listed=await sendRun(run);
+      await loadBoard(run.board,true).catch(()=>{});
+      if(!here())return;
+      offline=false;
+      notice=listed.full?`Saved on this device. The shared list keeps the ${listed.full} fastest drivers.`
+        :listed.improved?`${listed.name} is ${place(listed)}`
+        :`${listed.name} already has ${clock(listed.ticks*DT)} on the list. Not you? Use another nickname.`;
+      if(listed.improved)offerShare(listed,run.code);
+    } catch (error) {
+      if(!error.refused)offline=true;
+      if(!here()){renderBoard();return;}
+      notice=error.refused?`Not added to the shared list: ${error.message}.`
+        :"Saved on this device. 0.9 has no shared list yet.";
+    }
+    renderBoard();
   }
   // Saves the run waiting for a nickname. On page exit it saves at once
   // without a code, since packing the replay is asynchronous.
@@ -240,8 +325,9 @@ function start(renderer) {
       const rank=addToBoard(store,run.board,name,run.time,Date.now(),code,run.car).rank;
       // A later run or another course may already be on screen: then only the list changes.
       if(shown===screen&&run.board===board())highlight=rank;
-      renderBoard();
-      if(code&&run.board===board()&&ghostOption.value==="best"&&!ghost.ticks)callGhost();
+      if(!code){renderBoard();return;}
+      if(run.board===board()&&ghostOption.value==="best"&&!ghost.ticks)callGhost();
+      return publish({board:run.board,name,ticks:run.ticks,code},shown);
     });
   }
   window.addEventListener("pagehide",()=>commitEntry(true));
@@ -250,6 +336,34 @@ function start(renderer) {
     commitEntry();
     nick.blur();startButton.focus({preventScroll:true});
   });
+  $("share-send").addEventListener("click",()=>{
+    // Closing the share sheet without choosing anything is not an error.
+    navigator.share({files:[shareFile],text:shareText}).catch(()=>{});
+  });
+  $("share-copy").addEventListener("click",async()=>{
+    let done="Copied";
+    try { await navigator.clipboard.writeText(shareText); } catch { done="Copying is blocked"; }
+    $("share-copy").textContent=done;
+    setTimeout(()=>{$("share-copy").textContent="Copy link";},2000);
+  });
+  $("share-watch").addEventListener("click",()=>watchShared?.());
+  // A shared link opens the course it was driven on, with a time to beat.
+  async function openLink(){
+    const id=/^#r=([2-9A-Z]{6})$/.exec(location.hash)?.[1];
+    if(!id)return;
+    const say=text=>{$("challenge-text").textContent=text;};
+    $("challenge").hidden=false;$("challenge-watch").hidden=true;say("Opening the run…");
+    try {
+      const run=await loadRun(id), list=listOf(run.mode);
+      if(!list){say("This run was driven in GOPs Rally 0.7. Open it there.");return;}
+      say(`Beat ${run.name}: ${clock(run.ticks*DT)} · ${list.entry.name}${list.way?" · Reverse":""} · #${run.rank}`);
+      watchChallenge=async()=>{await openCourse(list.entry,list.way);return watchCode(run.code,run.name);};
+      $("challenge-watch").hidden=false;
+      if(!pending)await openCourse(list.entry,list.way);
+    } catch { say("This run could not be opened. It may have left the list, or you are offline."); }
+  }
+  $("challenge-watch").addEventListener("click",()=>watchChallenge?.());
+  window.addEventListener("hashchange",openLink);
   async function watchCode(code,name){
     if(!code)return;
     let replay;
@@ -278,31 +392,41 @@ function start(renderer) {
     for(const other of $("replay-bar").querySelectorAll("[data-speed]"))other.setAttribute("aria-pressed",String(other===button));
   });
   $("replay-stop").addEventListener("click",stopWatching);
-  const length=()=>((surface.finish-surface.start)/1000).toFixed(1);
   function showMenu(){
     $("board-wrap").classList.remove("away");
     showSpecs(false);
-    setPanel(course.name,`${course.about} · ${length()} km`,"START");
-    title.replaceChildren(course.words[0],Object.assign(document.createElement("em"),{textContent:course.words[1]}));
+    setPanel(course.name,`${course.about} · ${(surface.lap/1000).toFixed(1)} km · best of up to ${RACE_LAPS} laps`,"START RACE");
+    title.replaceChildren(course.words[0]+" ",Object.assign(document.createElement("em"),{textContent:course.words[1]}));
   }
-  // The other direction: rebuild the road and the land around it.
+  // Another course or direction: rebuild the road and the land around it.
   const ways=["forward","reverse"].map($);
-  ways.forEach((button,i)=>button.addEventListener("click",()=>openWay(i===1)));
-  async function openWay(way){
-    if(opening||running||way===reverse)return;
-    opening=true;commitEntry();screen++;
-    reverse=way;write(WAY_KEY,reverse?"reverse":"forward");
+  const chips=TRACKS.map(entry=>{
+    const chip=document.createElement("button"), name=document.createElement("b"), kinds=document.createElement("small");
+    chip.type="button";chip.id="course-"+entry.id;name.textContent=entry.name;kinds.textContent=entry.short;
+    chip.append(name,kinds);
+    chip.addEventListener("click",()=>openCourse(entry,reverse));
+    return chip;
+  });
+  $("courses").append(...chips);
+  ways.forEach((button,i)=>button.addEventListener("click",()=>openCourse(course,i===1)));
+  async function openCourse(entry,way){
+    if(opening||running||entry===course&&way===reverse)return;
+    opening=true;commitEntry();screen++;notice="";hideShare();
+    course=entry;reverse=way;
+    write(COURSE_KEY,course.id);write(WAY_KEY,reverse?"reverse":"forward");
     markCourse();
     // The loading card needs two frames to be on screen before the build blocks.
     $("loading").hidden=false;
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    build();
+    built=createCourse(course.id,reverse);surface=built.surface;
+    renderer.load(built);
     race=createRace(surface,null,car.id);drive=race.drive;
     renderer.advance(drive.state,drive.body,0);
     drawMap();showRecords();showMenu();
     $("loading").hidden=true;opening=false;
   }
   function markCourse(){
+    TRACKS.forEach((entry,i)=>chips[i].setAttribute("aria-pressed",String(entry===course)));
     ways.forEach((button,i)=>button.setAttribute("aria-pressed",String((i===1)===reverse)));
     const name=course.name.toUpperCase();
     $("brand-course").textContent=name+(reverse?" · REVERSE":"");$("map-name").textContent=name;
@@ -320,23 +444,29 @@ function start(renderer) {
   const intervals=new Float64Array(1500);
   let frame=0, maxFrame=0;
   const logo=$("overlay"), startButton=$("start");
-  let mapScale=1;
+  const MAP_COLOURS={gravel:"#cfa877",asphalt:"#8f97a6",mud:"#8a5a34",snow:"#f1f5fb",ice:"#7cc4ea"};
   function drawMap(){
     const {rows}=surface, xs=rows.map(row=>row.x), zs=rows.map(row=>row.z), pad=27;
     const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
     $("track-map").setAttribute("viewBox",`${minX-pad} ${-maxZ-pad} ${maxX-minX+2*pad} ${maxZ-minZ+2*pad}`);
-    // A long stage is drawn thicker, so that it stays readable at the same size.
-    const thick=Math.max(1,(maxX-minX)/620);
-    $("map-road-outline").setAttribute("stroke-width",28*thick);$("map-road").setAttribute("stroke-width",17*thick);
-    mapScale=1.15*thick;
-    const point=row=>`${row.x.toFixed(1)} ${(-row.z).toFixed(1)}`, picked=rows.filter((_,i)=>i%4===0||i===rows.length-1);
-    $("map-road-outline").setAttribute("d","M"+picked.map(point).join(" L"));
-    const road=document.createElementNS("http://www.w3.org/2000/svg","path");
-    road.setAttribute("d",$("map-road-outline").getAttribute("d"));road.setAttribute("stroke","#cfa877");
-    $("map-road").replaceChildren(road);
+    const point=row=>`${row.x.toFixed(1)} ${(-row.z).toFixed(1)}`, picked=rows.filter((_,i)=>i%4===0);
+    $("map-road-outline").setAttribute("d","M"+picked.map(point).join(" L")+" Z");
+    $("map-road-outline").setAttribute("stroke-width","28");
+    // One line for each stretch of ground, joined end to end.
+    const kindAt=surface.track.ground?.kindAt??(()=>"gravel"), lines=[];
+    picked.forEach((row,i)=>{
+      const kind=kindAt(row.s), next=picked[(i+1)%picked.length];
+      if(lines.at(-1)?.kind!==kind)lines.push({kind,d:"M"+point(row)});
+      lines.at(-1).d+=" L"+point(next);
+    });
+    $("map-road").replaceChildren(...lines.map(({kind,d})=>{
+      const line=document.createElementNS("http://www.w3.org/2000/svg","path");
+      line.setAttribute("d",d);line.setAttribute("stroke",MAP_COLOURS[kind]);
+      return line;
+    }));
     const finish=surface.sampleRoad(surface.finish);
-    $("map-finish").setAttribute("transform",`translate(${finish.x} ${-finish.z}) rotate(${finish.theta*180/Math.PI}) scale(${mapScale})`);
-    $("map-length").textContent=length()+" KM";
+    $("map-finish").setAttribute("transform",`translate(${finish.x} ${-finish.z}) rotate(${finish.theta*180/Math.PI}) scale(1.1)`);
+    $("map-length").textContent=(surface.lap/1000).toFixed(1)+" KM";
     lastMap=-Infinity;
   }
 
@@ -388,33 +518,34 @@ function start(renderer) {
     copy.textContent=detail;
     startButton.replaceChildren(button,Object.assign(document.createElement("span"),{textContent:"→"}));
     restart.hidden=!showRestart;
-    for(const id of ["directions","options","medals","credits"])$(id).hidden=showRestart;
+    $("end").hidden=!showRestart||!race.laps.length;
+    for(const id of ["courses","directions","options","medals"])$(id).hidden=showRestart;
     $("control-hint").hidden=showRestart||Boolean(race.finished);
     // Short landscape screens show the board only after a run.
     $("board-wrap").classList.toggle("on-menu",!race.finished);
     $("board-wrap").hidden=showRestart;
     showMeter();
+    $("challenge").classList.toggle("off",showRestart||Boolean(race.finished));
     renderBoard();
   }
   function startRace(){
     if(opening)return;
-    commitEntry();screen++;highlight=-1;
+    meter.run();commitEntry();screen++;highlight=-1;notice="";hideShare();
     race=createRace(surface,best,car.id);drive=race.drive;renderer.tidy();renderer.advance(drive.state,drive.body,0);trace.reset();ghost.restart();spoken=null;startMedal=medalFor(course.id,best);
     $("board-wrap").classList.remove("away");
     showSpecs(false);
-    meter.run();
     running=true;paused=false;countdown=3;accumulator=0;lastLap=0;goUntil=0;lapNoticeUntil=0;
     $("toast").classList.remove("show");
     $("pause").textContent="PAUSE";
     logo.classList.add("hidden");clearInput();
   }
   function completeRace(){
-    running=false;paused=false;screen++;
+    running=false;paused=false;screen++;notice="";hideShare();
     logo.classList.remove("hidden");clearInput();
     const lap=bestLap(race);
     if(!lap){
       pending=null;entry.hidden=true;highlight=-1;
-      setPanel("Time's up","The 15 minute run ended before the finish.","DRIVE AGAIN");
+      setPanel("Time's up","The 15 minute session ended before a lap was completed.","RACE AGAIN");
       startButton.focus({preventScroll:true});
       return;
     }
@@ -423,19 +554,21 @@ function start(renderer) {
     pending={board:board(),course:course.id,reverse,car:race.car,time,ticks:lap.ticks,tape:tapeUntil(race.tape,lap.end)};
     highlight=rank;
     entry.hidden=false;
-    $("entry-label").textContent=rank===0?"Your fastest yet! Nickname for the list":"Your nickname for the list";
-    setPanel(time<=best?"New record!":"Finish",`Stage time ${clock(time)}.${news}`,"DRIVE AGAIN");
+    $("entry-label").textContent=rank===0?"Your fastest yet! Nickname for the Top list":"Your nickname for the Top list";
+    const laps=race.laps.length>1?" · "+race.laps.map(clock).join(" · "):"";
+    setPanel(time<=best?"New record!":"Session complete",`Best lap ${clock(time)} (lap ${lap.lap} of ${race.laps.length})${laps}.${news}`,"RACE AGAIN");
     logo.classList.remove("hidden");
     clearInput();
     startButton.focus({preventScroll:true});
   }
   restart.addEventListener("click",startRace);
+  $("end").addEventListener("click",()=>{if(endRace(race))completeRace();});
   function togglePause(){
     if(!running||watching)return;
     paused=!paused;logo.classList.toggle("hidden",!paused);
     $("countdown").classList.remove("show");
     if(paused){
-      setPanel("Paused","Resume from here or start the stage again.","RESUME",true);
+      setPanel("Race paused",race.laps.length?"Resume, or end now and keep your best lap.":"Resume from here or restart from the grid.","RESUME RACE",true);
       startButton.focus({preventScroll:true});
     }
     clearInput();
@@ -462,7 +595,7 @@ function start(renderer) {
     const {state,body}=drive;
     if(now-lastMap>=100){
       $("map-car").setAttribute("transform",
-        `translate(${state.x.toFixed(2)} ${(-state.z).toFixed(2)}) rotate(${(state.theta*180/Math.PI).toFixed(1)}) scale(${mapScale})`);
+        `translate(${state.x.toFixed(2)} ${(-state.z).toFixed(2)}) rotate(${(state.theta*180/Math.PI).toFixed(1)}) scale(1.15)`);
       lastMap=now;
     }
     if(now-lastHud<90)return;
@@ -477,11 +610,11 @@ function start(renderer) {
     readNotes(race.lastS);
     $("time").textContent=clock(race.finished?race.laps.at(-1):race.lapTicks*DT);
     $("best").textContent=clock(best);
-    $("left-km").textContent=(Math.max(0,Math.min(surface.finish-surface.start,surface.finish-race.lastS))/1000).toFixed(1)+" KM";
+    $("lap").textContent=`${Math.min(race.laps.length+(race.finished?0:1),RACE_LAPS)}/${RACE_LAPS}`;
     $("toast").classList.toggle("show",running&&!paused&&now<lapNoticeUntil);
     $("speed").textContent=String(Math.round(state.speed*3.6*SPEED_SCALE));
     const onRoad=state.material==="road"||state.bank>0;
-    $("surface").textContent=state.wade>0?"WATER":onRoad?state.ground.toUpperCase():state.material.toUpperCase();
+    $("surface").textContent=state.wade>0?"WATER":onRoad?state.ground.toUpperCase():state.material==="grass"&&built.theme.bank?"DEEP SNOW":state.material.toUpperCase();
     $("surface").classList.toggle("offroad",!onRoad||state.wade>0);
     const flying=body.airborne && body.tyreGap>.08;
     $("flight").hidden=!flying||paused||!running;
@@ -505,8 +638,13 @@ function start(renderer) {
       saveBest(store,best,board());
     }
     traceLap();
-    if(race.finished&&race.laps.length)renderer.celebrate();
-    if(race.finished)completeRace();
+    if(race.laps.length!==lastLap)renderer.celebrate();
+    if(race.finished){completeRace();return;}
+    if(race.laps.length!==lastLap){
+      lastLap=race.laps.length;
+      $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
+      lapNoticeUntil=now+2400;
+    }
   }
 
   const around={cheer:0,rain:false,heli:null,car:car.id};
@@ -525,7 +663,7 @@ function start(renderer) {
         renderer.advance(drive.state,drive.body,DT);
         if(race.laps.length!==lastLap){
           lastLap=race.laps.length;
-          $("toast").textContent=`Finish · ${clock(race.laps.at(-1))}`;
+          $("toast").textContent=`Lap ${lastLap} · ${clock(race.laps.at(-1))}`;
           lapNoticeUntil=now+2400;
         }
       }
@@ -553,13 +691,15 @@ function start(renderer) {
     renderer.setGhost(running&&!watching&&countdown<=0?ghost.pose(race.lapTicks):null);
     const menu=!running&&!logo.classList.contains("hidden");
     document.documentElement.classList.toggle("menu",menu);
+    if(bannerJob){renderer.render(drive.state,drive.body,"chase");finishBanner();}
     renderer.render(drive.state,drive.body,menu?"hero":"chase");
     hud(now,ms);
     requestAnimationFrame(tick);
   }
   markCourse();showMedals();drawMap();$("board-wrap").classList.add("on-menu");showMenu();
-  callGhost();
+  callGhost();openLink();
   requestAnimationFrame(()=>{meter.load.ready=performance.now();showMeter();});
+  sendWaiting().then(sent=>refreshBoard(sent>0));
   requestAnimationFrame(tick);
 
   if(qa)window.roadlabQA={
@@ -568,7 +708,7 @@ function start(renderer) {
       running=false;paused=false;countdown=0;
       logo.classList.add("hidden");clearInput();lastHud=lastMap=-Infinity;},
     hold(){manualSimulation=true;},
-    openWay,meter,
+    openCourse:(id,way)=>openCourse(trackById(id),way),
     step(count,controls={}){
       for(let i=0;i<count;i++){
         const input=typeof controls==="function"?controls(surface,drive.state):controls;

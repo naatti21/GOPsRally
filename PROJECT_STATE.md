@@ -49,7 +49,7 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 
 ## Next
 
-0.9 on Teemu's phone, Salmonsnake Tail, 5.1 min (2026-12-28): 90 FPS, p95 11.1 ms, 0.0 % slow frames at full sharpness 2.50, opened in 2.4 s. He found width and camber fine but some jumps dangerous (2026-12-28): jumps lowered from up to 1.8 s to at most about 0.8 s in the air, and a ramp at the road's edge at 613 m of Gravel Ridge, made by a sudden change of camber, is gone (`TWIST` in `widths.mjs`). Still open: his word on the new jumps. No merge before he says so. Then the shared list for 0.9.
+0.9 on Teemu's phone, Salmonsnake Tail, 5.1 min (2026-12-28): 90 FPS, p95 11.1 ms, 0.0 % slow frames at full sharpness 2.50, opened in 2.4 s. Frost Lake, 8.0 min, same day: 90 FPS, p95 11.1 ms, 0.1 % slow, sharpness 2.50, opened in 1.2 s. He found width and camber fine but some jumps dangerous (2026-12-28): jumps lowered from up to 1.8 s to at most about 0.8 s in the air, and a ramp at the road's edge at 613 m of Gravel Ridge, made by a sudden change of camber, is gone (`TWIST` in `widths.mjs`). Still open: his word on the new jumps. No merge before he says so. Then the shared list for 0.9.
 
 Teemu ran every `v08/` course at 90 FPS on his phone before the life and night update and asked to spend that headroom on looks, aiming at 60 FPS (2026-12-24). To check on his phone: frame rate by day and night, the look of night stages, whether the notes and the ghost help or distract, sound by ear.
 

@@ -22,9 +22,9 @@
 - Kallistus vaikuttaa pitoon (`CAMBER`, `drive.mjs`): sisäänpäin kallistuva mutka auttaa, ulospäin kallistuva vie pitoa. Ajomalli, alusta, pinnat ja autojen luvut ovat 0.8:n.
 - Valikon alareunan mittari näyttää ruutuajat, ja COPY kopioi rivin.
 
-## Ennen julkaisua
+## Yhteinen lista puuttuu vielä
 
-Yhteinen lista vaatii, että palvelin ajaa 0.9:n ajot `v09/`:n koodilla. Sen jälkeen `OPEN` (`community.mjs`) päälle. Mitalirajat ovat 0.8:n.
+Ajat jäävät toistaiseksi omalle laitteelle. Yhteinen lista vaatii, että palvelin ajaa 0.9:n ajot `v09/`:n koodilla. Sen jälkeen `OPEN` (`community.mjs`) päälle. Mitalirajat ovat 0.8:n.
 
 ## Tarkistukset
 

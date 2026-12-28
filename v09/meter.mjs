@@ -8,7 +8,8 @@ export function createMeter(){
     const data=Array.from(frames.subarray(0,Math.min(count,ROOM))).sort((a,b)=>a-b),n=data.length;
     if(n<120)return null;
     const at=share=>data[Math.min(n-1,Math.floor(n*share))];
-    return {frames:n,fps:n*1000/run,p50:at(.5),p95:at(.95),late:data.filter(ms=>ms>20).length/n,seconds:run/1000,minutes:driven/60000,quality};
+    // A long run keeps its latest frames only, so their own time counts, not the run's.
+    return {frames:n,fps:n*1000/data.reduce((sum,ms)=>sum+ms,0),p50:at(.5),p95:at(.95),late:data.filter(ms=>ms>20).length/n,seconds:run/1000,minutes:driven/60000,quality};
   }
   return {load,report,
     // A new run starts its own row; the minutes driven go on.

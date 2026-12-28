@@ -269,9 +269,10 @@ function jetty(){
   m.paint(WOOD).box(2,.33,3.9,1.1,.08,.3).box(2,.33,5,1.1,.08,.3);
   return m;
 }
+export const ARCH_LEG=12.6;
 function arch(){
   // Spans the whole road: only the legs stand near the driving line's edge.
-  const m=createMesh(),w=12.6;
+  const m=createMesh(),w=ARCH_LEG;
   for(const s of [-1,1]){
     m.paint([.10,.15,.27],"paint").box(s*w,3.6,0,1.1,7.2,1.1);
     m.paint([1,.36,.05],"paint").box(s*w,1.0,0,1.3,2.0,1.3);

@@ -10,6 +10,8 @@ import {createRace,stepRace,bestLap,tapeUntil} from "../race.mjs";
 import {createGhost,lapFromReplay} from "../ghost.mjs";
 import {writeNotes,notesAhead} from "../notes.mjs";
 import {TARGETS,medalFor} from "../medals.mjs";
+import {ARCH_LEG} from "../props.mjs";
+import {createMeter} from "../meter.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
 const courses=new Map();
@@ -111,4 +113,20 @@ test("medals follow the lap time",()=>{
     assert(bronze>silver&&silver>gold);
     assert.deepEqual([null,bronze+.01,bronze,silver,gold].map(t=>medalFor(id,t)),[0,0,1,2,3]);
   }
+});
+
+test("the arch's drawn legs are the ones a car hits, on every course",()=>{
+  for(const {id} of TRACKS)for(const reverse of [false,true]){
+    const {lists,surface}=course(id,reverse),[arch]=lists.arch;
+    for(const side of [-1,1]){
+      const x=arch.x+Math.cos(arch.angle)*side*ARCH_LEG*arch.scale,z=arch.z-Math.sin(arch.angle)*side*ARCH_LEG*arch.scale;
+      assert(Math.min(...surface.solids.list.map(o=>Math.hypot(o.x-x,o.z-z)))<.4,`${id} ${reverse} leg ${side}`);
+    }
+  }
+});
+
+test("the frame meter reads the same speed however long the run is",()=>{
+  const meter=createMeter();
+  for(let i=0;i<81000;i++)meter.add(1000/90,1);
+  assert(Math.abs(meter.report().fps-90)<.1);
 });

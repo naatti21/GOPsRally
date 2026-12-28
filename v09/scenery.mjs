@@ -5,6 +5,7 @@ import {createRandom,noise} from "./noise.mjs";
 import {createMesh} from "./mesh.mjs";
 import {place} from "./widths.mjs";
 import {buildBridges} from "./bridges.mjs";
+import {ARCH_LEG} from "./props.mjs";
 
 // What stops the car: [radius, height] of upright cylinders, scaled with the
 // prop. Long things are a row of them: [radius, height, half length].
@@ -68,9 +69,11 @@ export function dressCourse(surface,land){
     const p=beside(18+ds,lat);solid(type,p.x,p.z,r,{angle:p.theta+turn});
   }
   {
-    const p=ahead(surface.finish+40,0),y=land.base(p.x,p.z);
-    add("arch",p.x,p.z,{angle:p.theta,y});
-    for(const side of [-1,1]){const leg=ahead(surface.finish+40,side*12.6);firm.push({x:leg.x,z:leg.z,r:.75,top:y+7,foot:y-3});}
+    // The arch grows with the road, so its legs stand where a car really hits them.
+    const [from,to]=[-1,1].map(side=>ahead(surface.finish+40,side*ARCH_LEG)),x=(from.x+to.x)/2,z=(from.z+to.z)/2;
+    const scale=Math.hypot(to.x-from.x,to.z-from.z)/(2*ARCH_LEG),y=land.base(x,z);
+    add("arch",x,z,{angle:from.theta,y,scale});
+    for(const leg of [from,to])firm.push({x:leg.x,z:leg.z,r:.75*scale,top:y+7*scale,foot:y-3});
   }
   // Rock faces are solid, and a guard rail stands at every drop.
   for(const [from,to,side,rise] of theme.cuts??[]){

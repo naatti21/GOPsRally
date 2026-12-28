@@ -2,7 +2,7 @@
 
 0.8:n neljä rataa, joiden leveys ja kallistus vaihtelevat. Linjat, korkeudet, pinnat ja autot ovat pohjana samat kuin 0.8:ssa, ja niiden kuvaus on tiedostossa [v08/README.md](../v08/README.md). Tässä ovat vain erot.
 
-0.9 on oma versionsa: omat tallennusavaimet (`gops.rally9.*`), oma uusintaversio (7 ja 8) eikä yhteistä listaa. `v08/`, sen listat ja palvelin ovat ennallaan.
+0.9 on oma versionsa: omat tallennusavaimet (`gops.rally9.*`), oma uusintaversio (9 ja 10) eikä yhteistä listaa. `v08/`, sen listat ja palvelin ovat ennallaan.
 
 | Rata | Leveys | Suurin kallistus | Ulospäin kallistuva mutka |
 |---|---|---|---|
@@ -17,6 +17,7 @@
 
 - `widths.mjs` antaa jokaiselle metrille leveyden erikseen vasemmalle ja oikealle, kallistuksen ja suoran keskiharjan. Perusleveydet ovat `tracks.mjs`:ssä (`base`), ja siltojen ja kalliogallerian kohdalla leveys on kiinteä (`hold`).
 - Mutkassa, sen tulossa ja lähdössä tie on vähintään noin 17 m, jotta kuljettaja valitsee linjansa itse. Sisäkaarre levenee eniten. Kapeat kohdat ovat suorilla. `tests/width.test.mjs` valvoo tätä.
+- Hypyt ovat matalampia kuin 0.8:ssa: ilmassa ollaan enintään noin 0,8 s (0.8:ssa 1,8 s), ja auto laskeutuu tielle myös reunalinjoilta. Tie kiertyy kallistuksesta toiseen loivasti (`TWIST`), koska jyrkkä kierto teki reunasta hyppyrin. Testi valvoo molempia.
 - Muu koodi laskee poikittaissijainnin yhä niin kuin tie olisi aina 19 m. `place()` muuttaa sen metreiksi, joten pinnat, kaiteet, penkat ja kyltit seuraavat reunaa.
 - Kallistus vaikuttaa pitoon (`CAMBER`, `drive.mjs`): sisäänpäin kallistuva mutka auttaa, ulospäin kallistuva vie pitoa. Ajomalli, alusta, pinnat ja autojen luvut ovat 0.8:n.
 - Valikon alareunan mittari näyttää ruutuajat, ja COPY kopioi rivin.

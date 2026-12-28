@@ -13,7 +13,7 @@ const {lap,centerline}=path;
 const climb=profile(lap,[[0,4],[210,4],[300,10],[400,19],[480,22],[600,35],[700,41],[800,43],[920,51],[1010,54],[1090,55],[1160,51],[1300,40],
   [1400,38],[1500,31],[1600,25],[1700,24],[1790,18],[1900,12],[2000,12],[2120,6],[2230,3.5],[2450,3.5],[2540,5],[2640,3.5],[2900,3.5]]);
 // One crest, on the fast stretch along the mountain, with room to land and brake either way.
-const jumps=[715];
+const jumps=[692];
 const lean=[[350,120,.07],[600,110,.09],[925,80,.09],[1245,80,-.09],[1590,80,.09],[1805,80,-.09],[2200,140,.08],[2890,70,.07]];
 export const salmon={
   lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps, rolling:true,
@@ -27,7 +27,7 @@ export const salmon={
   ],
   relief(s){
     let height=climb(s),bank=0;
-    for(const at of jumps)height+=2.1*gaussian(s,at,27)*bump(s,at,90);
+    for(const at of jumps)height+=1.6*gaussian(s,at,27)*bump(s,at,90);
     for(const [at,reach,tilt] of lean)bank+=tilt*bump(s,at,reach);
     return {height,bank};
   },

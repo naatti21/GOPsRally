@@ -28,7 +28,7 @@ export const rain={
   ],
   relief(s){
     let height=climb(s),bank=0;
-    for(const at of jumps)height+=2.5*gaussian(s,at,25)*bump(s,at,85);
+    for(const at of jumps)height+=1.8*gaussian(s,at,25)*bump(s,at,85);
     for(const [at,reach,tilt] of lean)bank+=tilt*bump(s,at,reach);
     return {height,bank};
   },

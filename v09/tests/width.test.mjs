@@ -77,3 +77,32 @@ test("a bend that leans in turns the car harder than one that leans out",()=>{
   assert(Math.abs(angles[0]-angles[2])>angles[1]*.05,angles.join());
   assert((angles[0]-angles[1])*(angles[1]-angles[2])>0,"flat is in between "+angles.join());
 });
+
+test("the road turns over slowly from one lean to the next: no ramp at its edge",()=>{
+  for(const {id} of TRACKS){
+    const track=courseTrack(id,false);
+    for(let s=0;s<track.lap;s++){
+      const twist=Math.abs(track.relief(s+4).bank-track.relief(s).bank)/4;
+      assert(twist<.0045,`${id} twists ${twist.toFixed(4)} at ${s}`);
+    }
+  }
+});
+
+test("jumps are short and land on the road, whichever line the car takes",()=>{
+  for(const [id,reverse] of every){
+    const surface=createSurface(courseTrack(id,reverse)),{track}=surface;
+    for(const jump of track.jumps)for(const lateral of [-6,0,6]){
+      const drive=createDrive(surface,{s:jump-75,speed:52,lateral}),{state,body}=drive;
+      for(let i=0;i<360&&!body.landings;i++){
+        // Keeps to its own line, as a player would.
+        const {s}=surface.sample(state.x,state.z,{},state.y),ahead=surface.sampleRoad(s+24);
+        const x=ahead.x+Math.cos(ahead.theta)*lateral-state.x,z=ahead.z-Math.sin(ahead.theta)*lateral-state.z;
+        const off=Math.atan2(x,z)-state.theta,turn=Math.atan2(Math.sin(off),Math.cos(off))-.16*state.yawRate;
+        stepDrive(surface,drive,{left:turn<-.028,right:turn>.028});
+      }
+      const at=surface.sample(state.x,state.z,{},state.y);
+      assert(body.maxAirTime<1,`${id} ${reverse} flies ${body.maxAirTime.toFixed(2)} s at ${jump}`);
+      assert(Math.abs(at.lateral)<ROAD_HALF,`${id} ${reverse} leaves the road at ${jump} from ${lateral}`);
+    }
+  }
+});

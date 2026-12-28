@@ -8,9 +8,9 @@ import {createRace,stepRace,recoverRace,bestLap,cleanName,RECOVER,RACE_LAPS,SESS
 
 // 1 was 0.5 to 0.7: one course, no surfaces. 2 was the
 // first 0.8 test. 3 has course, direction and solid scenery, driven with KETTU.
-// 4 names the car. 5 and 6 are the open stage of 0.9. 7 and 8 are the same as
+// 4 names the car. 5 to 8 were tests of 0.9. 9 and 10 are the same as
 // 3 and 4 on roads that change their width and lean.
-const VERSION=7, CAR_VERSION=8;
+const VERSION=9, CAR_VERSION=10;
 // The longest session a lap can count in; also caps the work a code can
 // cause (about two seconds of re-driving on a phone).
 export const MAX_TICKS=SESSION_TICKS;

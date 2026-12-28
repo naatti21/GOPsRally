@@ -20,8 +20,8 @@ export const circuit = {
   offsets:OFFSETS, centerline,
   relief(s) {
     const bankWeight=bump(s,bankCenter,120);
-    const crestHeight=5.8*gaussian(s,crest,35)*bump(s,crest,120);
-    const kicker=4.4*gaussian(s,crest2,27)*bump(s,crest2,95);
+    const crestHeight=3.3*gaussian(s,crest,35)*bump(s,crest,120);
+    const kicker=2.3*gaussian(s,crest2,27)*bump(s,crest2,95);
     const hill=8*gaussian(s,hillCenter,93)*bump(s,hillCenter,230);
     return {height:crestHeight+kicker+hill+2.5*bankWeight,bank:-.17*bankWeight};
   }

@@ -27,7 +27,7 @@ test("KETTU drives on the released numbers themselves",()=>{
   assert.equal(carById("nobody").id,"kettu");
   for(const key of Object.keys(STOCK))assert.equal(CARS[0][key],STOCK[key]);
   // This lap keeps the numbers of a released car from drifting unnoticed.
-  assert.equal(drive("kettu").run.bestTicks,10426);
+  assert.equal(drive("kettu").run.bestTicks,10424);
 });
 
 test("every car's replay names it and drives to the same time",async()=>{

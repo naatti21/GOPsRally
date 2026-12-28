@@ -95,7 +95,7 @@ test("crest is bidirectional at speed and real banking changes chassis attitude"
     const {body}=drive;
     assert.equal(body.takeoffs,1);
     assert.equal(body.landings,1);
-    assert(body.peakTyreGap>2);
+    assert(body.peakTyreGap>1);
     console.log("bidirectional crest",{direction,air:round(body.maxAirTime),gap:round(body.peakTyreGap)});
   }
   const drive=createDrive(surface,{s:circuit.bankCenter,speed:18});
@@ -124,7 +124,7 @@ test("no gates: finish camping and reversing never count, a short grass cut stil
   for(let i=0;i<20000&&!cut.laps.length;i++){
     const input=raceButtons(surface,cut.drive.state);
     const at=surface.sample(cut.drive.state.x,cut.drive.state.z);
-    if(Math.abs(at.s-surface.lap*.15)<10){input.left=false;input.right=true;}
+    if(Math.abs(at.s-surface.lap*.15)<16){input.left=false;input.right=true;}
     stepRace(surface,cut,input);
     if(cut.drive.state.material==="grass")grass++;
   }
@@ -167,7 +167,7 @@ test("arcade top 10 keeps the ten fastest with names, per board",()=>{
   assert.equal(boardRank(board,48),0);
   assert.equal(addToBoard(storage,A,"zz",80).rank,-1);
   assert.deepEqual(readBoard(storage,B),[]);
-  values.set("gops.rally9.top10.v2."+A+"","{bad");
+  values.set("gops.rally9.top10.v3."+A+"","{bad");
   assert.deepEqual(readBoard(storage,A),[]);
   const denied={getItem(){throw Error();},setItem(){throw Error();}};
   assert.deepEqual(readBoard(denied,A),[]);

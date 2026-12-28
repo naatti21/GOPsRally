@@ -5,7 +5,7 @@
 import {noise} from "./noise.mjs";
 import {profile} from "./spline.mjs";
 export const ROAD_HALF=9.5;
-const NARROWEST=7, WIDEST=13.5, STEP=2;
+const NARROWEST=7, WIDEST=13.5, STEP=2, TWIST=.0036;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 // Metres from the middle of the road for a step across it, on a side that wide.
@@ -64,11 +64,32 @@ export function shaped(track,{base,hold=[],lean=.12,crown=.022,adverse=[],seed=0
     banks[i]=bank;
     crowns[i]=deck?0:crown*(1-ease(Math.abs(bank)/.05));
   }
-  const tilt=soften(banks,5),arched=soften(crowns,5);
+  // A course's own banked bend counts where it leans the same way.
+  if(!track.rolling)for(let i=0;i<n;i++){
+    const own=track.relief(i*step).bank;
+    if(own*banks[i]>=0&&Math.abs(own)>Math.abs(banks[i]))banks[i]=own;
+  }
+  // From one lean to the next the road turns over slowly: a quick twist makes
+  // its rising edge a ramp that throws the car.
+  const tilt=soften(untwist(soften(banks,5)),4),arched=soften(crowns,5);
+  function untwist(table){
+    const most=TWIST*step;
+    for(let round=0;round<200;round++){
+      let worst=0;
+      for(let i=0;i<n;i++){
+        const j=(i+1)%n,over=Math.abs(table[j]-table[i])-most;
+        if(over<=0)continue;
+        const move=Math.sign(table[j]-table[i])*over/2;
+        table[i]+=move;table[j]-=move;worst=Math.max(worst,over);
+      }
+      if(worst<most*.02)break;
+    }
+    return table;
+  }
   return {...track,lean,
     width:s=>({left:at(sides[0],s),right:at(sides[1],s)}),
     relief(s){
-      const old=track.relief(s),own=at(tilt,s),bank=Math.abs(old.bank)>Math.abs(own)&&!track.rolling?old.bank:own;
+      const old=track.relief(s),bank=at(tilt,s);
       // On flat land a leaning road stands on a bank of its own.
       const rise=track.rolling?0:Math.max(0,Math.abs(bank)-Math.abs(old.bank))*14;
       return {height:old.height+rise,bank,crown:at(arched,s)};

@@ -49,7 +49,7 @@ No checkpoints (grass penalises enough); Contact physics feels great; arcade Top
 
 ## Next
 
-Teemu tries 0.9 on his phone: does the width feel natural, is there room for an own line, is the camber felt. No merge before he says so. Then the shared list for 0.9.
+0.9 on Teemu's phone, Salmonsnake Tail, 5.1 min (2026-12-28): 90 FPS, p95 11.1 ms, 0.0 % slow frames at full sharpness 2.50, opened in 2.4 s. Still open: does the width feel natural, is there room for an own line, is the camber felt. No merge before he says so. Then the shared list for 0.9.
 
 Teemu ran every `v08/` course at 90 FPS on his phone before the life and night update and asked to spend that headroom on looks, aiming at 60 FPS (2026-12-24). To check on his phone: frame rate by day and night, the look of night stages, whether the notes and the ghost help or distract, sound by ear.
 

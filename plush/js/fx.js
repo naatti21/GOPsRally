@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 const PI = Math.PI, MAX = 260;
+const ATTR = ['iA', 'iB', 'iC'];
 const cnv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 export const PUFF = 0, STAR = 1, THREAD = 2, DUST = 3;
 export const WORDS = ['POW!', 'BONK!', 'SPLAT!', 'SLAP!', 'CRUNCH!', 'BOING!', 'WHUMP!', 'CLONK!', 'DIZZY!', 'DODGED!', 'COIN!'];
@@ -44,7 +45,7 @@ export class Fx {
   update(dt, s, k, sel, warn = .3) {
     this.t += dt; const { a, b, c } = this; let n = 0;
     for (const p of this.p) { if (p.life <= 0) continue; p.life -= dt; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vz *= d; p.vy = p.vy * d - p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < .08 && p.y > -.4) { p.y = .08; p.vy *= -.3; } p.rot += p.spin * dt; const u = 1 - p.life / p.max, i = n * 4; a[i] = p.x; a[i + 1] = p.y; a[i + 2] = p.z; a[i + 3] = p.size * (1 + p.grow * u) * Math.min(1, u * 12 + .3); b[i] = p.rot; b[i + 1] = p.type; c[i] = p.r; c[i + 1] = p.g; c[i + 2] = p.b; c[i + 3] = Math.min(1, (1 - u) * 2.2); n++; }
-    this.geo.instanceCount = n; for (const k of ['iA', 'iB', 'iC']) { const t = this.geo.attributes[k]; t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; }
+    this.geo.instanceCount = n; for (const k of ATTR) { const t = this.geo.attributes[k]; t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; }
     for (const r of this.rings) if (r.t < 1) { r.t = Math.min(1, r.t + dt * 2.6); const e = 1 - (1 - r.t) ** 3; r.m.scale.setScalar(r.r * (.2 + e * .9)); r.m.material.uniforms.k.value = r.t; if (r.t >= 1) r.m.visible = false; }
     for (const w of this.words) if (w.t < 1) { w.t += dt * 1.5; const g = w.t < .12 ? w.t / .12 * 1.25 : w.t < .22 ? 1.25 - (w.t - .12) * 2.5 : 1; w.s.scale.set(2.3 * g * w.k, .86 * g * w.k, 1); w.s.material.rotation = w.rot; w.s.position.y += dt * .8; w.s.material.opacity = Math.min(1, (1 - w.t) * 4); if (w.t >= 1) w.s.visible = false; }
     for (const g of this.tags) if (g.t > 0) { g.t -= dt; const k = Math.min(1, (1 - g.t) * 9 + .4); g.s.scale.set(2.9 * k * this.size, .544 * k * this.size, 1); g.s.position.set(g.u.rx ?? g.u.x, (g.u.ry ?? g.u.y) + 2.05 * (.8 + g.u.r * .5), g.u.rz ?? g.u.z); g.s.material.opacity = Math.min(1, g.t * 5); if (g.t <= 0 || !g.u.alive) g.s.visible = false, g.t = 0; }

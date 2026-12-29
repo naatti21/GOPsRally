@@ -280,19 +280,20 @@ function show(i, dt, yaw, cheer) {
 }
 
 // ---------- each frame ----------
+const pz = {}, lerp = (a, b, k) => a + (b - a) * k; // one pose request, filled again for each toy
 function pose(dt, k) {
-  M.units.forEach((u, i) => {
-    const c = cast[i], L = (a, b) => a + (b - a) * k; u.rx = L(u.px ?? u.x, u.x); u.ry = L(u.py ?? u.y, u.y); u.rz = L(u.pz ?? u.z, u.z);
+  for (let i = 0; i < M.units.length; i++) {
+    const u = M.units[i], c = cast[i]; u.rx = lerp(u.px ?? u.x, u.x, k); u.ry = lerp(u.py ?? u.y, u.y, k); u.rz = lerp(u.pz ?? u.z, u.z, k);
     c.yaw += wrap(u.yaw - c.yaw) * (1 - Math.exp(-dt * 20)); const win = M.phase === 'over' && M.roundWinner === u.team && u.alive && u.ground && !u.act || M.phase === 'done' && u.alive && u.ground;
     const state = !u.alive ? 'out' : u.heldBy === 'claw' ? 'claw' : u.heldBy !== -1 ? M.units[u.heldBy].act?.id === 'carry' ? 'lifted' : 'held' : u.dizzy > 0 && u.down <= 0 && u.ground ? 'dizzy' : u.stuck > 0 ? 'stuck' : u.down > 0 ? 'tumble' : u.stun > .1 && !u.act ? 'stun' : !u.ground && !u.act && u.y > .15 ? 'air' : 'free';
     const a = u.act; let len = 0; if (a?.id === 'yank' && a.t > .2) len = Math.max(0, a.len - .4);
     const g = c.p.group; g.position.set(u.rx, u.ry, u.rz); g.rotation.y = c.yaw; g.visible = u.y > -5; g.rotation.x = 0;
     if (state === 'stuck') { g.position.x += (u.nx || 0) * .22; g.position.z += (u.nz || 0) * .22; g.scale.set(c.p.S.scale * 1.12, c.p.S.scale, c.p.S.scale * .55); } else { const s = c.p.S.scale; g.scale.x += (s - g.scale.x) * Math.min(1, dt * 12); g.scale.y = s; g.scale.z += (s - g.scale.z) * Math.min(1, dt * 12); }
-    c.a.update(dt, { speed: u.ground ? Math.hypot(u.vx, u.vz) : 0, vx: u.vx, vz: u.vz, vy: u.vy, yaw: c.yaw, state, act: a?.id, at: a ? Math.min(1, (a.t + k * DT) / a.dur) : 0, t: a ? a.t + k * DT : 0, hold: u.hold !== -1, got: a?.got != null, ground: u.ground, hp: u.hp / u.max, fury: u.fury, coin: u.coin, cheer: win, len, wig: u.wiggle, calm: M.phase === 'ready' && M.phaseT < 1.6 });
+    const m = pz; m.speed = u.ground ? Math.hypot(u.vx, u.vz) : 0; m.vx = u.vx; m.vz = u.vz; m.vy = u.vy; m.yaw = c.yaw; m.state = state; m.act = a?.id; m.at = a ? Math.min(1, (a.t + k * DT) / a.dur) : 0; m.t = a ? a.t + k * DT : 0; m.hold = u.hold !== -1; m.got = a?.got != null; m.ground = u.ground; m.hp = u.hp / u.max; m.fury = u.fury; m.coin = u.coin; m.cheer = win; m.len = len; m.wig = u.wiggle; m.calm = M.phase === 'ready' && M.phaseT < 1.6; c.a.update(dt, m);
     if (u.fury > 0 && Math.random() < dt * 14) fx.add(THREAD, u.rx + (Math.random() - .5), u.ry + .5 + Math.random(), u.rz + (Math.random() - .5), 0, 1.5, 0, .22, .5, [.5, .8, 1]);
     if (a && (a.id === 'spin' || a.id === 'slide' || a.id === 'dropkick') && Math.random() < dt * 30) fx.add(DUST, u.rx, u.ry + .25, u.rz, 0, .3, 0, .8, .4, WHITE, { grav: 0, grow: 1 });
     if (state === 'stun' && u.dizzy <= 0 && Math.random() < dt * 9) { const an = Math.random() * 6.3; fx.add(STAR, u.rx + Math.cos(an) * .5, u.ry + 1.75 * c.p.S.scale, u.rz + Math.sin(an) * .5, -Math.sin(an) * 2, .3, Math.cos(an) * 2, .24, .5, WARM[0], { grav: 0 }); }
-  });
+  }
 }
 const V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 function camera(dt) {
@@ -333,7 +334,7 @@ function advance(dt) {
     arena.update(dt, null, 0); floor.update(dt, null); fx.update(dt, null, 0, -1);
   }
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').className = ''; if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.remove('show');
-  camera(dt); for (const u of ['claw', 'aim', 'cable']) if (!M) arena[u].visible = false; else if (u !== 'aim') arena[u].visible = true; arena.chute.visible = !!M || !portrait; arena.balls.visible = !!M;
+  camera(dt); arena.claw.visible = arena.cable.visible = !!M; if (!M) arena.aim.visible = false; arena.chute.visible = !!M || !portrait; arena.balls.visible = !!M;
 }
 let broken = false, last = 0, fAcc = 0, fN = 0, bad = 0, good = 0, raised = 0;
 function frame(now) {

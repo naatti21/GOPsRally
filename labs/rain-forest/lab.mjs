@@ -1,5 +1,5 @@
 // The test page around the game: A is 0.9 as it is, B adds the forest reflections
-// and C also the finer trees, buildings and cars. A long measurement drives one bundled replay in a loop.
+// and C also the finer trees, cars, objects and helicopter. A long measurement drives one bundled replay in a loop.
 import {LAP_CODE} from "./lap.mjs";
 const $=id=>document.getElementById(id);
 const PHASES=[["A",30],["C",120],["A",30]], SETTLE=3;
@@ -15,7 +15,7 @@ export function summary(frames){
 export function createLab(renderer,{play,stop,isRain}){
   const fast=new URLSearchParams(location.search).get("labfast"), scale=fast?Number(fast):1;
   let test=null,lock=null;
-  const NAMES=["A","B","C"],TOLD=["0.9","heijastukset","heijastukset, autot ja puut"];
+  const NAMES=["A","B","C"],TOLD=["0.9","heijastukset","heijastukset ja tarkemmat autot, puut, objektit ja helikopteri"];
   function show(){
     NAMES.forEach((name,i)=>$("lab-"+name.toLowerCase()).setAttribute("aria-pressed",String(i===renderer.look)));
     $("lab-flip").textContent=NAMES[renderer.look];$("lab-flip").setAttribute("aria-label",`Grafiikka ${NAMES[renderer.look]}, ${TOLD[renderer.look]}. Vaihda.`);

@@ -5,6 +5,7 @@ import * as glsl from "./shaders.mjs";
 import {createRandom} from "./noise.mjs";
 import {createMesh,MAT} from "./mesh.mjs";
 import {STRIP} from "./forest.mjs";
+import {TAIL} from "./objects.mjs";
 const BARK=12, BOARDS=13;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -38,8 +39,8 @@ function sprays(verts,seed,count,long,wide,droop){
   }
   return out;
 }
-const TREES={spruceTall:[83,.66,.16,.55],spruceWide:[76,.64,.17,.55],pine:[65,.46,.16,.05],birchGold:[79,.40,.18,.45],birchGreen:[79,.40,.18,.45],
-  birchFrost:[76,.40,.18,.45],rowan:[76,.40,.18,.45],shrub:[29,.32,.13,.1],shrubRed:[29,.32,.13,.1],shrubFrost:[26,.32,.13,.1]};
+const TREES={spruceTall:[74,.66,.16,.55],spruceWide:[70,.64,.17,.55],pine:[58,.46,.16,.05],birchGold:[60,.44,.20,.45],birchGreen:[60,.44,.20,.45],
+  birchFrost:[60,.44,.20,.45],rowan:[60,.44,.20,.45]};
 const HOUSES=new Set(["cottage","villa","barn","shed","jetty","fence"]);
 // Parked cars and service vans: arches, shut lines, pillars, mirrors, hubs, bumpers.
 function parkedDetails(){
@@ -221,7 +222,32 @@ function once(text,from,to){
 const patch=(text,edits)=>edits.reduce((t,[from,to])=>once(t,from,to),text);
 export const fineVS=patch(glsl.objectVS,[
   ["flat out int vM;","flat out int vM; flat out float vSeed;"],
-  ["vLocal=aPos;","vLocal=aPos;vSeed=aTurn.w;"]
+  ["vLocal=aPos;","vLocal=aPos;vSeed=aTurn.w;"],
+  ["void main(){\n  int m=",`// The helicopter: 7 hull, 6 what turns on it. aTurn holds its lean forwards and to the right.
+vec3 lean(vec3 v){float c=cos(aTurn.z),s=sin(aTurn.z);v.yz=vec2(v.y*c-v.z*s,v.y*s+v.z*c);c=cos(aTurn.w);s=sin(aTurn.w);v.xy=vec2(v.x*c+v.y*s,v.y*c-v.x*s);return v;}
+void main(){
+  int m=`],
+  // Wings bend: the outer half follows the inner one. Beats come in bursts.
+  ["if(aTurn.z<.25){p.x=","if(aTurn.z>.75){beat*=.55+.45*smoothstep(-.7,.2,sin(uTime2*1.3+aTurn.w*2.));p.y+=max(0.,side-.42)*sin(uTime2*17.+aTurn.w-1.2)*.55;}if(aTurn.z<.25){p.x="],
+  // Legs lift as they swing forwards and the back rocks with the stride.
+  ["float low=max(0.,.55*aSpot.w-p.y);","float low=max(0.,.55*aSpot.w-p.y),stride=uTime2*15.+aTurn.w+(p.z>0.?2.4:0.)+(p.x>0.?.7:0.);p.y+=(low*max(0.,cos(stride))*.45+p.z*sin(uTime2*7.5+aTurn.w)*.10)*aTurn.z;"],
+  ["  } else if(uMotion==5){",`  } else if(uMotion>=6){
+    if(uMotion==6){
+      float a=uTime2*31.;bool top=aPos.y>2.98;vec2 hub=vec2(${TAIL[0].toFixed(2)},${TAIL[1].toFixed(2)})*aSpot.w;
+      if(top){float c=cos(a),s=sin(a);p.xz=vec2(p.x*c-p.z*s,p.x*s+p.z*c);}
+      else{float c=cos(a*2.3),s=sin(a*2.3);vec2 b=p.yz-hub;p.yz=hub+vec2(b.x*c-b.y*s,b.x*s+b.y*c);}
+    }
+    p.y-=2.*aSpot.w;p=lean(p);p.y+=2.*aSpot.w;
+  } else if(uMotion==5){`],
+  ["if(uCheer>.5)p.y+=max(0.,sin(uTime2*7.+aTurn.w*3.))*.22;",`if(uCheer>.5){
+    // Everyone jumps and waves in their own time.
+    float own=fract(aTurn.w*7.31),t=uTime2*(5.6+2.2*own)+aTurn.w*3.;
+    p.y+=max(0.,sin(t))*(.06+.20*own);if(aPos.y>1.42&&abs(aPos.x)>.26)p.x+=sin(t*.5+aTurn.w)*.55*(aPos.y-1.42);
+  }
+  if(uCrowd>.5){p.x+=p.y*sin(uTime2*1.1+aTurn.w*5.)*.030;p.z+=p.y*sin(uTime2*.83+aTurn.w*3.)*.022;}`],
+  ["vec3 n=vec3(aNormal.x*aTurn.x+aNormal.z*aTurn.y,aNormal.y,-aNormal.x*aTurn.y+aNormal.z*aTurn.x);","vec3 bent=uMotion>=6?lean(aNormal.xyz):aNormal.xyz,n=vec3(bent.x*aTurn.x+bent.z*aTurn.y,bent.y,-bent.x*aTurn.y+bent.z*aTurn.x);"],
+  ["  vC=c;","  if(uCrowd>.5&&m==0)c*=.62+.70*fract(aTurn.w*3.7);\n  vC=c;"],
+  ["max(uOpen,smoothstep(1.5","max(uMotion>=6?1.:uOpen,smoothstep(1.5"]
 ]);
 export const fineFS=patch(glsl.objectFS,[
   ["void main(){\n  vec3 n=normalize(vN)",`flat in float vSeed; uniform sampler2D uForest; uniform vec4 uCarRoad; uniform float uLapLength; uniform vec3 uForestLight;
@@ -236,6 +262,14 @@ vec3 around(vec3 r,vec3 sky){
 }
 void main(){
   vec3 n=normalize(vN)`],
+  ["  // Fresh snow settles",`  if(vM==19){
+    // The swept disc: blades smeared by their speed, thicker near the hub.
+    bool top=vLocal.y>2.98;vec2 q=top?vLocal.xz:vLocal.yz-vec2(${TAIL[0].toFixed(2)},${TAIL[1].toFixed(2)});float r=length(q)/(top?5.3:.82),a=atan(q.y,q.x);
+    float smear=pow(.5+.5*cos(a*(top?4.:2.)),top?5.:2.)*(top?1.3-.6*r:.7),edge=1.-smoothstep(.95,1.,r);
+    vec3 dark=mix(vec3(.05,.055,.065),vec3(.75,.62,.30),top?smoothstep(.90,.93,r)*.8:0.);
+    frag=vec4(finish(dark*(SUN*.3+ambient(vec3(0,1,0))),vAway),edge*(.05+.42*smear));return;
+  }
+  // Fresh snow settles`],
   ["  float sun=vShade;",`  float fine=1.-smoothstep(70.,150.,vAway), grain=.5;
   if(uCar<.5&&vM==5){
     // Leaves: clumps with dark gaps between them, then single leaves.
@@ -264,6 +298,28 @@ void main(){
     float board=texture(uNoise,vec2(floor(u)*.137+.05,vLocal.y*.05)).r;
     albedo*=(.80+.42*board)*mix(1.,1.-.5*smoothstep(1.-.10-e*2.,1.-.02,gap),1.-smoothstep(.25,.7,e));
     albedo*=.86+.28*texture(uNoise,vec2(along*.55,vLocal.y*.07)).g;
+  }else if(vM==14){
+    // Stone: layers, pits, dark cracks and lichen on the upper faces.
+    vec3 w=vW*.24;vec4 a=texture(uNoise,w.xz+w.y*.35),b=texture(uNoise,vec2(w.x+w.z,w.y*2.1)),e=texture(uNoise,vec2(w.z-w.x,w.y+w.x*.4)*2.6);
+    float crack=1.-smoothstep(.0,.035,abs(b.r-.5+.12*(e.g-.5)));
+    albedo*=mix(1.,(.62+.52*e.b+.34*b.g)*(1.-.55*crack),fine);
+    albedo=mix(albedo,vec3(.20,.24,.09)*(.6+.8*e.g),fine*smoothstep(.35,.85,n.y)*smoothstep(.50,.66,a.r)*.75);
+    n=normalize(n+(vec3(a.r,b.g,e.r)-.5)*.75*fine);
+  }else if(vM==15){
+    // Sawn or round wood: grain along the longest way, knots and grey weather.
+    vec2 q=vec2(vLocal.x*.10+vLocal.z*.12,vLocal.y*1.3+vLocal.z*.7);vec4 a=texture(uNoise,q),b=texture(uNoise,vec2(vLocal.y*.12+vSeed,(vLocal.x+vLocal.z)*1.1));
+    float line=abs(n.y)>.6?a.g:mix(a.g,b.g,.6);
+    albedo*=mix(1.,.55+.90*line,fine);albedo=mix(albedo,vec3(dot(albedo,vec3(.33)))*1.1,.35*a.a*fine);
+  }else if(vM==16){
+    // Straw: short bright stalks over darker hollows.
+    vec4 a=texture(uNoise,vec2(vLocal.x*.35,atan(vLocal.y-.82,vLocal.z)*.9)),b=texture(uNoise,vec2(vLocal.x*1.6+vLocal.y,vLocal.z*1.9-vLocal.y*1.4));
+    albedo*=mix(1.,.50+.55*a.g+.50*b.b,fine);n=normalize(n+vec3(b.r-.5,b.g-.5,a.r-.5)*.8*fine);
+  }else if(vM==17){
+    // Laid stone: courses with staggered joints, each block its own shade.
+    float along=abs(n.x)>.6?vLocal.z:vLocal.x,row=floor(vLocal.y/.34);vec2 q=vec2(along/.62+.5*mod(row,2.),vLocal.y/.34),f=abs(fract(q)-.5)*2.,e2=fwidth(q)+.02;
+    float joint=max(smoothstep(1.-.10-e2.x*2.,1.-.02,f.x),smoothstep(1.-.16-e2.y*2.,1.-.03,f.y))*step(abs(n.y),.5),seen=1.-smoothstep(.25,.7,max(e2.x,e2.y));
+    vec4 a=texture(uNoise,vec2(floor(q.x)*.173+row*.311,.5)),b=texture(uNoise,vec2(along+vLocal.y*.4,vLocal.y)*.41);
+    albedo*=(1.-.42*joint*seen)*(1.+(.55*(a.r-.5)+.40*(b.b-.5))*fine);
   }else if(vM==0&&uCar<.5){
     vec4 g=texture(uNoise,vec2(vW.x+vW.y*.5,vW.z-vW.y*.6)*.23);
     albedo*=mix(1.,.66+.38*g.b+.30*g.r,fine);

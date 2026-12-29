@@ -5,7 +5,7 @@ import {openStage,bytes} from "./harness.mjs";
 const [folder,out,from,count,width=390,height=844,scale=1,look=2]=process.argv.slice(2);
 await mkdir(out,{recursive:true});
 const {page,errors,close}=await openStage(folder,{width:+width,height:+height,scale:+scale});
-await page.evaluate(s=>stage.to(s),+from);
+await page.evaluate(s=>{stage.renderer.setLook(2);stage.to(s);},+from); // C alone keeps its helicopter flying
 for(let i=0;i<+count;i++){
   const pair=await page.evaluate(look=>{stage.step(4);return [stage.url(0,"image/jpeg",.93),stage.url(look,"image/jpeg",.93)];},+look);
   const n=String(i).padStart(4,"0");

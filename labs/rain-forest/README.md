@@ -4,7 +4,7 @@ Grafiikkakokeilu 0.9:n päälle. Ei julkaistu: odottaa Teemun pelitestiä ja mit
 
 - **A** on 0.9:n oma maan varjostin sellaisenaan (testi vertaa kuvaa pikselilleen).
 - **B** lisää märkään asfalttiin ja lätäköihin tienvarren metsän heijastuksen. Sora, muta ja muut radat piirtyvät kuten 0.9:ssä.
-- **C** lisää B:hen tarkemmat autot, puut, talot ja parkkiautot (`fine.mjs`). Toimii kaikilla radoilla.
+- **C** lisää B:hen tarkemmat autot, puut, talot ja parkkiautot (`fine.mjs`) sekä muut objektit: kivet, yleisön, eläimet, linnut, teltat, kyltit ja kaluston (`objects.mjs`) ja uuden helikopterin (`flight.mjs`). Toimii kaikilla radoilla.
 
 ## Miten se toimii
 
@@ -13,6 +13,8 @@ Grafiikkakokeilu 0.9:n päälle. Ei julkaistu: odottaa Teemun pelitestiä ja mit
 Kaksi tietoista poikkeamaa todellisuudesta: heijastusta venytetään katsojaa kohti, koska pystynäytön korkea kamera näkisi muuten lähes pelkkää taivasta, ja vesi pitää osan taivaan valosta, jotta lätäkkö ei huku tummaan asfalttiin.
 
 C:n muodot ja tekstuurit tehdään koodilla pelin omasta kohinasta. Lähimpien ruutujen puut saavat lehvästötupsut kevyen latvan päälle, kauempana sama pinta piirtyy 0.9:n malliin. Autoissa on saumat, kuviorenkaat, pultit, roiskeet ja sadepisarat, ja maali ja lasit heijastavat samaa metsänauhaa. Valikon matalassa kamerassa tien heijastus on vaimeampi. Mitään näistä simulaatio ei lue.
+
+Helikopterin linja lasketaan radan avautuessa: tie pehmennetään niin loivaksi, että helikopteri pystyy lentämään sen, ja nopeus seuraa autoa viiveellä. Kallistukset tulevat linjan todellisesta kiihtyvyydestä. A ja B näyttävät 0.9:n helikopterin.
 
 `build.mjs` kokoaa testisivun: `v09/` sellaisenaan ja päälle listatut muutokset (`EDITS`), joiden on osuttava 0.9:n koodiin tasan kerran. `v09/` ei muutu. Testisivun ajat tallentuvat omilla avaimilla.
 

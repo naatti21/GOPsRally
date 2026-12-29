@@ -57,7 +57,7 @@ export function resetRound(s) {
   for (let i = LOOSE; i < BALLS; i++) s.balls.push({ id: i, r: .42, x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, hot: 0, by: -1, hue: i % 5, live: false, ttl: 0 });
   s.claw = { mode: 'idle', t: 0, wait: 0, x: 0, y: CLAW_TOP, z: -2, tx: 0, tz: 0, held: -1, team: -1 };
   s.coin = { mode: 'wait', t: 0, wait: 6, x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, by: -1, last: -1 };
-  s.clawIn = { x: 0, z: 0, drop: false };
+  s.clawIn = { x: 0, z: 0, drop: false }; s.aiIn = { x: 0, z: 0, drop: false };
   s.tilt = { mode: 'idle', t: 0, wait: 34, dx: 0, dz: 0, k: 0 };
 }
 
@@ -390,26 +390,26 @@ function stepFluff(s) {
   }
 }
 
+const go = (c, m) => { c.mode = m; c.t = 0; };
+const toward = (c, x, z, sp) => { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), k = Math.min(1, sp * DT / (d || 1)); c.x += dx * k; c.z += dz * k; return d; };
 function stepClaw(s) {
   const c = s.claw, dt = DT, late = s.time > OVERTIME; c.t += dt;
-  const go = m => { c.mode = m; c.t = 0; };
-  const toward = (x, z, sp) => { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), k = Math.min(1, sp * dt / (d || 1)); c.x += dx * k; c.z += dz * k; return d; };
   if (c.mode === 'play') {
     // a coin buys this: the team steers and picks the moment
     let I = s.clawIn; if (!(c.team === 0 && s.control >= 0)) I = aiClaw(s, c);
     c.vx = (c.vx ?? 0) + (I.x * 9.5 - (c.vx ?? 0)) * Math.min(1, dt * 7); c.vz = (c.vz ?? 0) + (I.z * 9.5 - (c.vz ?? 0)) * Math.min(1, dt * 7);
     c.x = clamp(c.x + c.vx * dt, -11.3, 11.3); c.z = clamp(c.z + c.vz * dt, -7.6, 5.2);
     c.y += (4.1 - c.y) * Math.min(1, dt * 4);
-    if (I.drop && c.t > .5 || c.t > PLAY) { I.drop = false; go('lock'); c.t = .5; emit(s, 'clawLock', { x: c.x, z: c.z }); }
-    if (s.phase !== 'fight') { c.team = -1; go('rest'); }
+    if (I.drop && c.t > .5 || c.t > PLAY) { I.drop = false; go(c, 'lock'); c.t = .5; emit(s, 'clawLock', { x: c.x, z: c.z }); }
+    if (s.phase !== 'fight') { c.team = -1; go(c, 'rest'); }
   } else if (c.mode === 'idle') {
     c.wait -= dt;
-    if (late && c.wait <= 0 && s.phase === 'fight') { const L = s.units.filter(u => u.alive); c.prey = L[Math.floor(s.rand() * L.length)].id; go('seek'); emit(s, 'clawStart', { u: c.prey }); }
+    if (late && c.wait <= 0 && s.phase === 'fight') { const L = s.units.filter(u => u.alive); c.prey = L[Math.floor(s.rand() * L.length)].id; go(c, 'seek'); emit(s, 'clawStart', { u: c.prey }); }
   } else if (c.mode === 'seek') {
     const p = s.units[c.prey]; if (p.alive && p.heldBy === -1) { c.tx = clamp(p.x, -11.3, 11.3); c.tz = clamp(p.z, -7.6, 5.2); }
-    toward(c.tx, c.tz, 6.5);
-    if (c.t > (late ? 1.6 : 2.4)) { go('lock'); emit(s, 'clawLock', { x: c.x, z: c.z }); }
-  } else if (c.mode === 'lock') { if (c.t > (late ? .55 : .8)) { go('drop'); emit(s, 'clawDrop', {}); } }
+    toward(c, c.tx, c.tz, 6.5);
+    if (c.t > (late ? 1.6 : 2.4)) { go(c, 'lock'); emit(s, 'clawLock', { x: c.x, z: c.z }); }
+  } else if (c.mode === 'lock') { if (c.t > (late ? .55 : .8)) { go(c, 'drop'); emit(s, 'clawDrop', {}); } }
   else if (c.mode === 'drop') {
     c.y = Math.max(1.35, Math.min(c.y, CLAW_TOP - 34 * c.t * c.t));
     if (c.y <= 1.35) {
@@ -418,23 +418,23 @@ function stepClaw(s) {
       emit(s, 'clawHit', { x: c.x, z: c.z, u: best ? best.id : -1 });
       for (const u of s.units) if (u !== best && u.alive && u.team !== c.team) { const d = Math.hypot(u.x - c.x, u.z - c.z); if (d < 1.7) hurt(s, null, u, { dmg: 6, kb: 6, up: 3.5, stun: .3, dx: u.x - c.x, dz: u.z - c.z }); }
       if (best) { endAct(s, best); best.heldBy = 'claw'; best.wiggle = 0; best.stun = 0; best.dizzy = 0; if (best.coin) dropCoin(s, best); if (best.hold !== -1) release(s, best); best.down = 0; best.brace = 0; best.thrown = null; c.held = best.id; s.stats.clawed++; }
-      go('grab');
+      go(c, 'grab');
     }
-  } else if (c.mode === 'grab') { if (c.t > .35) go('lift'); }
-  else if (c.mode === 'lift') { c.y = Math.min(CLAW_TOP - 1.3, 1.35 + c.t * 3.6); if (c.y >= CLAW_TOP - 1.3) go(c.held === -1 ? 'rest' : 'carry'); }
-  else if (c.mode === 'carry') { if (toward(CHUTE.x, CHUTE.z, 6.2) < .1) go('open'); }
-  else if (c.mode === 'open') { if (c.t > .3 && c.held !== -1) dropPrey(s, false); if (c.t > .8) go('rest'); }
-  else if (c.mode === 'rest') { c.y = Math.min(CLAW_TOP, c.y + 3 * dt); if (c.t > .8) { c.wait = late ? 2.5 : 1; c.team = -1; c.vx = c.vz = 0; go('idle'); } }
+  } else if (c.mode === 'grab') { if (c.t > .35) go(c, 'lift'); }
+  else if (c.mode === 'lift') { c.y = Math.min(CLAW_TOP - 1.3, 1.35 + c.t * 3.6); if (c.y >= CLAW_TOP - 1.3) go(c, c.held === -1 ? 'rest' : 'carry'); }
+  else if (c.mode === 'carry') { if (toward(c, CHUTE.x, CHUTE.z, 6.2) < .1) go(c, 'open'); }
+  else if (c.mode === 'open') { if (c.t > .3 && c.held !== -1) dropPrey(s, false); if (c.t > .8) go(c, 'rest'); }
+  else if (c.mode === 'rest') { c.y = Math.min(CLAW_TOP, c.y + 3 * dt); if (c.t > .8) { c.wait = late ? 2.5 : 1; c.team = -1; c.vx = c.vz = 0; go(c, 'idle'); } }
   if (c.held !== -1) {
     const u = s.units[c.held];
     u.x = c.x; u.z = c.z; u.y = c.y - 1.35; u.vx = u.vz = u.vy = 0; u.ground = false;
     u.wiggle += dt * .05 * u.mass;
-    if (u.alive && u.wiggle >= 1) { s.stats.escapes++; dropPrey(s, true); emit(s, 'slip', { u: u.id }); go('rest'); }
+    if (u.alive && u.wiggle >= 1) { s.stats.escapes++; dropPrey(s, true); emit(s, 'slip', { u: u.id }); go(c, 'rest'); }
   }
 }
 export const PLAY = 7;
 function aiClaw(s, c) {
-  const I = { x: 0, z: 0, drop: false }, k = s.skill[c.team]; let best = null, bs = 1e9;
+  const I = s.aiIn, k = s.skill[c.team]; I.x = I.z = 0; I.drop = false; let best = null, bs = 1e9;
   for (const u of s.units) if (u.alive && u.team !== c.team && u.heldBy === -1) { const w = Math.hypot(u.x - c.x, u.z - c.z) - (u.dizzy > 0 ? 6 : 0) + Math.hypot(u.vx, u.vz) * .5 + (u.id === c.prey ? -1.5 : 0); if (w < bs) { bs = w; best = u; } }
   if (!best) return I; c.prey = best.id;
   const lead = .62 * k, dx = best.x + best.vx * lead - c.x, dz = best.z + best.vz * lead - c.z, d = Math.hypot(dx, dz), sp = Math.min(1, d / 1.6) * (.6 + .4 * k);

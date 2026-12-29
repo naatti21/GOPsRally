@@ -87,10 +87,10 @@ function begin() {
 const near = (x, z, r) => { const u = M.units[sel]; return Math.hypot(u.x - x, u.z - z) < r; };
 const SPOT = { x: -1.5, z: 1 }, MOUTH = { x: CHUTE.x, z: CHUTE.z - 2 };
 const STEPS = [
-  { t: 'Move', d: () => touch ? 'Drag anywhere on the left side. Walk to where the arrow points.' : 'Use W A S D. Walk to where the arrow points.', goal: () => SPOT, ok: () => near(-1.5, 1, 1.6) },
+  { t: 'Move', d: () => touch ? 'Put your thumb on the ring and drag. Walk to where the arrow points.' : 'Use W A S D. Walk to where the arrow points.', goal: () => SPOT, ok: () => near(-1.5, 1, 1.6) },
   { t: 'Hit', d: n => `Walk up to ${n} and hold ${touch ? 'the red button' : 'J'}.`, start: L => { L.d0 = M.units[sel].done.dmg; }, goal: L => L.toy, ok: L => M.units[sel].done.dmg - L.d0 > 14 },
   { t: 'Aim a skill', d: () => touch ? 'Hold an orange button, drag to aim, let go. A quick tap aims for you.' : 'K and L. On the buttons you can drag to aim.', start: () => { const u = M.units[sel]; u.cdA = u.cdB = 0; }, goal: L => L.toy, ok: L => L.used },
-  { t: 'Lift', d: n => `Hits make a toy dizzy. ${n} sees stars: stand close and press Lift.`, start: L => { L.toy.firm = 0; L.dizzy = true; }, goal: L => L.toy, ok: () => M.units[sel].act?.id === 'carry' && M.units[sel].hold !== -1 },
+  { t: 'Lift', d: n => `Hits make a toy dizzy. ${n} sees stars: stand close and press Lift, or keep holding.`, start: L => { L.toy.firm = 0; L.dizzy = true; }, goal: L => L.toy, ok: () => M.units[sel].act?.id === 'carry' && M.units[sel].hold !== -1 },
   { t: 'Throw', d: () => 'Walk towards the prize chute. When the dots turn gold, press Throw.', goal: L => M.units[sel].hold !== -1 ? MOUTH : L.toy, ok: L => L.toy.fallen, end: L => { L.dizzy = false; L.toy = M.units[4]; Object.assign(L.toy, { x: 3, z: -3 }); } },
   { t: 'Take the coin', d: () => 'A coin drops into the machine now and then. Walk over it.', start: () => { Object.assign(M.coin, { mode: 'floor', t: 1, x: 0, z: 1.5, y: 7, vx: 0, vy: 0, vz: 0, last: -1, by: -1 }); }, goal: () => M.coin, ok: () => M.units[sel].coin },
   { t: 'Pay the machine', d: () => 'Carry it along the yellow arrows to the coin slot.', goal: () => ARENA.slot, ok: () => M.claw.mode === 'play' },
@@ -182,7 +182,8 @@ addEventListener('keydown', e => {
   if (KEY[e.code] || /^(Key[WASD]|Arrow)/.test(e.code)) { e.preventDefault(); keys.add(e.code); if (KEY[e.code] && !e.repeat) hit(KEY[e.code]); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); held.atk = 0; });
-function hit(k) { if (M && mode === 'fight' && !paused) { if (M.claw.mode === 'play' && M.claw.team === 0) { if (k === 'atk' && M.claw.t > .5) M.clawIn.drop = true; return; } press(M.units[sel], k); if (k === 'a' || k === 'b') { const u = M.units[sel]; if ((k === 'a' ? u.cdA : u.cdB) > .25) snd.play('clack'); } } }
+function hit(k) { if (M && mode === 'fight' && !paused) { if (M.claw.mode === 'play' && M.claw.team === 0) { if (k === 'atk' && M.claw.t > .5) M.clawIn.drop = true; return; } const u = M.units[sel]; press(u, k); if (k !== 'atk') u.buf[k] = .5; // a press during another move still counts
+    if (k === 'a' || k === 'b') { if ((k === 'a' ? u.cdA : u.cdB) > .5) snd.play('clack'); else if (able(u) && ACTS[u.def[k]].can?.(M, u) === false) hint(u.def[k] === 'restuff' ? 'Nobody needs stuffing' : 'No enemy close enough', 1.4); } } }
 for (const [id, k] of [['bAtk', 'atk'], ['bDodge', 'dodge']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); hit(k); if (k === 'atk') held.atk = M.claw.mode === 'play' && M.claw.team === 0 ? 0 : 1; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { b.classList.remove('down'); if (k === 'atk') held.atk = 0; }; }
 // skills: tap to use with automatic aim; drag to aim yourself, let go to use, drag back to the middle to cancel
 const drag = { key: null, id: null, x: 0, y: 0, on: false, t: 0 };
@@ -200,11 +201,17 @@ function preview() {
   const v = aim(M, u, 9); return show1(drag.key, v ? Math.atan2(v.x - u.x, v.z - u.z) : u.yaw, v ? Math.min(5, dist(u, v)) : 3);
 }
 const pad = $('pad'), nub = $('nub');
-pad.onpointerdown = e => { if (stick.id !== null) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); nub.style.cssText = `left:${e.clientX}px;top:${e.clientY}px`; nub.classList.add('on'); };
-pad.onpointermove = e => { if (e.pointerId !== stick.id) return; const R = 46; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y); if (d > R * 1.5) { stick.ox += x * (1 - R * 1.5 / d); stick.oy += y * (1 - R * 1.5 / d); nub.style.left = stick.ox + 'px'; nub.style.top = stick.oy + 'px'; } const k = Math.min(1, R / (d || 1)); x *= k; y *= k; stick.x = x / R; stick.y = y / R; nub.firstElementChild.style.transform = `translate(${x}px,${y}px)`; };
-pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = e => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; nub.classList.remove('on'); nub.firstElementChild.style.transform = ''; };
+// the stick: a drag anywhere that is not a button. The newest finger wins, so a lost finger can never lock it.
+const letGo = () => { stick.id = null; stick.x = stick.y = 0; nub.classList.remove('on'); nub.style.cssText = ''; nub.firstElementChild.style.transform = ''; };
+pad.onpointerdown = e => { e.preventDefault(); if (stick.id !== null && stick.live > performance.now() - 250) return; try { pad.setPointerCapture(e.pointerId); } catch { /* already gone */ } Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, live: performance.now() }); nub.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;bottom:auto`; nub.classList.add('on'); };
+addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; stick.live = performance.now(); const R = 46; let x = e.clientX - stick.ox, y = e.clientY - stick.oy; const d = Math.hypot(x, y); if (d > R * 1.5) { stick.ox += x * (1 - R * 1.5 / d); stick.oy += y * (1 - R * 1.5 / d); nub.style.left = stick.ox + 'px'; nub.style.top = stick.oy + 'px'; } const k = Math.min(1, R / (d || 1)); x *= k; y *= k; stick.x = x / R; stick.y = y / R; nub.firstElementChild.style.transform = `translate(${x}px,${y}px)`; });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === stick.id) letGo(); });
+addEventListener('blur', letGo);
+// claim the touch at once, so that neither the browser nor an app around it turns the drag into a swipe
+for (const el of [pad, ...document.querySelectorAll('.act')]) el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (mode === 'fight') e.preventDefault(); }, { passive: false }); document.addEventListener('contextmenu', e => { if (mode === 'fight') e.preventDefault(); });
 const gp = {}; function gamepad() { const g = navigator.getGamepads?.().find?.(p => p); if (!g) return null; const b = i => g.buttons[i]?.pressed; for (const [i, k] of [[0, 'dodge'], [2, 'atk'], [3, 'a'], [1, 'b']]) { if (b(i) && !gp[i]) hit(k); gp[i] = b(i); } if (b(5) && !gp[5]) for (let i = 1; i < 3; i++) if (M.units[(sel + i) % 3].alive) { control((sel + i) % 3); break; } gp[5] = b(5); held.pad = b(2); const [x, y] = g.axes; return Math.hypot(x, y) > .2 ? [x, y] : null; }
+let lifting = 0;
 function steer() {
   const u = M.units[sel], mine = M.claw.mode === 'play' && M.claw.team === 0; if (!u.alive && !mine) return; let x = stick.x, y = stick.y; const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
   x += k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); y += k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp'); const g = gamepad(); if (g) { x += g[0]; y += g[1]; }
@@ -212,7 +219,7 @@ function steer() {
   if (mine) { const c = M.clawIn; c.x = portrait ? -y : x; c.z = portrait ? x : y; if (lesson) u.mx = u.mz = 0; return; }
   if (u.buf.a <= 0 && u.buf.b <= 0) u.aimYaw = null;
   if (portrait) { u.mx = -y; u.mz = x; } else { u.mx = x; u.mz = y; }
-  if ((held.atk || held.pad || keys.has('KeyJ')) && able(u) && !u.coin && mainAction(M, u) === 'hit') press(u, 'atk');
+  if ((held.atk || held.pad || keys.has('KeyJ')) && able(u) && !u.coin) { const w = mainAction(M, u); if (w === 'hit') { lifting = 0; press(u, 'atk'); } else if (w === 'lift' && ++lifting > 14) { lifting = 0; press(u, 'atk'); } }
 }
 
 // ---------- what a hit looks and sounds like ----------
@@ -325,14 +332,15 @@ function advance(dt) {
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').className = ''; if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.remove('show');
   camera(dt); for (const u of ['claw', 'aim', 'cable']) if (!M) arena[u].visible = false; else if (u !== 'aim') arena[u].visible = true; arena.chute.visible = !!M || !portrait; arena.balls.visible = !!M;
 }
-let last = 0, fAcc = 0, fN = 0, bad = 0, good = 0, raised = 0;
+let broken = false, last = 0, fAcc = 0, fN = 0, bad = 0, good = 0, raised = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
   advance(dt); renderer.render(scene, cam);
   // pick a pile thickness and resolution the device can hold at 60
-  if (raw < 250) { fAcc += raw; fN++; } if (fN >= 60) { const ms = fAcc / fN; $('fps').textContent = `${Math.round(1000 / ms)} fps, sharpness ${renderer.getPixelRatio().toFixed(1)}`; if (!Q.has('q') && !paused) { if (ms > 18.6) { bad++; good = 0; } else if (ms < 12.5) { good++; bad = 0; } else bad = good = 0; if (bad >= 2 && level > 0) { setLevel(level - 1); bad = 0; raised = 2; } if (good >= 5 && level < 4 && raised < 2) { setLevel(level + 1); good = 0; raised++; } } fAcc = fN = 0; }
+  if (raw < 250 && !broken) { fAcc += raw; fN++; } if (fN >= 60) { const ms = fAcc / fN; $('fps').textContent = `0.2.1, ${Math.round(1000 / ms)} fps, sharpness ${renderer.getPixelRatio().toFixed(1)}`; if (!Q.has('q') && !paused) { if (ms > 18.6) { bad++; good = 0; } else if (ms < 12.5) { good++; bad = 0; } else bad = good = 0; if (bad >= 2 && level > 0) { setLevel(level - 1); bad = 0; raised = 2; } if (good >= 5 && level < 4 && raised < 2) { setLevel(level + 1); good = 0; raised++; } } fAcc = fN = 0; }
 }
 
+addEventListener('error', e => { if (e.message) { $('fps').textContent = `0.2.1 error: ${e.message}`; broken = true; } });
 async function boot() {
   const bar = v => { $('loadBar').style.transform = `scaleX(${v})`; };
   await Promise.race([Promise.all([document.fonts.load('40px Chango'), document.fonts.load('800 16px "Baloo 2"')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {});

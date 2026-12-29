@@ -24,7 +24,7 @@ Pehmolelujen 3v3-areenapeli puhelimelle ja selaimelle. Valitse kolme lelua, ohja
 
 Päänappi vaihtuu tilanteen mukaan: Hit, Lift, Throw, Pass tai Drop. Kykynapin napautus tähtää itse; pidä ja vedä, niin alue näkyy lattiassa ja kyky lähtee, kun päästät irti. Takaisin keskelle vetäminen peruu. Vihollisen isot liikkeet näkyvät punaisina alueina ja nimellä ennen osumaa. Lattianuoli näyttää kolikolle ja aukolle.
 
-Puhelin: vedä vasemmalta puolelta, napit oikealla, muotokuva vaihtaa lelua. Näppäimistö: WASD tai nuolet, J päänappi, K ja L kyvyt, välilyönti kierähdys, 1–3 tai Tab vaihtaa, Esc tauko. Peliohjain toimii myös (testaamatta oikealla ohjaimella). Ensimmäinen ottelu alkaa ohitettavalla harjoituksella; se löytyy myös alkuvalikosta.
+Puhelin: vedä renkaasta tai mistä tahansa nappien ulkopuolelta, napit oikealla, muotokuva vaihtaa lelua. Näppäimistö: WASD tai nuolet, J päänappi, K ja L kyvyt, välilyönti kierähdys, 1–3 tai Tab vaihtaa, Esc tauko. Peliohjain toimii myös (testaamatta oikealla ohjaimella). Ensimmäinen ottelu alkaa ohitettavalla harjoituksella; se löytyy myös alkuvalikosta.
 
 ## Tiedostot
 

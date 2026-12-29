@@ -1,0 +1,11 @@
+.lab{display:grid;gap:6px;margin:8px 0}
+.lab-pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lab button{min-height:44px;border:1px solid #ffffff33;border-radius:6px;background:#1d2a47;color:#fff8e4;font-size:13px;font-weight:800;cursor:pointer}
+.lab button[aria-pressed=true]{background:#ffb84d;color:#141b2b}
+.lab #lab-result{padding:10px;border-radius:6px;background:#141d33;color:#fff8e4;font-size:13px}
+.lab pre{margin:8px 0;white-space:pre-wrap;font:11px/1.5 ui-monospace,monospace}
+.lab #lab-copy{width:100%}
+.lab-flip{position:fixed;left:16px;top:calc(env(safe-area-inset-top) + 232px);width:44px;height:44px;border:1px solid #ffffff55;border-radius:10px;background:#141d33d0;color:#ffce85;font-size:18px;font-weight:900;cursor:pointer;z-index:5}
+html.menu .lab-flip,html.lab-test .lab-flip{display:none}
+.lab-live{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));padding:8px 12px;border-radius:8px;background:#141d33e6;color:#fff8e4;font-size:13px;font-weight:700;white-space:nowrap;z-index:5}
+.lab-live[hidden]{display:none}

@@ -67,8 +67,11 @@ export class Animator {
     if (m.state === 'stun') { this.damp = 14; set({ hz: sin(t * 8) * .38, hx: .2 + cos(t * 8) * .2, bz: sin(t * 8 + .6) * .14, alx: .1, arx: .1, alz: .15, arz: -.15, flx: 0, frx: 0, brow: .5, eyes: .55 }); }
     if (m.state === 'stuck') { this.stiff = 600; this.damp = 40; set({ alx: 0, arx: 0, alz: 1.9, arz: -1.9, llz: .7, lrz: -.7, flx: 0, frx: 0, brow: .6 }); }
     if (m.state === 'held') { set({ alx: -.5 + sin(t * 24) * .5, arx: -.5 + cos(t * 24) * .5, alz: 1.2, arz: -1.2, llx: sin(t * 21) * .7, lrx: -sin(t * 21) * .7, brow: .6, hz: sin(t * 13) * .15, flx: 0, frx: 0 }); }
+    if (m.state === 'dizzy') { this.damp = 15; set({ hz: sin(t * 5) * .5, hx: .15 + cos(t * 5) * .28, bz: sin(t * 5 + .7) * .22, bx: cos(t * 5 + .7) * .14, px: sin(t * 5) * .06, alx: .15, arx: .15, alz: .3 + sin(t * 5) * .2, arz: -.3 + sin(t * 5) * .2, flx: 0, frx: 0, llx: sin(t * 5) * .2, lrx: -sin(t * 5) * .2, brow: .6, eyes: .45 }); }
+    if (m.state === 'lifted') { this.stiff = 420; this.damp = 30; set({ rx: -1.5, piv: 1, py: -.35, alx: -.3 + sin(t * 20) * .5, arx: -.3 - sin(t * 20) * .5, alz: 1.6, arz: -1.6, llx: sin(t * 18) * .6, lrx: -sin(t * 18) * .6, hx: .3, brow: .6, flx: 0, frx: 0 }); }
     if (m.state === 'claw') { set({ alx: sin(t * 20) * .8, arx: -sin(t * 20) * .8, alz: 2, arz: -2, llx: sin(t * 17) * .8, lrx: -sin(t * 17) * .8, brow: .6, hy: sin(t * 6) * .5, flx: 0, frx: 0, rz: sin(t * 9) * .12 + (m.wig || 0) * sin(t * 34) * .3 }); }
     if (m.state === 'out') { this.stiff = 90; this.damp = 13; set({ rx: -1.5, piv: 1, py: -.44, alx: 0, arx: 0, alz: 1.35, arz: -1.35, flx: 0, frx: 0, llz: .4, lrz: -.4, hz: .3, hx: 0, brow: 0, eyes: .001 }); return; }
+    if (m.coin && !m.act) set({ alx: -2.85, arx: -2.85, alz: .25, arz: -.25, flx: -.1, frx: -.1, ...(oct ? { alx: 0, arx: 0, alz: 2.2, arz: -2.2, flz: .5, frz: -.5 } : {}) });
     if (m.act) this.act(m, T, set, dt);
   }
   act(m, T, set, dt) {
@@ -90,6 +93,8 @@ export class Animator {
         else if (st === 'fish') set({ arx: -2.9 * up - .9 * dn, by: .5 * up - .8 * dn, bx: -.2 * up + .4 * dn, frx: -.2, arz: -.2, py: .2 * up });
         else set({ alx: -2.9 * up - 1.05 * dn, arx: -2.9 * up - 1.05 * dn, flx: -.3 * up, frx: -.3 * up, bx: -.35 * up + .6 * dn, hx: -.2 * up + .1 * dn, py: .22 * up, gl: .6 * dn, gr: .6 * dn, pz: .2 * dn });
         break; }
+      case 'carry': m.hold ? set({ alx: -2.95, arx: -2.95, alz: .18, arz: -.18, flx: -.1, frx: -.1, hx: -.12, bx: -.08, brow: -.5, rz: sin(s * 11) * .04, ...(oct ? { alx: 0, arx: 0, alz: 2.2, arz: -2.2, flz: .5, frz: -.5 } : {}) }) : s < .2 ? set({ bx: .7, alx: -1.2, arx: -1.2, py: -.1 }) : set({ alx: -1.1, arx: -1.1, bx: .55, flx: 0, frx: 0, pz: .15 }); break;
+      case 'lob': set({ arx: key(q, 0, -2.6, .4, -1, 1, -.6), by: key(q, 0, -.4, .4, .5, 1, 0), bx: .25 }); break;
       case 'dodge': { const r = key(q, 0, 0, 1, PI * 2); this.stiff = 1500; this.damp = 75; set({ rx: r, piv: 1, py: -.12, tuck: sin(q * PI) * .5, llx: -1.2, lrx: -1.2, alx: -1.2, arx: -1.2 }); break; }
       case 'hug': m.hold ? set({ alx: -1.45, arx: -1.45, aly: -.55, ary: .55, alz: 0, arz: 0, flx: -.3, frx: -.3, bx: -.12 - .12 * sin(s * 21), hx: .15, brow: -.6, rz: sin(s * 9) * .08 })
         : q < .3 ? set({ alx: -1.5, arx: -1.5, alz: .9, arz: -.9, flx: 0, frx: 0, bx: .25 }) : set({ alx: -2.2, arx: -2.2, bx: .5, flx: 0, frx: 0, brow: 0 }); break;

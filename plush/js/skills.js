@@ -1,6 +1,6 @@
 // What every move does. dur = length in seconds; move = share of walking speed kept;
 // armor = cannot be interrupted; pass = no body collisions; glide = no floor friction; lock = keeps facing.
-import { DT, ARENA, G, aim, face, faceStick, fx, fz, hurt, heal, release, endAct, emit, dist, passed, batBalls, foes } from './sim.js';
+import { DT, ARENA, CHUTE, LOOSE, G, aim, face, faceStick, fx, fz, hurt, heal, release, endAct, emit, dist, passed, batBalls, foes } from './sim.js';
 
 const near = (s, u, reach, arc, f) => {
   for (const v of s.units) {
@@ -25,15 +25,17 @@ const carry = (s, u, h, gap = .8) => { const v = s.units[u.hold]; v.x = u.x + fx
 const grab = (s, u, v) => { if (v.brace > 0) { hurt(s, u, v, { dmg: 1, melee: true, dx: v.x - u.x, dz: v.z - u.z }); return false; } endAct(s, v); u.hold = v.id; v.heldBy = u.id; v.stun = 0; v.down = 0; v.thrown = null; emit(s, 'grab', { u: u.id, v: v.id }); return true; };
 // where to throw: over the chute fence if it is close, otherwise where the stick points
 const throwYaw = (s, u) => {
-  const cx = -u.x, cz = 4.8 - u.z, d = Math.hypot(cx, cz);
+  const cx = CHUTE.x - u.x, cz = CHUTE.z - u.z, d = Math.hypot(cx, cz);
   const stick = Math.hypot(u.mx, u.mz) > .3, want = stick ? Math.atan2(u.mx, u.mz) : u.yaw, chute = Math.atan2(cx, cz);
   let off = Math.abs(want - chute) % (2 * Math.PI); if (off > Math.PI) off = 2 * Math.PI - off;
-  return d < 6 && off < .6 ? { yaw: chute, d } : { yaw: want, d: 0 };
+  return d < 7 && off < .7 ? { yaw: chute, d } : { yaw: want, d: 0 };
 };
+// what the main button's throw would do right now, for the dotted path
+export const throwPlan = (s, u) => { const t = throwYaw(s, u); return { ...t, up: 8.2, sp: t.d ? Math.min(14, (t.d - 1) / (16.4 / G) + .5) : 14 }; };
 const toss = (s, u, sp, up, dmg) => {
   const v = release(s, u); if (!v) return;
   const t = throwYaw(s, u); u.yaw = t.yaw;
-  if (t.d) { const time = 2 * up / G; sp = Math.min(sp, Math.hypot(-v.x, 4.8 - v.z) / time + .5); }
+  if (t.d) { const time = 2 * up / G; sp = Math.min(sp, Math.hypot(CHUTE.x - v.x, CHUTE.z - v.z) / time + .5); }
   v.x = u.x + fx(u) * (u.r + v.r) * .8; v.z = u.z + fz(u) * (u.r + v.r) * .8; v.y = Math.max(v.y, .6);
   const dodge = v.invuln; v.invuln = 0;
   hurt(s, u, v, { dmg, dx: fx(u), dz: fz(u), kb: .1, heavy: true });
@@ -45,10 +47,21 @@ const toss = (s, u, sp, up, dmg) => {
 export const ACTS = {
   jab1: { dur: .3, paced: true, move: .25, lock: true, cancel: true, ...swing(.38, 1, 4, { kb: 2.2, stun: .16 }, 5.5) },
   jab2: { dur: .3, paced: true, move: .25, lock: true, cancel: true, ...swing(.38, 1, 4, { kb: 2.2, stun: .16 }, 5.5) },
-  heavy: { dur: .52, paced: true, move: .1, lock: true, ...swing(.45, 1.15, 8, { kb: 7.5, up: 2.4, stun: .35, heavy: true }, 7) },
+  heavy: { wind: .2, dur: .52, paced: true, move: .1, lock: true, ...swing(.45, 1.15, 8, { kb: 7.5, up: 2.4, stun: .35, heavy: true }, 7) },
+  // a dizzy toy goes up overhead; the main button throws it
+  carry: { dur: 3.4, move: .72,
+    start(s, u, a) { const v = s.units[a.v]; if (!grab(s, u, v)) { a.dur = .1; return; } v.dizzy = 3; s.stats.lifts++; emit(s, 'lift', { u: u.id, v: v.id }); },
+    tick(s, u, a) {
+      if (u.hold === -1) { if (!a.done) endAct(s, u); else if (a.t > a.done + .3) endAct(s, u); return; }
+      const v = s.units[u.hold], k = Math.min(1, a.t / .28), e = k * k * (3 - 2 * k), side = (1 - e) * (u.r + v.r) * .9;
+      v.x = u.x + fx(u) * side; v.z = u.z + fz(u) * side; v.y = e * 1.38 * (.7 + u.r * .55); v.yaw = u.yaw + Math.PI / 2; v.vx = v.vy = v.vz = 0;
+      if (a.t > .3 && u.buf.atk > 0) { u.buf.atk = 0; faceStick(u); v.dizzy = 0; v.firm = 2; a.done = a.t; a.dur = a.t + .4; toss(s, u, 14, 8.2, 6); }
+      else if (a.t > 3.3) { release(s, u); v.dizzy = 0; v.firm = 3; v.invuln = .5; v.vy = 3; }
+    }, end(s, u, a) { const v = s.units[a.v]; if (v.heldBy === -1 && !a.done) { v.dizzy = 0; v.firm = 2.5; } } },
+  lob: { dur: .35, move: .4, lock: true },
   dodge: { dur: .36, pass: true, glide: true, lock: true, start(s, u) { faceStick(u); u.invuln = .3; const k = u.def.speed * 2; u.vx = fx(u) * k; u.vz = fz(u) * k; }, end(s, u) { u.vx *= .45; u.vz *= .45; } },
 
-  hug: { dur: 2.1, move: .2, lock: true,
+  hug: { wind: .16, dur: 2.1, move: .2, lock: true,
     start(s, u) { const t = aim(s, u, 3.2); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (a.t < .4 && u.hold === -1 && !a.got) {
@@ -61,7 +74,7 @@ export const ACTS = {
       for (const k of [.25, .55, .85]) if (passed(a, a.t0 + k)) { hurt(s, u, v, { dmg: 5, dx: fx(u), dz: fz(u) }); emit(s, 'squeeze', { u: u.id, v: v.id }); if (u.act !== a) return; }
       if (u.hold !== -1 && passed(a, a.t0 + 1.2)) toss(s, u, 11.5, 8.2, 5);
     } },
-  flop: { dur: 1.3, armor: true, pass: true, glide: true, lock: true,
+  flop: { wind: .22, dur: 1.3, armor: true, pass: true, glide: true, lock: true,
     start(s, u, a) { const t = aim(s, u, 5.5); if (t) face(u, t); else faceStick(u); a.d = t ? Math.min(5, dist(u, t)) : 3; },
     tick(s, u, a) {
       if (a.t < .22) { u.vx *= .8; u.vz *= .8; }
@@ -72,7 +85,7 @@ export const ACTS = {
       }
     } },
 
-  dropkick: { dur: .95, pass: true, glide: true, lock: true, float: false,
+  dropkick: { wind: .16, dur: .95, pass: true, glide: true, lock: true, float: false,
     start(s, u) { const t = aim(s, u, 6.5); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (a.t < .16) { u.vx = -fx(u) * 1.5; u.vz = -fz(u) * 1.5; }
@@ -99,7 +112,7 @@ export const ACTS = {
       }
     } },
 
-  yank: { dur: .95, lock: true, move: .1,
+  yank: { wind: .2, dur: .95, lock: true, move: .1,
     start(s, u, a) { const t = aim(s, u, 6.6, 2); if (t) face(u, t); else faceStick(u); a.len = 0; },
     tick(s, u, a) {
       if (a.t < .2) return;
@@ -115,7 +128,7 @@ export const ACTS = {
       } else if (a.got != null) { const v = s.units[a.got]; a.len = Math.min(a.len, dist(u, v)); if (a.t > a.t0 + .3) a.len *= .8; }
       else a.len *= .82;
     } },
-  stampede: { dur: 1.45, armor: true, pass: true, glide: true, lock: true,
+  stampede: { wind: .32, dur: 1.45, armor: true, pass: true, glide: true, lock: true,
     start(s, u) { const t = aim(s, u, 8); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (a.t < .32) { u.vx *= .8; u.vz *= .8; return; }
@@ -133,7 +146,7 @@ export const ACTS = {
     } },
 
   shellup: { dur: 1.7, armor: true, lock: true, tick(s, u, a) { u.brace = a.t > .06 && a.t < 1.55 ? 1 : 0; } },
-  spin: { dur: 2.1, armor: true, pass: true, glide: true, lock: true,
+  spin: { wind: .3, dur: 2.1, armor: true, pass: true, glide: true, lock: true,
     start(s, u) { const t = aim(s, u, 9); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (a.t < .3) { u.vx *= .7; u.vz *= .7; return; }
@@ -143,7 +156,7 @@ export const ACTS = {
       near(s, u, u.r + .25, -2, (v, dx, dz) => { if (a.t - (a.hits.get(v.id) ?? -9) < .6) return; a.hits.set(v.id, a.t); if (hurt(s, u, v, { dmg: 10, kb: 7, up: 4.2, stun: .3, dx: dx + u.vx * .1, dz: dz + u.vz * .1, heavy: true })) { const l = Math.hypot(dx, dz) || 1, d = (u.vx * dx + u.vz * dz) / l; if (d > 0) { u.vx -= dx / l * d * 1.6; u.vz -= dz / l * d * 1.6; } } });
     } },
 
-  chomp: { dur: 1.7, move: .3, lock: true,
+  chomp: { wind: .15, dur: 1.7, move: .3, lock: true,
     start(s, u) { const t = aim(s, u, 3.4); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (!a.got) {
@@ -156,17 +169,17 @@ export const ACTS = {
       for (const k of [.15, .33, .51, .69]) if (passed(a, a.t0 + k)) { hurt(s, u, v, { dmg: 4, dx: fz(u) * sw, dz: -fx(u) * sw }); if (u.act !== a) return; }
       if (u.hold !== -1 && passed(a, a.t0 + .85)) toss(s, u, 9.5, 7.4, 4);
     } },
-  tail: { dur: .72, armor: true, move: .15, lock: true, tick(s, u, a) {
+  tail: { wind: .3, dur: .72, armor: true, move: .15, lock: true, tick(s, u, a) {
     if (!passed(a, .3)) return; emit(s, 'whoosh', { x: u.x, z: u.z, r: 2.5 });
     near(s, u, 2.3, -2, (v, dx, dz) => hurt(s, u, v, { dmg: 13, kb: 10, up: 4, stun: .4, dx, dz, melee: true, heavy: true }));
     for (const b of s.balls) { const d = dist(u, b); if (b.live && d < 2.7) { b.vx = (b.x - u.x) / d * 13; b.vz = (b.z - u.z) / d * 13; b.vy = 2; b.hot = 1; b.by = u.id; b.dmg = 5; } }
   } },
 
-  slapstorm: { dur: 1.35, move: .45, lock: true,
+  slapstorm: { wind: .15, dur: 1.35, move: .45, lock: true,
     start(s, u) { const t = aim(s, u, 3); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (a.t < .15) return; const n = Math.floor((a.t - .15) / .13); if (n === a.n || n > 8) return; a.n = n;
-      const t = aim(s, u, 2.4); if (t) face(u, t);
+      const t = aim(s, u, 2.4); if (t && !a.manual) face(u, t);
       emit(s, 'swing', { u: u.id, light: true });
       near(s, u, 1.85, .1, (v, dx, dz) => hurt(s, u, v, n === 8 ? { dmg: 6, kb: 8, up: 3.2, stun: .4, dx, dz, melee: true, heavy: true } : { dmg: 2.6, kb: 1, stun: .22, dx, dz, melee: true }));
     } },
@@ -174,7 +187,7 @@ export const ACTS = {
     start(s, u) { u.invuln = .35; u.fury = 6.5; if (u.ground) { u.vy = 5; u.ground = false; } },
     tick(s, u, a) { if (passed(a, .2)) { emit(s, 'flip', { u: u.id, x: u.x, y: u.y + .7, z: u.z }); near(s, u, 1.9, -2, (v, dx, dz) => hurt(s, u, v, { dmg: 6, kb: 8, up: 3.4, stun: .3, dx, dz, heavy: true })); } } },
 
-  fish: { dur: .75, move: .2, lock: true,
+  fish: { wind: .34, dur: .75, move: .2, lock: true,
     start(s, u) { const t = aim(s, u, 3.2); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (passed(a, .22)) { const t = aim(s, u, 3.2), k = t ? Math.min(9, Math.max(1, (dist(u, t) - u.r - t.r) * 7)) : 5; u.vx = fx(u) * k; u.vz = fz(u) * k; }
@@ -183,7 +196,7 @@ export const ACTS = {
       near(s, u, 1.9, .1, (v, dx, dz) => { if (hurt(s, u, v, { dmg: 13, kb: 6.5, up: 11, stun: .3, dx, dz, melee: true, heavy: true })) { v.thrown = { by: u.id, t: 0 }; emit(s, 'fishslap', { x: v.x, y: v.y + .8, z: v.z }); } });
       batBalls(s, u, 2.1, 17);
     } },
-  slide: { dur: 1.25, armor: true, pass: true, glide: true, lock: true,
+  slide: { wind: .16, dur: 1.25, armor: true, pass: true, glide: true, lock: true,
     start(s, u) { const t = aim(s, u, 8); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (a.t < .16) return;
@@ -192,13 +205,13 @@ export const ACTS = {
       near(s, u, u.r + .3, -.4, (v, dx, dz) => { if (a.hits.has(v.id)) return; if (hurt(s, u, v, { dmg: 10, kb: 6, up: 6.5, stun: .3, dx: dx + u.vx * .2, dz: dz + u.vz * .2, heavy: true })) a.hits.set(v.id, 1); });
     } },
 
-  pitch: { dur: .6, move: .2, lock: true,
+  pitch: { wind: .27, dur: .6, move: .2, lock: true,
     start(s, u) { const t = aim(s, u, 14, 3); if (t) face(u, t); else faceStick(u); },
     tick(s, u, a) {
       if (!passed(a, .27)) return;
-      const b = s.balls.find(b => !b.live) ?? s.balls[12 + Math.floor(s.rand() * 4)];
-      const t = aim(s, u, 14, 3), sp = 16;
-      if (t) { const lead = dist(u, t) / sp * .8; u.yaw = Math.atan2(t.x + t.vx * lead - u.x, t.z + t.vz * lead - u.z); }
+      const b = s.balls.find(b => !b.live) ?? s.balls[LOOSE + Math.floor(s.rand() * 6)];
+      const t = aim(s, u, 14, 3), sp = 17;
+      if (t && !a.manual) { const lead = dist(u, t) / sp * .8; u.yaw = Math.atan2(t.x + t.vx * lead - u.x, t.z + t.vz * lead - u.z); }
       Object.assign(b, { live: true, x: u.x + fx(u) * .9, y: .95, z: u.z + fz(u) * .9, vx: fx(u) * sp, vz: fz(u) * sp, vy: 0, hot: 1.2, by: u.id, dmg: 11.5, flat: true, ttl: 5 });
       emit(s, 'throw', { u: u.id });
     } },

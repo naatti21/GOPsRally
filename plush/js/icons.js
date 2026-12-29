@@ -1,0 +1,26 @@
+// Bold white pictograms for the buttons: one for each thing a toy can do.
+const P = {
+  hit: '<path class="f" d="M12 21c0-5 4-7 8-7h10c5 0 8 3 8 8v6c0 6-4 10-10 10h-6c-7 0-12-4-12-11z"/><path class="k" d="M20 15v9M27 15v9M34 17v7M13 27h11"/>',
+  lift: '<circle class="f" cx="24" cy="11" r="6"/><path d="M9 25l6-5M39 25l-6-5M24 42V25M16 32l8-8 8 8"/>',
+  throw: '<path d="M7 38C10 20 20 11 36 15"/><path d="M28 7l10 9-11 7"/><circle class="f" cx="9" cy="38" r="4"/>',
+  pass: '<circle class="f" cx="17" cy="24" r="12"/><path class="k" d="M17 17v14"/><path d="M34 15l8 9-8 9"/>',
+  drop: '<path d="M24 5v13M24 18c-9 0-13 6-12 13l5 8M24 18c9 0 13 6 12 13l-5 8M24 18v11"/>',
+  hug: '<circle class="f" cx="24" cy="24" r="6.5"/><path d="M38 9C46 24 38 39 25 39M10 9C2 24 10 39 23 39"/>',
+  flop: '<path d="M24 5v20M15 17l9 9 9-9"/><path d="M6 40h36M9 31l4 4M39 31l-4 4"/>',
+  dropkick: '<path class="f" d="M18 9h10v14l12 5c3 1 3 8 0 8H18z"/><path d="M5 14h7M3 23h9M5 32h7"/>',
+  headhop: '<path d="M5 30C7 12 19 12 21 28M21 28c2-15 12-15 14-3M29 19l6 7 7-6"/><circle class="f" cx="21" cy="37" r="4.5"/><circle class="f" cx="37" cy="37" r="4.5"/><circle class="f" cx="6" cy="37" r="4.5"/>',
+  yank: '<path d="M42 12H22c-12 0-15 6-15 12s4 9 9 9 8-4 6-8"/><path d="M36 27l-8 8 8 8M28 35h14"/>',
+  stampede: '<path d="M6 10l12 14L6 38M18 10l12 14-12 14M30 10l12 14-12 14"/>',
+  shellup: '<path class="f" d="M24 5l16 6v12c0 10-7 16-16 20C15 39 8 33 8 23V11z"/><path class="k" d="M24 13v21M15 20h18"/>',
+  spin: '<path d="M39 17A17 17 0 0 0 9 18M9 31a17 17 0 0 0 30-1"/><path d="M40 6v12H28M8 42V30h12"/><circle class="f" cx="24" cy="24" r="5.5"/>',
+  chomp: '<path class="f" d="M5 9h38v9l-6 7-6-7-7 7-7-7-6 7-6-7zM5 41h38v-5l-6-6-6 6-7-6-7 6-6-6-6 6z"/>',
+  tail: '<path d="M24 24c-4-2-4-9 2-10 9-1 13 8 10 16-4 10-18 12-26 4C3 26 6 11 16 6"/><path d="M8 14l8-9 5 10"/>',
+  slapstorm: '<path d="M9 14c7 5 7 15 0 20M20 9c10 8 10 22 0 30M32 5c13 11 13 27 0 38"/>',
+  flip: '<path d="M10 20C12 6 34 4 38 17M38 28C36 42 14 44 10 31"/><path d="M42 8l-3 11-11-3M6 40l3-11 11 3"/>',
+  fish: '<path class="f" d="M4 24c7-12 21-13 29-3l10-8v22l-10-8C25 37 11 36 4 24z"/><circle class="e" cx="13" cy="22" r="2.4"/>',
+  slide: '<path class="f" d="M12 30c2-10 14-15 28-10 4 2 4 9-1 10z"/><path d="M4 39h40M3 20h8M6 11h12"/>',
+  pitch: '<circle class="f" cx="33" cy="24" r="10"/><path d="M5 14h13M3 24h14M5 34h13"/>',
+  restuff: '<path class="f" d="M24 42C9 31 5 24 6 16c2-9 14-10 18-2 4-8 16-7 18 2 1 8-3 15-18 26z"/><path class="k" d="M24 18v14M17 25h14"/>',
+  roll: '<path d="M37 24a13 13 0 1 1-5-10.2M34 6v9h-9"/>',
+};
+export const icon = k => `<svg viewBox="0 0 48 48" aria-hidden="true" class="ico">${P[k]}</svg>`;

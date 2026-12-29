@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Beat the Stuffing</title>
-<meta name="claude:search" content="Beat the Stuffing is a 3D arena brawler for phone and desktop browsers. The player picks three plush toys, each with two physical skills such as hugging, drop kicking or fish slapping, and fights another trio inside a claw machine with a grabbing claw, a tilting floor and a prize chute.">
+<meta name="claude:search" content="Beat the Stuffing is a 3D arena brawler for phone and desktop browsers. The player picks three plush toys, each with two physical skills such as hugging, drop kicking or fish slapping, and fights another trio inside a claw machine with pinball bumpers, a prize chute, and a coin that lets a team drive the claw.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0f2a2e">
 <link rel="stylesheet" href="style.css">
@@ -14,11 +14,11 @@
 <section id="load"><h1>Beat the<br>Stuffing</h1><p id="loadMsg">Sewing the toys</p><div class="bar"><span id="loadBar"></span></div></section>
 
 <section id="title">
-  <div class="logo"><div id="faces"></div><h1>Beat the<br>Stuffing</h1><p>Three plush toys against three, locked in a claw machine.</p></div>
+  <div class="logo"><div id="faces"></div><h1>Beat the<br>Stuffing</h1><p>Three plush toys against three, locked in a claw machine. Win the coin and the claw is yours.</p></div>
   <div class="menu">
     <button id="cupBtn" class="big">Play the cup<small>Five teams, one machine</small></button>
     <button id="quickBtn" class="big alt">Quick fight<small>Random opponents</small></button>
-    <div class="row"><button class="sound plain">Sound on</button><button id="full" class="plain">Full screen</button></div>
+    <div class="row"><button id="learnBtn" class="plain">Practice</button><button class="sound plain">Sound on</button><button id="full" class="plain">Full screen</button></div>
   </div>
 </section>
 
@@ -31,14 +31,16 @@
 <section id="hud">
   <div id="pad"></div><div id="nub"><i></i></div>
   <div id="us"></div>
-  <div id="mid"><div id="pips"></div><b id="clock">75</b><button id="bPause" aria-label="Pause"><i></i><i></i></button></div>
+  <div id="mid"><div id="pips"></div><b id="clock">90</b><button id="bPause" aria-label="Pause"><i></i><i></i></button></div>
   <div id="them"></div>
+  <div id="goal"></div>
   <div id="acts">
-    <button id="bB" class="act"><img alt=""><em></em></button>
-    <button id="bA" class="act"><img alt=""><em></em></button>
-    <button id="bDodge" class="act" aria-label="Roll"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M37 24a13 13 0 1 1-5-10.2M34 6v9h-9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><em>Roll</em></button>
-    <button id="bAtk" class="act"><img alt=""><em></em></button>
+    <button id="bB" class="act"><span></span><em></em></button>
+    <button id="bA" class="act"><span></span><em></em></button>
+    <button id="bDodge" class="act" aria-label="Roll"><span></span><em>Roll</em></button>
+    <button id="bAtk" class="act"><span></span><em></em></button>
   </div>
+  <div id="lesson" hidden><b></b><p></p><button id="skip" class="plain">Skip practice</button></div>
   <div id="mash" hidden>Mash to wriggle free<span></span></div>
 </section>
 <div id="say" role="status"></div><div id="hint" role="status"></div><div id="fps"></div>

@@ -1,8 +1,8 @@
-// The test page around the game: A is the ground shader of 0.9 as it is, B adds
-// the forest reflections. A long measurement drives one bundled replay in a loop.
+// The test page around the game: A is 0.9 as it is, B adds the forest reflections
+// and C also the finer trees, buildings and cars. A long measurement drives one bundled replay in a loop.
 import {LAP_CODE} from "./lap.mjs";
 const $=id=>document.getElementById(id);
-const PHASES=[["A",60],["B",480],["A",60]], SETTLE=3;
+const PHASES=[["A",30],["C",120],["A",30]], SETTLE=3;
 const pick=(list,share)=>list[Math.min(list.length-1,Math.floor(list.length*share))];
 const fi=(n,digits=1)=>n.toFixed(digits).replace(".",",");
 
@@ -15,15 +15,14 @@ export function summary(frames){
 export function createLab(renderer,{play,stop,isRain}){
   const fast=new URLSearchParams(location.search).get("labfast"), scale=fast?Number(fast):1;
   let test=null,lock=null;
+  const NAMES=["A","B","C"],TOLD=["0.9","heijastukset","heijastukset, autot ja puut"];
   function show(){
-    const b=renderer.forest;
-    $("lab-a").setAttribute("aria-pressed",String(!b));$("lab-b").setAttribute("aria-pressed",String(b));
-    $("lab-flip").textContent=b?"B":"A";$("lab-flip").setAttribute("aria-label",`Grafiikka ${b?"B, metsäheijastus":"A, 0.9"}. Vaihda.`);
+    NAMES.forEach((name,i)=>$("lab-"+name.toLowerCase()).setAttribute("aria-pressed",String(i===renderer.look)));
+    $("lab-flip").textContent=NAMES[renderer.look];$("lab-flip").setAttribute("aria-label",`Grafiikka ${NAMES[renderer.look]}, ${TOLD[renderer.look]}. Vaihda.`);
   }
-  function choose(b){if(test)return;renderer.setForest(b);show();}
-  $("lab-a").addEventListener("click",()=>choose(false));
-  $("lab-b").addEventListener("click",()=>choose(true));
-  $("lab-flip").addEventListener("click",()=>choose(!renderer.forest));
+  function choose(n){if(test)return;renderer.setLook(n);show();}
+  NAMES.forEach((name,i)=>$("lab-"+name.toLowerCase()).addEventListener("click",()=>choose(i)));
+  $("lab-flip").addEventListener("click",()=>choose((renderer.look+1)%3));
   $("lab-lap").addEventListener("click",()=>{if(isRain())play(LAP_CODE);});
   async function awake(){try{lock=await navigator.wakeLock.request("screen");}catch{lock=null;}}
   $("lab-measure").addEventListener("click",async()=>{
@@ -38,7 +37,7 @@ export function createLab(renderer,{play,stop,isRain}){
     test.phase++;
     const phase=PHASES[test.phase];
     if(!phase){finish();return;}
-    renderer.setForest(phase[0]==="B");show();renderer.gpu.reset();
+    renderer.setLook(NAMES.indexOf(phase[0]));show();renderer.gpu.reset();
     test.left=phase[1]*scale*1000;test.settle=SETTLE*1000*Math.min(1,scale);
     test.row={name:phase[0],frames:[],minutes:[[]],driven:0,low:9,sharp:0,gpu:null};
   }
@@ -47,12 +46,12 @@ export function createLab(renderer,{play,stop,isRain}){
     $("lab-live").hidden=true;document.documentElement.classList.remove("lab-test");
   }
   function finish(){
-    const {rows,lost}=test,b=rows.find(row=>row.name==="B"),all=summary(b.frames),minutes=b.minutes.map(summary).filter(Boolean);
+    const {rows,lost}=test,c=rows.find(row=>row.name==="C"),all=summary(c.frames),minutes=c.minutes.map(summary).filter(Boolean);
     const line=row=>{const r=summary(row.frames);if(!r)return `${row.name}: ei kuvia`;return `${row.name} ${fi(row.driven/60000)} min: ${fi(r.fps,0)} FPS, p95 ${fi(r.p95)} ms, hitaita ${fi(r.slow*100)} %, terävyys ${fi(row.sharp/row.frames.length,2)} (alin ${fi(row.low,2)})${row.gpu?`, GPU ${fi(row.gpu)} ms`:""}`;};
     const good=Boolean(all)&&all.p95<=16.7&&all.fps>=59;
-    const text=["GOPs Rally Rainy Hollow A/B",...rows.map(line),`B minuutit p95: ${minutes.map(m=>fi(m.p95)).join(" / ")} ms`,
+    const text=["GOPs Rally Rainy Hollow A/B/C",...rows.map(line),`C minuutit p95: ${minutes.map(m=>fi(m.p95)).join(" / ")} ms`,
       `Näyttö ${innerWidth}×${innerHeight} @${fi(devicePixelRatio,2)}${lost?`, keskeytyksiä ${lost}`:""}`].join("\n");
-    $("lab-verdict").textContent=good?"B täyttää tavoitteen: 60 FPS ja p95 enintään 16,7 ms.":"B ei täytä tavoitetta (60 FPS ja p95 enintään 16,7 ms).";
+    $("lab-verdict").textContent=good?"C täyttää tavoitteen: 60 FPS ja p95 enintään 16,7 ms.":"C ei täytä tavoitetta (60 FPS ja p95 enintään 16,7 ms).";
     $("lab-text").textContent=text;$("lab-result").hidden=false;
     close();stop();show();
   }

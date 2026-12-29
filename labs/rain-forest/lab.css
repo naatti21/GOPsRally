@@ -9,3 +9,5 @@
 html.menu .lab-flip,html.lab-test .lab-flip{display:none}
 .lab-live{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));padding:8px 12px;border-radius:8px;background:#141d33e6;color:#fff8e4;font-size:13px;font-weight:700;white-space:nowrap;z-index:5}
 .lab-live[hidden]{display:none}
+.lab-pick:first-child{grid-template-columns:1fr 1fr 1fr}
+.lab-pick small{display:block;font-size:10px;font-weight:600;opacity:.85}

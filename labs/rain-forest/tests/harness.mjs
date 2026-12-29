@@ -9,7 +9,7 @@ export async function openStage(folder,{width=390,height=844,scale=1,quality=0,n
   const server=createServer(async(q,r)=>{
     const path=normalize(q.url.split("?")[0]).replace(/^\/$/,"/index.html");
     if(path==="/blank.html"){r.setHeader("content-type","text/html");r.end("<!doctype html><body style='margin:0'>");return;}
-    try{r.setHeader("content-type",TYPES[path.split(".").pop()]??"text/plain");r.end(await readFile(join(folder,path)));}catch{r.statusCode=404;r.end();}
+    try{r.setHeader("content-type",TYPES[path.split(".").pop()]??"text/plain");r.end(await readFile(path.startsWith("/tests/")?new URL("../../../v09"+path,import.meta.url):join(folder,path)));}catch{r.statusCode=404;r.end();}
   });
   await new Promise(done=>server.listen(0,"127.0.0.1",done));
   const url=`http://127.0.0.1:${server.address().port}/`;
@@ -33,9 +33,9 @@ export async function openStage(folder,{width=390,height=844,scale=1,quality=0,n
       restart(){player=createPlayer(course.surface,replay);},
       step(n){for(let i=0;i<n;i++){player.step();const {state,body}=player.race.drive;renderer.advance(state,body,1/120);}},
       to(s,lap=0){while(!(player.race.laps.length>=lap&&player.race.lastS>=s&&player.race.lastS<s+20))this.step(1);},
-      draw(forest,now=player.race.tick/120*1000){renderer.setForest?.(forest);const {state,body}=player.race.drive;renderer.render(state,body,"chase",now);},
-      url(forest,type="image/png",q){this.draw(forest);return canvas.toDataURL(type,q);},
-      pixels(forest,now){this.draw(forest,now);const gl=canvas.getContext("webgl2"),out=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,out);return out;}
+      draw(look,now=player.race.tick/120*1000,mode="chase"){renderer.setLook?.(+look);const {state,body}=player.race.drive;renderer.render(state,body,mode,now);},
+      url(look,type="image/png",q){this.draw(look);return canvas.toDataURL(type,q);},
+      pixels(look,now){this.draw(look,now);const gl=canvas.getContext("webgl2"),out=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,out);return out;}
     };
     stage.draw(false); // sets the size of the canvas
   },night);

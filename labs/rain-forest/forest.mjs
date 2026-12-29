@@ -34,6 +34,7 @@ float reach(float c,float r,float a){
   float d=r*r-4.*a*c,q=r+sqrt(max(d,0.));
   return d<0.||q<.004?1e4:2.*c/q;
 }
+uniform float uClose; // 1 in the low camera of the menu
 // The colour a wet surface mirrors, and how much of it is forest and not sky.
 // "drawn" pulls the forest towards the viewer, as rough wet asphalt does.
 vec4 mirrored(vec3 ray,vec3 sky,float rough,float drawn){
@@ -71,14 +72,14 @@ export const wetFS=[
     vec3 ray=reflect(-eye,rn);ray.y=abs(ray.y);
     float graze=1.-max(0.,dot(eye,rn));
     vec3 above=skyAt(ray);
-    vec4 found=mirrored(ray,above,mix(.03,.004,water),mix(.40,.55,water));
+    vec4 found=mirrored(ray,above,mix(.03,.004,water)+.05*uClose,mix(mix(.40,.55,water),1.,uClose));
     // Asphalt mirrors the sky as in 0.9 and the forest more strongly: a stronger
     // sky would wash the road grey and hide the puddles on it.
     float plain=.10+.90*pow(graze,3.),strong=.10+.90*pow(graze,1.8);
     float fres=gloss*mix(mix(plain,strong,.12+.88*found.a),.30+.70*pow(graze,1.8),water);
     // Water keeps part of the sky, so a puddle never sinks into the dark road.
     vec3 seen=mix(found.rgb,max(found.rgb,above),.42*water);
-    c=mix(c,seen*(.72+.28*sun),clamp(fres,0.,.92));
+    c=mix(c,seen*(.72+.28*sun),clamp(fres,0.,.92)*(1.-.45*uClose));
     // The rim of standing water always catches the sky, so a puddle reads as water under dark trees too.
     c+=uZenith*.22*brim*(.6+.4*sun);
     c+=SUN*pow(max(0.,dot(rn,normalize(uSun+eye))),90.)*gloss*sun*.45;

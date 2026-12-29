@@ -17,17 +17,17 @@ await Promise.all([[360,740],[390,844],[1280,800]].map(async([width,height])=>{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(base+"?qa=1&quality=7&labfast=0.03");await page.waitForFunction(()=>window.roadlabQA);
   await page.screenshot({path:`${out}/menu-${width}.png`});
-  for(const id of ["lab-a","lab-b","lab-lap","lab-measure","start"]){const b=await page.locator("#"+id).boundingBox();assert(b&&b.height>=44&&b.x>=0&&b.x+b.width<=width+.1,id);assert(b.y+b.height<=height+.1,`${width} ${id} on screen`);}
-  await page.click("#lab-a");assert.equal(await page.evaluate(()=>roadlabQA.renderer.forest),false);
+  for(const id of ["lab-a","lab-b","lab-c","lab-lap","lab-measure","start"]){const b=await page.locator("#"+id).boundingBox();assert(b&&b.height>=44&&b.x>=0&&b.x+b.width<=width+.1,id);assert(b.y+b.height<=height+.1,`${width} ${id} on screen`);}
+  await page.click("#lab-a");assert.equal(await page.evaluate(()=>roadlabQA.renderer.look),0);
   await page.click("#lab-lap");await page.waitForSelector("#replay-bar:not([hidden])");
-  await page.click("#lab-flip");assert.equal(await page.evaluate(()=>roadlabQA.renderer.forest),true);
+  await page.click("#lab-flip");assert.equal(await page.evaluate(()=>roadlabQA.renderer.look),1);
   await page.waitForTimeout(3000);await page.screenshot({path:`${out}/drive-${width}.png`});
   await page.click("#replay-stop");await page.click("#lab-measure");
-  await page.waitForFunction(()=>/Mittaus: B/.test(document.querySelector("#lab-live").textContent));
+  await page.waitForFunction(()=>/Mittaus: C/.test(document.querySelector("#lab-live").textContent));
   await page.screenshot({path:`${out}/measure-${width}.png`});
   await page.waitForSelector("#lab-result:not([hidden])");
   const text=await page.textContent("#lab-text");if(width===390)console.log(text);
-  assert.match(text,/\nA [\s\S]*\nB [\s\S]*\nA /);
+  assert.match(text,/\nA [\s\S]*\nC [\s\S]*\nA /);
   await page.screenshot({path:`${out}/result-${width}.png`});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
   assert.deepEqual(errors,[]);await browser.close();

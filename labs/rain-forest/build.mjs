@@ -9,9 +9,9 @@ const here=dirname(fileURLToPath(import.meta.url)), game=join(here,"../../v09"),
 if(!out)throw Error("Give an output folder");
 export const EDITS={
   "renderer.mjs":[
-    [`import * as glsl from "./shaders.mjs";`,`import * as glsl from "./shaders.mjs";\nimport {bakeForest,createFlow,wetVS,wetFS} from "./forest.mjs";\nimport {createGpuClock} from "./lab.mjs";`],
+    [`import * as glsl from "./shaders.mjs";`,`import * as glsl from "./shaders.mjs";\nimport {bakeForest,createFlow,wetVS,wetFS} from "./forest.mjs";\nimport {createGpuClock} from "./lab.mjs";\nimport {fineProp,fineCar,fineWheel,fineVS,fineFS} from "./fine.mjs";`],
     [`["uGlowMap",9]]`,`["uGlowMap",9],["uForest",10]]`],
-    [`P={ground:program(glsl.groundVS,glsl.groundFS),`,`P={ground:program(glsl.groundVS,glsl.groundFS),wet:program(wetVS,wetFS),`],
+    [`P={ground:program(glsl.groundVS,glsl.groundFS),`,`P={ground:program(glsl.groundVS,glsl.groundFS),wet:program(wetVS,wetFS),fine:program(fineVS,fineFS),`],
     [`const pos=[],road=[],index=[],parts=[];`,`const pos=[],road=[],index=[],parts=[],flow=createFlow(surface);`],
     [`Math.abs(lat)<20?wear:Math.max(-20,Math.min(0,-depth)));`,`Math.abs(lat)<20?wear:Math.max(-20,Math.min(0,-depth)));flow.road(k,lat);`],
     [`z,999,0,0,Math.max(-20,Math.min(0,-depth)));`,`z,999,0,0,Math.max(-20,Math.min(0,-depth)));flow.land();`],
@@ -21,15 +21,54 @@ export const EDITS={
   gl.enableVertexAttribArray(6);gl.vertexAttribPointer(6,2,gl.FLOAT,false,20,12);`],
     [`courseTextures.push(bakeLight());`,`courseTextures.push(bakeLight());
   wetCourse=theme.look.wet>0;
-  if(wetCourse){const from=performance.now(),made=bakeForest({gl,program,texture,upload,kinds,course,sun:SUN});courseTextures.push(made.strip);stats.bakeMs=performance.now()-from;stats.mirrored=made.shown;}`],
-    [`let ghost=null;`,`let ghost=null,forest=true,wetCourse=false;\nconst gpu=createGpuClock(gl);`],
+  {const from=performance.now(),made=bakeForest({gl,program,texture,upload,kinds,course,sun:SUN});courseTextures.push(made.strip);stats.bakeMs=performance.now()-from;stats.mirrored=made.shown;}`],
+    // Fine shapes stand beside those of 0.9 and share their places.
+    [`let surface,land,ground,props=[],wireMesh,dust;`,`let surface,land,ground,props=[],wireMesh,dust,look=2,wetCourse=false;\nconst looks=()=>look>1?P.fine:P.object;`],
+    [`const kinds=buildProps();`,`const kinds=buildProps(),fineModels={};
+for(const [name,{mesh,low}] of Object.entries(kinds)){const verts=fineProp(name,mesh,low);if(verts)fineModels[name]=verts;}`],
+    [`    instanceSlots(model.vao,buffer);
+    props.push({name,lod,...model,`,`    instanceSlots(model.vao,buffer);
+    const fine=lod!=="far"&&fineModels[name]?upload(fineModels[name]):null;
+    if(fine){fine.spots=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fine.spots);gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);instanceSlots(fine.vao,fine.spots);fine.live=0;}
+    props.push({name,lod,fine,...model,`],
+    [`for(const p of props)freeMesh(p.vao,p.verts,p.buffer);`,`for(const p of props){freeMesh(p.vao,p.verts,p.buffer);if(p.fine)freeMesh(p.fine.vao,p.fine.buffer,p.fine.spots);}`],
+    [`garage.set(id,{body:upload(buildCar(id).verts),wheel:upload(buildWheel(id).verts)});`,`garage.set(id,{body:upload(buildCar(id).verts),wheel:upload(buildWheel(id).verts),
+    fineBody:upload(fineCar(buildCar(id),id,BODIES[id].number).verts),fineWheel:upload(fineWheel(id,RIMS[id],WHEEL_VISUAL).verts)});`],
+    [`import {buildCar,buildWheel,`,`import {RIMS,BODIES,buildCar,buildWheel,`],
+    [`gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(car.body);`,`gl.uniformMatrix4fv(shader.u.uModel,false,pose);draw(look>1?car.fineBody:car.body);`],
+    [`draw(car.wheel);}`,`draw(look>1?car.fineWheel:car.wheel);}`],
+    [`const u=frame(P.object,view,time);
+  gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,life.dirt);`,`const u=frame(looks(),view,time);
+  if(u.uCarRoad){gl.uniform4f(u.uCarRoad,Math.sin(place?.theta??0),Math.cos(place?.theta??0),place?.s??0,wetCourse?1:0);gl.uniform1f(u.uLapLength,surface.lap);}
+  gl.uniform1f(u.uCar,1);gl.uniform1f(u.uDirt,life.dirt);`],
+    [`drawCar(P.object,pose,ownCar);`,`drawCar(looks(),pose,ownCar);`],
+    // The closest cells come last in the list: look C draws those with the fine shape.
+    [`close=new Uint8Array(CELLS*CELLS);`,`close=new Uint8Array(CELLS*CELLS), beside=new Uint8Array(CELLS*CELLS);`],
+    [`if(a!==seen[k]||b!==close[k]){seen[k]=a;close[k]=b;dirty=true;}`,`const c=b&&inside(x,z,r,view,view.tanX>view.tanY?30:44)?1:0;
+    if(a!==seen[k]||b!==close[k]||c!==beside[k]){seen[k]=a;close[k]=b;beside[k]=c;dirty=true;}`],
+    [`    let n=0;
+    for(let i=0;i<p.runs.length;i++){
+      const run=p.runs[i];`,`    let n=0,plain=0;
+    for(let pass=p.fine?0:2;pass<3;pass+=p.fine&&pass===1?2:1){if(pass===1)plain=n;
+    for(let i=0;i<p.runs.length;i++){
+      const run=p.runs[i];
+      if(pass<2&&beside[run.cell]!==pass)continue;`],
+    [`      for(let k=from;k<to;k++)p.packed[n++]=p.data[k];
+    }`,`      for(let k=from;k<to;k++)p.packed[n++]=p.data[k];
+    }}
+    if(p.fine){p.fine.live=(n-plain)/8;if(n>plain){gl.bindBuffer(gl.ARRAY_BUFFER,p.fine.spots);gl.bufferSubData(gl.ARRAY_BUFFER,0,p.packed,plain,n-plain);}}`],
+    [`    draw(p,p.live);`,`    const best=look>1&&p.fine?p.fine.live:0;
+    if(p.live>best)draw(p,p.live-best);
+    if(best)draw(p.fine,best);`],
+    [`let ghost=null;`,`let ghost=null;\nconst gpu=createGpuClock(gl);`],
     [`if(u.uNight)gl.uniform1f(u.uNight,on?1:0);`,`if(u.uNight)gl.uniform1f(u.uNight,on?1:0);
     if(u.uForestLight)gl.uniform3fv(u.uForestLight,look.sky.map((v,i)=>v/theme.look.sky[i]));`],
     [`const w=window.innerWidth,h=window.innerHeight,`,`gpu.begin();\n  const w=window.innerWidth,h=window.innerHeight,`],
-    [`  frame(P.ground,view,time);gl.bindVertexArray(ground.vao);`,`  const soil=frame(forest&&wetCourse?P.wet:P.ground,view,time);if(soil.uPixel)gl.uniform1f(soil.uPixel,2*view.tanY/dh);gl.bindVertexArray(ground.vao);`],
+    [`  frame(P.ground,view,time);gl.bindVertexArray(ground.vao);`,`  const soil=frame(look>0&&wetCourse?P.wet:P.ground,view,time);if(soil.uPixel){gl.uniform1f(soil.uPixel,2*view.tanY/dh);gl.uniform1f(soil.uClose,mode==="hero"?1:0);}gl.bindVertexArray(ground.vao);`],
     [`  showScreen(mode==="hero"?0:smooth(26,58,state.speed));`,`  showScreen(mode==="hero"?0:smooth(26,58,state.speed));gpu.end();`],
-    [`return {load,render,`,`return {gpu,view:views.view,get forest(){return forest;},setForest(on){forest=on;},load,render,`]
+    [`return {load,render,`,`return {gpu,view:views.view,get look(){return look;},setLook(n){look=n;},load,render,`]
   ],
+  "car.mjs":[[`const RIMS=`,`export const RIMS=`],[`const BODIES=`,`export const BODIES=`]],
   "preview.mjs":[
     [`import {createMeter} from "./meter.mjs";`,`import {createMeter} from "./meter.mjs";\nimport {createLab} from "./lab.mjs";`],
     // Records of the test stay apart from those of the released game.
@@ -45,21 +84,21 @@ export const EDITS={
     [`if(qa)window.roadlabQA={`,`if(qa)window.roadlabQA={\n    renderer,advanceOnly:()=>advance,watchCode,get race(){return race;},`]
   ],
   "index.html":[
-    [`<title>GOPs Rally · 0.9</title>`,`<title>Rainy Hollow: metsäheijastus A/B</title>
-  <meta name="claude:search" content="Phone rally game test page for the wet Rainy Hollow course. Switch between picture A, the current graphics, and B, forest reflections on wet asphalt and puddles. Drive it, watch a test drive, or run a ten minute frame rate measurement.">`],
+    [`<title>GOPs Rally · 0.9</title>`,`<title>GOPs Rally: grafiikkakokeilu A/B/C</title>
+  <meta name="claude:search" content="Phone rally game test page for the wet Rainy Hollow course. Switch between picture A, the current graphics, B, forest reflections on wet asphalt and puddles, and C, which adds finer cars, trees and houses. Drive it, watch a test drive, or run a three minute frame rate measurement.">`],
     [`<link rel="stylesheet" href="./hud.css">`,`<link rel="stylesheet" href="./hud.css">\n  <link rel="stylesheet" href="./lab.css">`],
     [`  <link rel="icon" href="../icon.svg" type="image/svg+xml">\n`,``],
     [`<div id="medals" class="medals" role="img"></div>`,`<section class="lab" aria-label="Grafiikkakokeilu">
-        <div class="lab-pick" role="group" aria-label="Grafiikka"><button type="button" id="lab-a">A · 0.9</button><button type="button" id="lab-b">B · metsäheijastus</button></div>
-        <div class="lab-pick"><button type="button" id="lab-lap">Katso testiajo</button><button type="button" id="lab-measure">Mittaa 10 min</button></div>
+        <div class="lab-pick" role="group" aria-label="Grafiikka"><button type="button" id="lab-a">A<small>0.9</small></button><button type="button" id="lab-b">B<small>heijastukset</small></button><button type="button" id="lab-c">C<small>+ autot ja puut</small></button></div>
+        <div class="lab-pick"><button type="button" id="lab-lap">Katso testiajo</button><button type="button" id="lab-measure">Mittaa 3 min (ajaa itse)</button></div>
         <div id="lab-result" hidden><b id="lab-verdict"></b><pre id="lab-text"></pre><button type="button" id="lab-copy">KOPIOI TULOS</button></div>
       </section>
       <div id="medals" class="medals" role="img"></div>`],
-    [`<div id="countdown"`,`<button type="button" id="lab-flip" class="lab-flip">B</button>\n  <output id="lab-live" class="lab-live" hidden></output>\n  <div id="countdown"`]
+    [`<div id="countdown"`,`<button type="button" id="lab-flip" class="lab-flip">C</button>\n  <output id="lab-live" class="lab-live" hidden></output>\n  <div id="countdown"`]
   ]
 };
 const names=(await readdir(game)).filter(name=>/\.(mjs|css|html)$/.test(name));
-const mine=["forest.mjs","lab.mjs","lap.mjs","lab.css"];
+const mine=["forest.mjs","fine.mjs","lab.mjs","lap.mjs","lab.css"];
 await mkdir(out,{recursive:true});
 const rename=text=>js?text.replaceAll(".mjs",".js"):text;
 for(const [folder,list] of [[game,names],[here,mine]])for(const name of list){

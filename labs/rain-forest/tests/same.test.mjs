@@ -11,7 +11,9 @@ test("only the drawing, the menu and the page differ from 0.9",async()=>{
   const changed=[];
   for(const name of (await readdir(game)).filter(n=>/\.(mjs|css)$/.test(n)))
     if(!(await readFile(join(game,name))).equals(await readFile(join(built,name))))changed.push(name);
-  assert.deepEqual(changed.sort(),["preview.mjs","renderer.mjs"]);
+  assert.deepEqual(changed.sort(),["car.mjs","preview.mjs","renderer.mjs"]);
+  // The car file only opens two of its tables to the finer car.
+  assert.equal((await readFile(join(built,"car.mjs"),"utf8")).replace(/export (?=const (RIMS|BODIES)=)/g,""),await readFile(join(game,"car.mjs"),"utf8"));
 });
 test("the bundled replay gives the same laps in 0.9 and here",async()=>{
   const laps=[];

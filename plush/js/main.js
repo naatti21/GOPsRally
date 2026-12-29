@@ -85,12 +85,13 @@ function begin() {
 
 // ---------- practice: one thing at a time, against toys that hold still ----------
 const near = (x, z, r) => { const u = M.units[sel]; return Math.hypot(u.x - x, u.z - z) < r; };
+const SPOT = { x: -1.5, z: 1 }, MOUTH = { x: CHUTE.x, z: CHUTE.z - 2 };
 const STEPS = [
-  { t: 'Move', d: () => touch ? 'Drag anywhere on the left side. Walk to where the arrow points.' : 'Use W A S D. Walk to where the arrow points.', goal: () => ({ x: -1.5, z: 1 }), ok: () => near(-1.5, 1, 1.6) },
+  { t: 'Move', d: () => touch ? 'Drag anywhere on the left side. Walk to where the arrow points.' : 'Use W A S D. Walk to where the arrow points.', goal: () => SPOT, ok: () => near(-1.5, 1, 1.6) },
   { t: 'Hit', d: n => `Walk up to ${n} and hold ${touch ? 'the red button' : 'J'}.`, start: L => { L.d0 = M.units[sel].done.dmg; }, goal: L => L.toy, ok: L => M.units[sel].done.dmg - L.d0 > 14 },
   { t: 'Aim a skill', d: () => touch ? 'Hold an orange button, drag to aim, let go. A quick tap aims for you.' : 'K and L. On the buttons you can drag to aim.', start: () => { const u = M.units[sel]; u.cdA = u.cdB = 0; }, goal: L => L.toy, ok: L => L.used },
   { t: 'Lift', d: n => `Hits make a toy dizzy. ${n} sees stars: stand close and press Lift.`, start: L => { L.toy.firm = 0; L.dizzy = true; }, goal: L => L.toy, ok: () => M.units[sel].act?.id === 'carry' && M.units[sel].hold !== -1 },
-  { t: 'Throw', d: () => 'Walk towards the prize chute. When the dots turn gold, press Throw.', goal: L => M.units[sel].hold !== -1 ? { x: CHUTE.x, z: CHUTE.z - 2 } : L.toy, ok: L => L.toy.fallen, end: L => { L.dizzy = false; L.toy = M.units[4]; Object.assign(L.toy, { x: 3, z: -3 }); } },
+  { t: 'Throw', d: () => 'Walk towards the prize chute. When the dots turn gold, press Throw.', goal: L => M.units[sel].hold !== -1 ? MOUTH : L.toy, ok: L => L.toy.fallen, end: L => { L.dizzy = false; L.toy = M.units[4]; Object.assign(L.toy, { x: 3, z: -3 }); } },
   { t: 'Take the coin', d: () => 'A coin drops into the machine now and then. Walk over it.', start: () => { Object.assign(M.coin, { mode: 'floor', t: 1, x: 0, z: 1.5, y: 7, vx: 0, vy: 0, vz: 0, last: -1, by: -1 }); }, goal: () => M.coin, ok: () => M.units[sel].coin },
   { t: 'Pay the machine', d: () => 'Carry it along the yellow arrows to the coin slot.', goal: () => ARENA.slot, ok: () => M.claw.mode === 'play' },
   { t: 'Drive the claw', d: n => `Steer the claw over ${n}, then press Drop.`, ok: () => M.stats.clawed > 0 },
@@ -124,11 +125,14 @@ function buttons() { const d = M.units[sel].def; for (const [id, k] of [['bA', d
 if (!touch) { document.body.classList.add('keys'); for (const [id, k] of [['bAtk', 'J'], ['bA', 'K'], ['bB', 'L'], ['bDodge', 'Space']]) $(id).dataset.key = k; }
 const DO = { hit: 'Hit', lift: 'Lift', throw: 'Throw', pass: 'Pass', drop: 'Drop' }; $('bDodge').firstElementChild.innerHTML = icon('roll');
 // one line that says what matters right now, and where the floor arrow points
+// (one object, filled in again every frame)
+const now = { text: null, cls: '', at: null }, foeAt = { x: 0, z: 0 };
+const tell = (text, cls, at) => { now.text = text; now.cls = cls; now.at = at; };
 function goal() {
-  const c = M.coin, m = M.units[sel]; if (lesson) return [null, '', STEPS[lesson.i].goal?.(lesson) || null]; if (M.phase !== 'fight') return [null, '', null];
-  if (M.claw.mode === 'play') return M.claw.team === 0 ? ['Steer the claw and drop it', 'us', null] : ['Their claw! Keep moving', 'them', null];
-  if (c.mode === 'held') { const u = M.units[c.by]; return u === m ? ['Take it to the coin machine', 'us', ARENA.slot] : u.team === 0 ? [`${u.def.name} has the coin`, 'us', null] : [`Stop ${u.def.name}!`, 'them', { x: u.rx, z: u.rz }]; }
-  return c.mode === 'floor' ? ['Get the coin', '', c] : [null, '', null];
+  const c = M.coin, m = M.units[sel]; if (lesson) return tell(null, '', STEPS[lesson.i].goal?.(lesson) || null); if (M.phase !== 'fight') return tell(null, '', null);
+  if (M.claw.mode === 'play') return M.claw.team === 0 ? tell('Steer the claw and drop it', 'us', null) : tell('Their claw! Keep moving', 'them', null);
+  if (c.mode === 'held') { const u = M.units[c.by]; if (u === m) return tell('Take it to the coin machine', 'us', ARENA.slot); if (u.team === 0) return tell(u.def.has, 'us', null); foeAt.x = u.rx; foeAt.z = u.rz; return tell(u.def.stop, 'them', foeAt); }
+  return c.mode === 'floor' ? tell('Get the coin', '', c) : tell(null, '', null);
 }
 function control(i) { const u = M?.units[i]; if (!u || !u.alive || i === sel && M.control === i) return; const o = M.units[sel]; o.mx = o.mz = 0; sel = i; M.control = i; buttons(); snd.play('pop'); fx.ring(u.x, u.z, 1.6, '#fff6cf'); }
 $('us').onpointerdown = e => { const b = e.target.closest('.mate'); if (b) { e.preventDefault(); control(+b.dataset.u); } };
@@ -139,7 +143,7 @@ function drawHud() {
   const u = M.units[sel]; for (const [id, k, cd] of [['bA', 'cdA', SKILLS[u.def.a].cd], ['bB', 'cdB', SKILLS[u.def.b].cd], ['bDodge', 'cdDodge', 1.7]]) { const v = Math.ceil(u[k] / cd * 60) / 60; set($(id), k, v, (e, v) => { e.style.setProperty('--cd', v); e.classList.toggle('wait', v > 0); }); }
   const what = mainAction(M, u); set($('bAtk'), 'do', what, (e, v) => { e.dataset.do = v; e.firstElementChild.innerHTML = icon(v); e.querySelector('em').textContent = DO[v]; e.setAttribute('aria-label', DO[v]); });
   for (const id of ['bA', 'bB']) set($(id), id + 'off', u.coin || what === 'drop', (e, v) => e.classList.toggle('off', v));
-  const [text, cls] = goal(); set($('goal'), 'goal', (text || '') + cls, e => { e.innerHTML = text ? `<i></i>${text}` : ''; e.className = cls; });
+  set($('goal'), 'goal', now.text, (e, v) => { e.innerHTML = v ? `<i></i>${v}` : ''; e.className = now.cls; });
   set($('clock'), 'c', Math.max(0, Math.ceil(OVERTIME - M.time)), (e, v) => { e.textContent = v || 'Torn!'; e.classList.toggle('hot', v < 11); });
   set($('pips'), 'p', M.score.join(), e => { e.innerHTML = [0, 1].map(t => `<span class="t${t}">${[0, 1].map(i => `<i class="${M.score[t] > i ? 'on' : ''}"></i>`).join('')}</span>`).join(''); });
   set($('mash'), 'm', u.heldBy === 'claw', (e, v) => { e.hidden = !v; }); if (u.heldBy === 'claw') $('mash').style.setProperty('--w', u.wiggle);
@@ -184,15 +188,16 @@ for (const [id, k] of [['bAtk', 'atk'], ['bDodge', 'dodge']]) { const b = $(id);
 const drag = { key: null, id: null, x: 0, y: 0, on: false, t: 0 };
 const toYaw = (x, y) => portrait ? Math.atan2(-y, x) : Math.atan2(x, y);
 for (const [id, k] of [['bA', 'a'], ['bB', 'b']]) {
-  const b = $(id), stop = () => { b.classList.remove('down', 'aim'); drag.key = null; };
-  b.onpointerdown = e => { e.preventDefault(); if (!M || drag.key) return; const u = M.units[sel]; b.classList.add('down'); if (SKILLS[u.def[k]].zone[0] === 'ring' || (k === 'a' ? u.cdA : u.cdB) > .25 || !u.alive || u.heldBy !== -1) { hit(k); return; } b.setPointerCapture(e.pointerId); Object.assign(drag, { key: k, id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, on: false, t: performance.now(), b }); };
-  b.onpointermove = e => { if (drag.key !== k || e.pointerId !== drag.id) return; drag.x = e.clientX - drag.ox; drag.y = e.clientY - drag.oy; if (Math.hypot(drag.x, drag.y) > 16) { drag.on = true; } b.classList.toggle('aim', drag.on && Math.hypot(drag.x, drag.y) > 16); };
-  b.onpointerup = e => { if (drag.key === k && e.pointerId === drag.id && M) { const n = Math.hypot(drag.x, drag.y), u = M.units[sel]; if (!drag.on) hit(k); else if (n > 16) { u.aimYaw = toYaw(drag.x, drag.y); u.aimD = reach(n); hit(k); } } stop(); }; b.onpointercancel = stop; b.onlostpointercapture = () => { if (drag.key === k || !drag.key) stop(); };
+  const b = $(id), own = e => drag.key === k && e.pointerId === drag.id, stop = e => { if (own(e)) { drag.key = null; b.classList.remove('aim'); } if (drag.key !== k) b.classList.remove('down'); };
+  b.onpointerdown = e => { e.preventDefault(); if (!M || drag.key === k) return; const u = M.units[sel]; b.classList.add('down'); if (SKILLS[u.def[k]].zone[0] === 'ring' || (k === 'a' ? u.cdA : u.cdB) > .25 || !u.alive || u.heldBy !== -1 || drag.key) { hit(k); return; } b.setPointerCapture(e.pointerId); Object.assign(drag, { key: k, id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, on: false, t: performance.now(), b }); };
+  b.onpointermove = e => { if (!own(e)) return; drag.x = e.clientX - drag.ox; drag.y = e.clientY - drag.oy; if (Math.hypot(drag.x, drag.y) > 16) { drag.on = true; } b.classList.toggle('aim', drag.on && Math.hypot(drag.x, drag.y) > 16); };
+  b.onpointerup = e => { if (own(e) && M) { const n = Math.hypot(drag.x, drag.y), u = M.units[sel]; if (!drag.on) hit(k); else if (n > 16) { u.aimYaw = toYaw(drag.x, drag.y); u.aimD = reach(n); hit(k); } } stop(e); }; b.onpointercancel = b.onlostpointercapture = stop;
 }
+const shown = { key: '', yaw: 0, d: 0 }, hints = { sel: -1, preview: null, goal: null }, show1 = (key, yaw, d) => { shown.key = key; shown.yaw = yaw; shown.d = d; return shown; };
 const reach = n => Math.max(1.5, Math.min(5, 1.5 + (n - 16) / 50 * 3.5));
 function preview() {
-  if (!drag.key || !M) return null; const u = M.units[sel], n = Math.hypot(drag.x, drag.y); if (drag.on) return n > 16 ? { key: drag.key, yaw: toYaw(drag.x, drag.y), d: reach(n) } : null; if (performance.now() - drag.t < 110) return null;
-  const v = aim(M, u, 9); return { key: drag.key, yaw: v ? Math.atan2(v.x - u.x, v.z - u.z) : u.yaw, d: v ? Math.min(5, dist(u, v)) : 3 };
+  if (!drag.key || !M) return null; const u = M.units[sel], n = Math.hypot(drag.x, drag.y); if (drag.on) return n > 16 ? show1(drag.key, toYaw(drag.x, drag.y), reach(n)) : null; if (performance.now() - drag.t < 110) return null;
+  const v = aim(M, u, 9); return show1(drag.key, v ? Math.atan2(v.x - u.x, v.z - u.z) : u.yaw, v ? Math.min(5, dist(u, v)) : 3);
 }
 const pad = $('pad'), nub = $('nub');
 pad.onpointerdown = e => { if (stick.id !== null) return; e.preventDefault(); pad.setPointerCapture(e.pointerId); Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); nub.style.cssText = `left:${e.clientX}px;top:${e.clientY}px`; nub.classList.add('on'); };
@@ -312,7 +317,7 @@ function advance(dt) {
     let k = 1; if (stop > 0) { stop -= dt; k = .06; } else if (slow > 0) { slow -= dt; k = .28; }
     acc += dt * k; const m0 = M; while (acc >= DT) { acc -= DT; snapshot(); if (mode === 'fight') { if (lesson) teach(); if (M !== m0) { acc = 0; snapshot(); break; } steer(); } step(M); for (const e of M.events) { if (lesson && e.type === 'act' && SKILLS[e.id] && e.u === sel) lesson.used = STEPS[lesson.i].t === 'Aim a skill'; onEvent(e); if (M !== m0) break; } if (M !== m0) { acc = 0; snapshot(); break; } M.events.length = 0; }
     if (mode === 'fight') { if (M.phase === 'ready') { const n = 3 - Math.floor(M.phaseT); if (n !== H$.count && n > 0) { H$.count = n; if (n < 3) say(n, .6, 'count'); snd.play('tick'); } } else H$.count = 0; }
-    const vdt = dt * k; pose(vdt, acc / DT); arena.update(vdt, M, acc / DT); floor.update(vdt, M, mode === 'fight' ? { sel, preview: preview(), goal: goal()[2] } : { sel: -1, goal: null }); fx.update(vdt, M, acc / DT, mode === 'fight' ? sel : -1); if (mode === 'fight') drawHud();
+    const vdt = dt * k; pose(vdt, acc / DT); arena.update(vdt, M, acc / DT); if (mode === 'fight') { goal(); hints.sel = sel; hints.preview = preview(); hints.goal = now.at; } else { hints.sel = -1; hints.preview = hints.goal = null; } floor.update(vdt, M, hints); fx.update(vdt, M, acc / DT, mode === 'fight' ? sel : -1); if (mode === 'fight') drawHud();
   } else if (!M) {
     cast.forEach((c, i) => { const n = cast.length, g = c.p.group; g.position.set((i - (n - 1) / 2) * (portrait ? 1.2 : 1.6), 0, i === 1 && n === 3 ? -2.3 : -3); g.rotation.y = (i - (n - 1) / 2) * .16; c.pop = Math.max(0, (c.pop || 0) - dt * .7); c.a.update(dt, { speed: 0, vx: 0, vz: 0, vy: 0, yaw: g.rotation.y, state: 'free', ground: true, hp: 1, fury: 0, calm: true, cheer: c.pop > .25 && !demo, ...show(i, dt) }); g.position.y = c.lift || 0; if (c.pop === 0) c.pop = 0; });
     arena.update(dt, null, 0); floor.update(dt, null); fx.update(dt, null, 0, -1);

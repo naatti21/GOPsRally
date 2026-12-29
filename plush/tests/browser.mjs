@@ -20,6 +20,8 @@ for (const [w, h, t] of ALL.filter(a => !only || a[0] === +only)) {
   await p.click('#bPause'); assert.ok(await p.isVisible('#resume')); await p.click('#resume');
   await p.evaluate(() => { for (const n of game.snd.names) game.snd.play(n, 1); for (let i = 0; i < 60 && game.mode === 'fight'; i++) { for (const u of game.M.units) if (u.ai.t > 9) u.ai.t = 0; game.run(6, 0); } }); assert.equal(await p.evaluate(() => game.mode), 'end');
   const cut = await p.evaluate(() => { const r = document.querySelector('#end .felt').getBoundingClientRect(); return [r.top, innerHeight - r.bottom]; }); assert.ok(cut[0] >= 0 && cut[1] >= 0, `${w}: end panel cut ${cut}`);
+  // aiming with one thumb survives a tap on the other skill
+  const two = await p.evaluate(() => { game.go('title'); game.learn(() => game.go('title')); game.run(1); const u = game.M.units[0], A = document.getElementById('bA'), B = document.getElementById('bB'), f = (b, t, id, x, y) => b.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true })); A.setPointerCapture = B.setPointerCapture = () => {}; u.cdA = u.cdB = 0; f(B, 'pointerdown', 7, 100, 100); f(B, 'pointermove', 7, 60, 100); u.cdA = 5; f(A, 'pointerdown', 8, 10, 10); f(A, 'pointerup', 8, 10, 10); const still = game.preview()?.key; f(B, 'pointerup', 7, 60, 100); game.run(.05); return [still, u.act?.id]; }); assert.deepEqual(two, ['b', 'flop']);
   // practice from start to finish
   const steps = await p.evaluate(() => { const g = game, seen = []; g.learn(() => g.go('title')); const M = g.M, u = M.units[0]; g.run(1);
     for (let i = 0; i < 400 && g.lesson; i++) { const L = g.lesson, k = L.i, at = o => { u.x = o.x; u.z = o.z; u.vx = u.vz = 0; }; if (seen.at(-1) !== k) seen.push(k);

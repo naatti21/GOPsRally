@@ -17,6 +17,7 @@ export const TOYS = {
   monkey: { name: 'Coco', species: 'Monkey', role: 'Medic', line: 'Stuffs friends, pelts everyone else.',
     hp: 180, speed: 5.6, mass: .85, r: .5, power: 1, reach: 1.6, pace: 1.1, a: 'pitch', b: 'restuff' },
 };
+for (const t of Object.values(TOYS)) { t.has = `${t.name} has the coin`; t.stop = `Stop ${t.name}!`; }
 export const IDS = Object.keys(TOYS);
 
 export const SKILLS = {

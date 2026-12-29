@@ -24,14 +24,15 @@ const swing = (at, reachK, dmg, o, lunge) => ({
 const carry = (s, u, h, gap = .8) => { const v = s.units[u.hold]; v.x = u.x + fx(u) * (u.r + v.r) * gap; v.z = u.z + fz(u) * (u.r + v.r) * gap; v.y = h; v.yaw = u.yaw + Math.PI; v.vx = v.vz = v.vy = 0; return v; };
 const grab = (s, u, v) => { if (v.brace > 0) { hurt(s, u, v, { dmg: 1, melee: true, dx: v.x - u.x, dz: v.z - u.z }); return false; } endAct(s, v); u.hold = v.id; v.heldBy = u.id; v.stun = 0; v.down = 0; v.thrown = null; emit(s, 'grab', { u: u.id, v: v.id }); return true; };
 // where to throw: over the chute fence if it is close, otherwise where the stick points
+const plan = { yaw: 0, d: 0, up: 8.2, sp: 14 };
 const throwYaw = (s, u) => {
-  const cx = CHUTE.x - u.x, cz = CHUTE.z - u.z, d = Math.hypot(cx, cz);
+  const cx = CHUTE.x - u.x, cz = CHUTE.z - u.z, d = Math.hypot(cx, cz), T = plan;
   const stick = Math.hypot(u.mx, u.mz) > .3, want = stick ? Math.atan2(u.mx, u.mz) : u.yaw, chute = Math.atan2(cx, cz);
   let off = Math.abs(want - chute) % (2 * Math.PI); if (off > Math.PI) off = 2 * Math.PI - off;
-  return d < 7 && off < .7 ? { yaw: chute, d } : { yaw: want, d: 0 };
+  if (d < 7 && off < .7) { T.yaw = chute; T.d = d; } else { T.yaw = want; T.d = 0; } return T;
 };
 // what the main button's throw would do right now, for the dotted path
-export const throwPlan = (s, u) => { const t = throwYaw(s, u); return { ...t, up: 8.2, sp: t.d ? Math.min(14, (t.d - 1) / (16.4 / G) + .5) : 14 }; };
+export const throwPlan = (s, u) => { const t = throwYaw(s, u); t.sp = t.d ? Math.min(14, (t.d - 1) / (16.4 / G) + .5) : 14; return t; };
 const toss = (s, u, sp, up, dmg) => {
   const v = release(s, u); if (!v) return;
   const t = throwYaw(s, u); u.yaw = t.yaw;

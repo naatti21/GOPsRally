@@ -8,7 +8,7 @@ const go = (u, dx, dz, k = 1) => { const n = Math.hypot(dx, dz) || 1; u.mx = dx 
 // Steer round the bumpers and the chute instead of into them.
 function to(u, x, z, k = 1) {
   let dx = x - u.x, dz = z - u.z; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
-  for (const p of [...ARENA.bumpers, { x: 0, z: 7.6, r: 2.1 }]) {
+  for (const p of ARENA.obstacles) {
     const px = p.x - u.x, pz = p.z - u.z, along = px * dx + pz * dz, side = px * dz - pz * dx, need = p.r + u.r + .35;
     if (along > 0 && along < Math.min(n, 3.6) && Math.abs(side) < need) { const s = (side > 0 ? -1 : 1) * (1 - Math.abs(side) / need) * 1.5; const ox = dx; dx += dz * s; dz -= ox * s; break; }
   }
@@ -71,7 +71,7 @@ function steer(s, u) {
   if (u.act?.id === 'carry') {
     // to the chute if it is near enough, otherwise at the closest bumper
     const cd = toChute(u), t = u.act.t; if (cd < 11) { to(u, CHUTE.x, CHUTE.z - 1.5); if (cd < 6 && t > .45) { go(u, CHUTE.x - u.x, CHUTE.z - u.z); press(u, 'atk'); } else if (t > 2.7) press(u, 'atk'); }
-    else { const p = [...ARENA.bumpers].sort((a, b) => dist(u, a) - dist(u, b))[0]; go(u, p.x - u.x, p.z - u.z); if (dist(u, p) < 4.5 && t > .5 || t > 2.6) press(u, 'atk'); }
+    else { let p = ARENA.bumpers[0]; for (const q of ARENA.bumpers) if (dist(u, q) < dist(u, p)) p = q; go(u, p.x - u.x, p.z - u.z); if (dist(u, p) < 4.5 && t > .5 || t > 2.6) press(u, 'atk'); }
     return;
   }
   if (A.flee) { const f = A.flee; go(u, (u.x - f.x || .1) * 1 + (u.z - f.z) * .5 * A.side, (u.z - f.z || .1) - (u.x - f.x) * .5 * A.side); if (f.mode === 'grab' || f.mode === 'idle' || f.mode === 'lift') A.flee = null; return; }

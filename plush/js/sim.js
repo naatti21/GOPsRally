@@ -9,6 +9,7 @@ export const G = 24;
 // the coin slot is opposite. Bumpers throw back whatever is thrown at them.
 export const ARENA = { x: 12.6, z: 8.8, corner: 3.6, chute: { z0: 6.4, z1: 8.8, hx: 1.9 }, fence: .8,
   slot: { x: 0, z: -8, r: 1.5 }, bumpers: [[-5, -3.6], [5, -3.6], [-6.6, 2.6], [6.6, 2.6]].map(([x, z]) => ({ x, z, r: .95 })) };
+ARENA.obstacles = [...ARENA.bumpers, { x: 0, z: 7.6, r: 2.1 }]; // what the computer players walk round
 export const CHUTE = { x: 0, z: 7.5 };
 export const COIN_R = .5;
 export const CLAW_TOP = 6.4;
@@ -266,8 +267,8 @@ function stepUnit(s, u) {
   if (u.stuck > 0) { u.stuck -= dt; u.vx = u.vz = 0; u.vy = Math.max(u.vy, -1); }
 
   // bumpers
-  if (u.y < 1.3) for (const [i, p] of ARENA.bumpers.entries()) {
-    const dx = u.x - p.x, dz = u.z - p.z, d = Math.hypot(dx, dz) || .01, need = p.r + u.r * .85; if (d >= need) continue;
+  if (u.y < 1.3) for (let i = 0; i < ARENA.bumpers.length; i++) {
+    const p = ARENA.bumpers[i];    const dx = u.x - p.x, dz = u.z - p.z, d = Math.hypot(dx, dz) || .01, need = p.r + u.r * .85; if (d >= need) continue;
     const nx = dx / d, nz = dz / d, v = -(u.vx * nx + u.vz * nz); u.x = p.x + nx * need; u.z = p.z + nz * need; if (v <= 0) continue;
     if (act?.id === 'spin') { u.vx += nx * v * 2; u.vz += nz * v * 2; u.yaw = Math.atan2(u.vx, u.vz); emit(s, 'bump', { i, u: u.id, x: p.x, z: p.z }); }
     else if (v > 5.5 && u.alive && !drive && !(act && ACTS[act.id].glide)) {
@@ -333,7 +334,7 @@ function stepBalls(s) {
     if (b.y <= b.r) { b.y = b.r; if (b.vy < -2) { emit(s, 'tock', { x: b.x, z: b.z, power: -b.vy }); b.vy *= -.5; } else b.vy = 0; const k = Math.exp(-dt * .9); b.vx *= k; b.vz *= k; if (s.tilt.k > 0) { b.vx += s.tilt.dx * s.tilt.k * 11 * dt; b.vz += s.tilt.dz * s.tilt.k * 11 * dt; } }
     const g = glass(b, b.r, .7); if (g > 3) { emit(s, 'clack', { x: b.x, y: b.y, z: b.z }); b.flat = false; }
     if (b.y < ARENA.fence) fence(b, b.r);
-    for (const [i, p] of ARENA.bumpers.entries()) { const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || .01, need = p.r + b.r; if (d < need && b.y < 1.3) { const nx = dx / d, nz = dz / d, v = -(b.vx * nx + b.vz * nz); b.x = p.x + nx * need; b.z = p.z + nz * need; if (v > 0) { const k = v > 1.5 ? v + Math.max(v, 8) : v; b.vx += nx * k; b.vz += nz * k; b.flat = false; if (v > 1.5) emit(s, 'bump', { i, u: -1, x: p.x, z: p.z }); } } }
+    for (let i = 0; i < ARENA.bumpers.length; i++) { const p = ARENA.bumpers[i], dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || .01, need = p.r + b.r; if (d < need && b.y < 1.3) { const nx = dx / d, nz = dz / d, v = -(b.vx * nx + b.vz * nz); b.x = p.x + nx * need; b.z = p.z + nz * need; if (v > 0) { const k = v > 1.5 ? v + Math.max(v, 8) : v; b.vx += nx * k; b.vz += nz * k; b.flat = false; if (v > 1.5) emit(s, 'bump', { i, u: -1, x: p.x, z: p.z }); } } }
     for (const u of s.units) {
       if (u.fallen || u.heldBy !== -1) continue;
       const dx = b.x - u.x, dz = b.z - u.z, d = Math.hypot(dx, dz) || .01, need = u.r * .9 + b.r;
@@ -473,7 +474,8 @@ function stepCoin(s) {
 }
 function insert(s, u) {
   u.coin = false; Object.assign(s.coin, { mode: 'wait', wait: 9, y: -9, by: -1 }); s.stats.coins++; u.done.coins = (u.done.coins || 0) + 1;
-  const c = s.claw; c.mode = 'play'; c.t = 0; c.team = u.team; c.vx = c.vz = 0; c.prey = -1; s.clawIn.x = s.clawIn.z = 0; s.clawIn.drop = false; emit(s, 'coinIn', { u: u.id, team: u.team });
+  const c = s.claw; if (c.held !== -1) dropPrey(s, true); // whoever the overtime claw was carrying is let go
+  c.mode = 'play'; c.t = 0; c.team = u.team; c.vx = c.vz = 0; c.prey = -1; s.clawIn.x = s.clawIn.z = 0; s.clawIn.drop = false; emit(s, 'coinIn', { u: u.id, team: u.team });
 }
 function dropPrey(s) {
   const c = s.claw, u = s.units[c.held]; c.held = -1; u.heldBy = -1; u.vy = 0; u.ground = false; u.down = .25; u.wiggle = 0;

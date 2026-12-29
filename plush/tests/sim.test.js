@@ -31,6 +31,10 @@ test('coin: walk over it, carry it to the slot, steer the claw onto an enemy', (
   run(s, 3, () => { u.mx = -u.x; u.mz = -1; }); assert.equal(s.stats.coins, 1); assert.equal(s.claw.mode, 'play'); assert.equal(s.claw.team, 0); assert.equal(mainAction(s, u), 'drop');
   run(s, 3, () => { if (s.claw.mode !== 'play') return; const dx = v.x - s.claw.x, dz = v.z - s.claw.z; s.clawIn.x = dx; s.clawIn.z = dz; const n = Math.hypot(dx, dz); if (n > 1) { s.clawIn.x /= n; s.clawIn.z /= n; } if (n < .3 && s.claw.t > .6) s.clawIn.drop = true; }); assert.equal(v.heldBy, 'claw'); run(s, 5); assert.ok(v.fallen);
 });
+test('paying while the claw carries a toy lets that toy go', () => {
+  const { s, u, v } = lab('dino'); Object.assign(s.claw, { mode: 'carry', held: v.id, x: 5, y: 5, z: 0 }); v.heldBy = 'claw'; u.coin = true; Object.assign(s.coin, { mode: 'held', by: u.id }); Object.assign(u, { x: 0, z: -7.5 }); run(s, .1);
+  assert.equal(s.claw.mode, 'play'); assert.equal(s.claw.held, -1); assert.equal(v.heldBy, -1); run(s, 1.5); assert.ok(v.y < .1);
+});
 test('a hard hit makes the carrier drop the coin, and the coin can be passed', () => {
   const { s, u, v } = lab('dino'); v.coin = true; Object.assign(s.coin, { mode: 'held', by: v.id }); press(u, 'b'); run(s, 1); assert.ok(!v.coin);
   const q = lab('bear'), m = q.s.units[1]; Object.assign(q.v, { x: 9, z: 4 }); Object.assign(m, { x: 3, z: -1 }); q.u.coin = true; Object.assign(q.s.coin, { mode: 'held', by: 0 }); press(q.u, 'atk'); run(q.s, 1.5); assert.ok(m.coin && !q.u.coin);

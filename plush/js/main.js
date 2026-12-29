@@ -270,10 +270,13 @@ function onEvent(e) {
 function down(e, prize) { if (mode !== 'fight') return; const u = M.units[e.u]; if (!lesson) hint(prize ? `${u.def.name} is a prize now` : `${u.def.name} is out of stuffing`, 2); if (e.u === sel && M.phase === 'fight') { const n = M.units.slice(0, 3).filter(v => v.alive).sort((a, b) => b.hp - a.hp)[0]; if (n) setTimeout(() => { if (M && !M.units[sel].alive && n.alive) control(n.id); }, 500); } }
 
 // what the demonstrating toy is doing right now
-function show(i, dt) {
-  const c = cast[i]; c.lift = 0; if (!demo || demo.i !== i || mode !== 'pick') return {}; demo.t += dt; const { id, t, dur } = demo; if (t > dur + .9) { showOff(demo.key === 'a' ? 'b' : 'a'); return {}; } if (t < 0 || t > dur) return { calm: false };
-  const up = { flop: [.22, .8, 1.3], dropkick: [.16, .5, .45], headhop: [0, .8, 1.1] }[id]; if (up && t > up[0] && t < up[0] + up[1]) { const q = (t - up[0]) / up[1]; c.lift = 4 * up[2] * q * (1 - q); }
-  return { calm: false, act: id, t, at: Math.min(1, t / ACTS[id].dur), ground: !c.lift, hold: id === 'hug' && t > .4 || id === 'chomp' && t > .4, len: id === 'yank' && t > .2 ? Math.max(0, 1.7 * Math.sin(Math.min(1, (t - .2) / .7) * Math.PI)) : 0, fury: id === 'flip' && t > .25 ? 1 : 0 };
+const JUMP = { flop: [.22, .8, 1.3], dropkick: [.16, .5, .45], headhop: [0, .8, 1.1] };
+const still = { speed: 0, vx: 0, vz: 0, vy: 0, yaw: 0, state: 'free', ground: true, hp: 1, fury: 0, calm: true, cheer: false, act: undefined, t: 0, at: 0, hold: false, len: 0 };
+function show(i, dt, yaw, cheer) {
+  const c = cast[i], S = still; c.lift = 0; S.yaw = yaw; S.cheer = cheer && !demo; S.calm = S.ground = true; S.act = undefined; S.hold = false; S.len = S.fury = 0; if (!demo || demo.i !== i || mode !== 'pick') return S;
+  const { id, key, dur } = demo, t = demo.t += dt; if (t > dur + .9) { showOff(key === 'a' ? 'b' : 'a'); return S; } S.calm = false; if (t < 0 || t > dur) return S;
+  const up = JUMP[id]; if (up && t > up[0] && t < up[0] + up[1]) { const q = (t - up[0]) / up[1]; c.lift = 4 * up[2] * q * (1 - q); }
+  S.act = id; S.t = t; S.at = Math.min(1, t / ACTS[id].dur); S.ground = !c.lift; S.hold = (id === 'hug' || id === 'chomp') && t > .4; S.len = id === 'yank' && t > .2 ? Math.max(0, 1.7 * Math.sin(Math.min(1, (t - .2) / .7) * Math.PI)) : 0; S.fury = id === 'flip' && t > .25 ? 1 : 0; return S;
 }
 
 // ---------- each frame ----------
@@ -326,7 +329,7 @@ function advance(dt) {
     if (mode === 'fight') { if (M.phase === 'ready') { const n = 3 - Math.floor(M.phaseT); if (n !== H$.count && n > 0) { H$.count = n; if (n < 3) say(n, .6, 'count'); snd.play('tick'); } } else H$.count = 0; }
     const vdt = dt * k; pose(vdt, acc / DT); arena.update(vdt, M, acc / DT); if (mode === 'fight') { goal(); hints.sel = sel; hints.preview = preview(); hints.goal = now.at; } else { hints.sel = -1; hints.preview = hints.goal = null; } floor.update(vdt, M, hints); fx.update(vdt, M, acc / DT, mode === 'fight' ? sel : -1); if (mode === 'fight') drawHud();
   } else if (!M) {
-    cast.forEach((c, i) => { const n = cast.length, g = c.p.group; g.position.set((i - (n - 1) / 2) * (portrait ? 1.2 : 1.6), 0, i === 1 && n === 3 ? -2.3 : -3); g.rotation.y = (i - (n - 1) / 2) * .16; c.pop = Math.max(0, (c.pop || 0) - dt * .7); c.a.update(dt, { speed: 0, vx: 0, vz: 0, vy: 0, yaw: g.rotation.y, state: 'free', ground: true, hp: 1, fury: 0, calm: true, cheer: c.pop > .25 && !demo, ...show(i, dt) }); g.position.y = c.lift || 0; if (c.pop === 0) c.pop = 0; });
+    cast.forEach((c, i) => { const n = cast.length, g = c.p.group; g.position.set((i - (n - 1) / 2) * (portrait ? 1.2 : 1.6), 0, i === 1 && n === 3 ? -2.3 : -3); g.rotation.y = (i - (n - 1) / 2) * .16; c.pop = Math.max(0, (c.pop || 0) - dt * .7); c.a.update(dt, show(i, dt, g.rotation.y, c.pop > .25)); g.position.y = c.lift || 0; if (c.pop === 0) c.pop = 0; });
     arena.update(dt, null, 0); floor.update(dt, null); fx.update(dt, null, 0, -1);
   }
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').className = ''; if (hintT > 0 && (hintT -= dt) <= 0) $('hint').classList.remove('show');

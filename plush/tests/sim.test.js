@@ -55,3 +55,7 @@ test('the glass, the chute and the claw all count', () => {
 });
 test('a better player wins more', () => { let w = 0; for (let i = 0; i < 30; i++) { const p = IDS.map((_, j) => IDS[(j * 3 + i) % 8]), s = createMatch({ teams: [p.slice(0, 3), p.slice(3, 6)], seed: i + 1, skill: [.9, .3] }); while (s.phase !== 'done') { step(s); s.events.length = 0; } if (!s.winner) w++; } assert.ok(w >= 24, `${w}/30`); });
 test('everything the page loads is in the folder', () => { for (const f of ['main', 'anim', 'arena', 'fx', 'floor', 'icons', 'plush', 'shapes']) for (const [, m] of readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8').matchAll(/from '(\.[^']+)'/g)) readFileSync(new URL(m, new URL(`../js/${f}.js`, import.meta.url))); });
+test('a ball still in the air cannot turn a decided match', () => {
+  const { s, u, v } = lab('monkey', 'monkey', 6.4); s.units[1].alive = s.units[2].alive = s.units[4].alive = s.units[5].alive = false; u.hp = 1; v.hp = 5; press(u, 's'); run(s, .25); press(v, 's'); let who = null; run(s, 14, () => { if (s.phase === 'finish') press(u, 's'); if (s.phase !== 'fight') who ??= s.winner; });
+  assert.equal(who, 0); assert.equal(s.phase, 'done'); assert.equal(s.winner, 0); assert.ok(u.alive && u.hp > 0); assert.ok(!v.alive);
+});

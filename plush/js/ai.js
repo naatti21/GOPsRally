@@ -8,6 +8,7 @@ const STRINGS = [['p', 'p', 'p'], ['p', 'p', 'k'], ['p', 'k', 'p'], ['k', 'k'], 
 
 export function think(s, u) {
   const B = u.brain, k = s.skill[u.team], v = foe(s, u), R = s.rand, dt = 1 / 60, d = dist(u, v), tx = (v.x - u.x) / (d || 1), tz = (v.z - u.z) / (d || 1);
+  if (B.off === 'led') return; // practice moves it
   if (B.off) { u.mx = u.mz = 0; return; }
   const go = (f, side) => { u.mx = tx * f - tz * side; u.mz = tz * f + tx * side; const n = Math.hypot(u.mx, u.mz); if (n > 1) { u.mx /= n; u.mz /= n; } };
   if (s.phase === 'finish') { go(d > 1.8 ? 1 : 0, 0); B.fin = (B.fin ?? .9 + R() * 1.5) - dt; if (B.fin < 0) { B.fin = 9; press(u, R() < .35 + k * .6 ? 's' : 'p'); } return; }

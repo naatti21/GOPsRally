@@ -10,7 +10,7 @@ import { Floor } from './floor.js';
 import { icon } from './icons.js';
 import * as snd from './audio.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 const TEAM = ['#1f9fff', '#f0322c'], touch = matchMedia('(pointer:coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -104,7 +104,7 @@ function nextStep() { const L = lesson; if (L.i >= 0) snd.play('go'); L.i++; con
 function learnt() { save.learnt = 3; store.set({ learnt: 3 }); const f = lesson?.then; endLesson(); f?.(); }
 function endLesson() { lesson = null; tip(''); document.body.classList.remove('lesson'); $('lesson').hidden = true; }
 function teach() {
-  const L = lesson, v = foe(M, me()); M.time = 0; if (M.phase !== 'fight') return; v.brain.off = true; v.block = false; v.mx = v.mz = 0;
+  const L = lesson, v = foe(M, me()); M.time = 0; if (M.phase !== 'fight') return; v.brain.off = 'led'; v.block = false; v.mx = v.mz = 0;
   for (const u of M.units) { if (u.hp < u.max * .5) u.hp = u.max * .5; if (u === v) u.gas = Math.max(u.gas, 60); } STEPS[L.i].tick?.(L); if (STEPS[L.i].ok(L)) nextStep();
 }
 $('skip').onclick = learnt;
@@ -114,7 +114,7 @@ $('quickBtn').onclick = () => { snd.unlock(); snd.play('coin'); cup = null; cons
 
 // ---------- fight screen ----------
 let H$ = { last: {} };
-const set = (el, key, v, f) => { if (H$.last[key] !== v) { H$.last[key] = v; f(el, v); } };
+const set = (el, key, v, f, a) => { if (H$.last[key] !== v) { H$.last[key] = v; f(el, v, a); } };
 function hud() {
   for (const t of [0, 1]) { const u = active(M, t), rest = M.units.filter(o => o.team === t && o !== u); $(t ? 'them' : 'us').innerHTML = `<h3>${u.def.name}</h3><div class="life"><i class="lag"></i><i class="soft"></i><i class="hp"></i></div><div class="gas"><i></i></div><div class="corner">${rest.map(o => `<button class="mate" data-u="${o.id}" ${t ? 'disabled' : `aria-label="Bring in ${o.def.name}"`}><img src="${pics.face[o.kind]}" alt=""><u><i></i></u></button>`).join('')}<div class="meter"><i></i><i></i><i></i></div></div>`; }
   H$ = { last: {}, side: ['us', 'them'].map(id => { const e = $(id); return { e, hp: e.querySelector('.hp'), soft: e.querySelector('.soft'), lag: e.querySelector('.lag'), gas: e.querySelector('.gas i'), meter: [...e.querySelectorAll('.meter i')], mates: [...e.querySelectorAll('.mate')].map(b => ({ b, u: M.units[+b.dataset.u], i: b.querySelector('i') })) }; }) };
@@ -126,16 +126,19 @@ const LABEL = { jab: 'Punch', kick: 'Kick', superman: 'Superman', flykick: 'Fly 
 function offer(u, k) { const a = u.act; if (a?.id === 'mount' && u.hold !== -1) return k === 'g' ? 'pull' : k === 's' ? u.def.a : 'pound'; if (a && k !== 's' && MOVES[a.id].chain?.[k]) return MOVES[a.id].chain[k]; if (M.phase === 'finish' && k === 's') return 'fatal'; return pick(M, u, k); }
 const NAME = id => id === 'pull' ? 'Pull' : id === 'pound' ? 'Pound' : id === 'fatal' ? 'Finish!' : LABEL[id] ?? MOVES[id].name;
 const ICON = id => id === 'pull' ? 'grab' : id === 'pound' ? 'hit' : id === 'fatal' ? 'chomp' : ICO[id] ?? id;
+// the writers are made once: the screen is only touched when a value changes
+const wLife = (e, v, S) => { sx(e, v); sx(S.lag, v); S.e.classList.toggle('low', v < .28); }, wDry = (e, v) => e.parentNode.classList.toggle('dry', v), wBar = (e, v) => { e.style.setProperty('--v', v); e.classList.toggle('full', v === 1); }, wOut = (e, v) => e.classList.toggle('out', v), wReady = (e, v) => e.classList.toggle('ready', v);
+const wButton = (e, v) => { e.firstElementChild.innerHTML = icon(ICON(v)); e.querySelector('em').textContent = NAME(v); e.setAttribute('aria-label', NAME(v)); }, wCost = (e, v) => { e.style.setProperty('--cd', v); e.classList.toggle('wait', v > 0); }, wHot = (e, v) => e.classList.toggle('hot', v), wShow = (e, v) => { e.hidden = !v; };
 function drawHud() {
   for (let t = 0; t < 2; t++) {
     const u = active(M, t), S = H$.side[t]; if (H$.last['on' + t] === undefined) H$.last['on' + t] = u.id; if (H$.last['on' + t] !== u.id) { hud(); return drawHud(); }
-    set(S.hp, 'h' + t, Math.ceil(u.hp / u.max * 200) / 200, (e, v) => { sx(e, v); sx(S.lag, v); S.e.classList.toggle('low', v < .28); }); set(S.soft, 'l' + t, Math.ceil((u.hp + u.loose) / u.max * 200) / 200, sx); set(S.gas, 'g' + t, Math.round(u.gas / 2) / 50, sx); set(S.gas, 'w' + t, u.winded > 0, (e, v) => e.parentNode.classList.toggle('dry', v));
-    for (let i = 0; i < 3; i++) set(S.meter[i], 'm' + t + i, Math.round(Math.max(0, Math.min(1, M.meter[t] - i)) * 20) / 20, (e, v) => { e.style.setProperty('--v', v); e.classList.toggle('full', v === 1); });
-    for (const m of S.mates) { set(m.i, 'c' + m.u.id, Math.ceil(m.u.hp / m.u.max * 40) / 40, sx); set(m.b, 'o' + m.u.id, !m.u.alive, (e, v) => e.classList.toggle('out', v)); if (!t) set(m.b, 'r' + m.u.id, m.u.alive && M.tagT[0] <= 0 && M.phase === 'fight', (e, v) => e.classList.toggle('ready', v)); }
+    set(S.hp, 'h' + t, Math.ceil(u.hp / u.max * 200) / 200, wLife, S); set(S.soft, 'l' + t, Math.ceil((u.hp + u.loose) / u.max * 200) / 200, sx); set(S.gas, 'g' + t, Math.round(u.gas / 2) / 50, sx); set(S.gas, 'w' + t, u.winded > 0, wDry);
+    for (let i = 0; i < 3; i++) set(S.meter[i], 'm' + t + i, Math.round(Math.max(0, Math.min(1, M.meter[t] - i)) * 20) / 20, wBar);
+    for (const m of S.mates) { set(m.i, 'c' + m.u.id, Math.ceil(m.u.hp / m.u.max * 40) / 40, sx); set(m.b, 'o' + m.u.id, !m.u.alive, wOut); if (!t) set(m.b, 'r' + m.u.id, m.u.alive && M.tagT[0] <= 0 && M.phase === 'fight', wReady); }
   }
-  const u = me(); for (const [id, k] of BTN) set($(id), id, offer(u, k), (e, v) => { e.firstElementChild.innerHTML = icon(ICON(v)); e.querySelector('em').textContent = NAME(v); e.setAttribute('aria-label', NAME(v)); });
-  const c = M.phase === 'finish' ? 1 : Math.min(1, M.meter[0] / SKILLS[pick(M, u, 's')].cost); set($('bS'), 'cd', Math.round((1 - c) * 40) / 40, (e, v) => { e.style.setProperty('--cd', v); e.classList.toggle('wait', v > 0); }); set($('bS'), 'hot', M.phase === 'finish' && M.winner === 0, (e, v) => e.classList.toggle('hot', v));
-  const held = u.heldBy !== -1 && M.units[u.heldBy].act?.id === 'mount'; set($('mash'), 'mash', held, (e, v) => { e.hidden = !v; }); if (held) $('mash').style.setProperty('--w', Math.min(1, u.esc));
+  const u = me(); for (const [id, k] of BTN) set($(id), id, offer(u, k), wButton);
+  const c = M.phase === 'finish' ? 1 : Math.min(1, M.meter[0] / SKILLS[pick(M, u, 's')].cost); set($('bS'), 'cd', Math.round((1 - c) * 40) / 40, wCost); set($('bS'), 'hot', M.phase === 'finish' && M.winner === 0, wHot);
+  const held = u.heldBy !== -1 && M.units[u.heldBy].act?.id === 'mount'; set($('mash'), 'mash', held, wShow); if (held) $('mash').style.setProperty('--w', Math.min(1, u.esc));
 }
 let wornAt = 0, comboT = 0; function showCombo(team, n, text, t = 1.3) { const e = $('combo'); e.classList.toggle('foe', team === 1); e.firstElementChild.textContent = n > 1 ? `${n} hits` : ''; e.lastElementChild.textContent = text; e.classList.add('on'); comboT = t; }
 let sayT = 0; function say(t, s = 1.2, cls = '') { const e = $('say'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'show ' + cls; sayT = s; }
@@ -187,7 +190,7 @@ addEventListener('blur', letGo);
 for (const el of [pad, ...document.querySelectorAll('.act')]) el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (mode === 'fight') e.preventDefault(); }, { passive: false }); document.addEventListener('contextmenu', e => { if (mode === 'fight') e.preventDefault(); });
 const gp = {}, PAD = [[2, 'p'], [3, 'k'], [1, 'g'], [5, 's'], [0, 'd']], still0 = [0, 0];
-function gamepad() { const g = navigator.getGamepads?.().find?.(p => p); if (!g) return null; const b = i => g.buttons[i]?.pressed; for (const [i, k] of PAD) { if (b(i) && !gp[i]) hit(k); gp[i] = b(i); } gp.block = b(4) || b(6); for (const [i, n] of [[14, 0], [15, 1]]) { if (b(i) && !gp[i]) swap(n); gp[i] = b(i); } const [x, y] = g.axes; return Math.hypot(x, y) > .2 ? [x, y] : still0; }
+function gamepad() { const g = navigator.getGamepads?.().find?.(p => p); if (!g) { for (const i in gp) gp[i] = false; return null; } const b = i => g.buttons[i]?.pressed; for (const [i, k] of PAD) { if (b(i) && !gp[i]) hit(k); gp[i] = b(i); } gp.block = b(4) || b(6); for (const [i, n] of [[14, 0], [15, 1]]) { if (b(i) && !gp[i]) swap(n); gp[i] = b(i); } const [x, y] = g.axes; return Math.hypot(x, y) > .2 ? [x, y] : still0; }
 // the stick works as you see it: up is away from the camera
 function steer() {
   const u = me(), k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0), g = gamepad(); let x = stick.x + k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (g ? g[0] : 0), y = stick.y + k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp') + (g ? g[1] : 0);
@@ -289,15 +292,15 @@ const SMOKE = { grav: 0, grow: 1 }, V = new THREE.Vector3(), UP = new THREE.Vect
 function camera(dt) {
   if (mode === 'pick' || !M) { const t = performance.now() / 1000; cam.position.set(calm ? 0 : Math.sin(t * .25) * .5, 2.3, portrait ? 11 : 4.6); cam.up.copy(UP); cam.lookAt(0, .8, -3); cam.setViewOffset(W, H, portrait ? 0 : W * .19, portrait ? H * .27 : H * .06, W, H); arena.look(cam.position); return; }
   const u = me(), v = foe(M, u), fin = M.phase === 'fatal', half = Math.tan(cam.fov * Math.PI / 360), ux = u.rx ?? u.x, uz = u.rz ?? u.z, vx = v.rx ?? v.x, vz = v.rz ?? v.z, dx = vx - ux, dz = vz - uz, sep = Math.hypot(dx, dz), won = M.phase === 'over', away = won || fin && sep > 4.5, lead = M.winner ? v : u, near = away ? 3 : sep;
-  cv.b += ((mode === 'title' ? .2 : portrait ? Math.max(.32, Math.min(1, .32 + (sep - 1.5) * .3)) : .14) - cv.b) * (1 - Math.exp(-dt * 3)); const beta = cv.b; let a = cv.a;
+  cv.b += ((mode === 'title' ? .2 : portrait ? Math.max(.32, Math.min(1, .32 + (sep - 1.5) * .3)) + Math.max(0, Math.min(.4, (sep - 3.8) * .06)) : .14) - cv.b) * (1 - Math.exp(-dt * 5)); const beta = cv.b; let a = cv.a;
   if (sep > .5) { const th = Math.atan2(dx, dz), l = wrap(th - Math.PI / 2 - beta - cv.a), r = wrap(th + Math.PI / 2 + beta - cv.a); a = cv.a + (cv.fresh || Math.abs(l) <= Math.abs(r) + .25 ? l : r); }
   if (won) a = lead.yaw + (portrait ? .5 : .7); if (fin) { cv.fatal += dt; a = cv.a + Math.sin(cv.fatal * .8) * .5; }
   const g = Math.PI / 2 - beta, wide = near * .5 * Math.abs(Math.sin(g)) + (portrait ? 1.35 : 2.1), deep = near * .5 * Math.cos(g), high = won ? lead.ry || 0 : Math.max(u.ry || 0, v.ry || 0);
-  let d = Math.max(wide / (half * cam.aspect) + deep, portrait ? 7.6 : 7.4) + Math.min(fin ? 6 : 3, Math.max(0, high - 1)) * .9; d = Math.min(d, 21); if (M.phase === 'ready') d *= 1.35 - Math.min(1, M.phaseT / 1.8) * .35; if (M.phase === 'over' || M.phase === 'finish') d *= .88; if (fin) d *= .85;
+  let d = Math.max(wide / (half * cam.aspect) + deep, portrait ? 7.6 : 7.4) + Math.min(fin ? 6 : 3, Math.max(0, high - 1)) * .9; d = Math.min(d, 28); if (M.phase === 'ready') d *= 1.35 - Math.min(1, M.phaseT / 1.8) * .35; if (M.phase === 'over' || M.phase === 'finish') d *= .88; if (fin) d *= .85;
   const k = cv.fresh ? 1 : 1 - Math.exp(-dt * 10), ka = cv.fresh ? 1 : 1 - Math.exp(-dt * (fin || won ? 2 : 3)); cv.fresh = false; const w = away ? (M.winner ? 1 - .6 / Math.max(1.2, sep) : .6 / Math.max(1.2, sep)) : .5;
   cv.x += (ux + dx * w - cv.x) * k; cv.z += (uz + dz * w - cv.z) * k; cv.y += (.85 + Math.min(1.7, high * .42) - cv.y) * k; cv.a += wrap(a - cv.a) * ka; cv.d += (d - cv.d) * (1 - Math.exp(-dt * (d > cv.d ? 11 : 3))); punch *= Math.exp(-dt * 7);
-  const el = portrait ? .36 : .2, D = cv.d * (1 - punch * .1), s2 = shake * shake * .34, j = () => (Math.random() - .5) * s2; shake = Math.max(0, shake - dt * 2.6);
-  cam.position.set(cv.x + Math.sin(cv.a) * Math.cos(el) * D + j(), cv.y + Math.sin(el) * D + j(), cv.z + Math.cos(cv.a) * Math.cos(el) * D + j()); V.set(cv.x, cv.y, cv.z); cam.up.copy(UP); cam.lookAt(V);
+  const el = portrait ? .36 : .2, D = cv.d * (1 - punch * .1), s2 = shake * shake * .34; shake = Math.max(0, shake - dt * 2.6);
+  cam.position.set(cv.x + Math.sin(cv.a) * Math.cos(el) * D + (Math.random() - .5) * s2, cv.y + Math.sin(el) * D + (Math.random() - .5) * s2, cv.z + Math.cos(cv.a) * Math.cos(el) * D + (Math.random() - .5) * s2); V.set(cv.x, cv.y, cv.z); cam.up.copy(UP); cam.lookAt(V);
   // keep the fight clear of the bars above and the buttons below
   if (mode === 'end') cam.setViewOffset(W, H, portrait ? 0 : -W * .2, portrait ? H * .24 : 0, W, H); else if (mode === 'title') cam.setViewOffset(W, H, 0, portrait ? -H * .02 : -H * .04, W, H); else cam.setViewOffset(W, H, 0, portrait ? (fin ? 0 : lesson ? -H * .015 : H * .06) : -H * .06, W, H);
   arena.look(cam.position, cv, dt);
@@ -333,7 +336,7 @@ async function boot() {
   await photograph(v => bar(.6 + v * .38)); setLevel(level); addEventListener('resize', size); if (team.length) look = team[0];
   $('faces').innerHTML = ['bear', 'octopus', 'penguin'].map(k => `<img src="${pics.face[k]}" alt="">`).join('');
   go('title'); advance(.016); renderer.compile(scene, cam);
-  if (DEBUG) { window.game = { run(sec, draw = 1) { for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60); if (draw) renderer.render(scene, cam); }, get M() { return M; }, get mode() { return mode; }, go, press: hit, bring, stick, cv, setLevel, learn, get lesson() { return lesson; }, get me() { return me(); }, get foe() { return foe(M, me()); }, skipPractice() { save.learnt = 3; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }), set team(t) { team = t; }, cast: () => cast, snd, begin }; } else requestAnimationFrame(t => { last = t; frame(t); });
+  if (DEBUG) { window.game = { run(sec, draw = 1) { for (let t = 0; t < sec; t += 1 / 60) advance(1 / 60); if (draw) renderer.render(scene, cam); }, get M() { return M; }, get mode() { return mode; }, go, press: hit, bring, stick, cv, setLevel, learn, get lesson() { return lesson; }, get me() { return me(); }, get foe() { return foe(M, me()); }, onScreen(o) { cam.updateMatrixWorld(); const q = V.set(o.rx, o.ry + .7, o.rz).project(cam); return [+q.x.toFixed(2), +q.y.toFixed(2)]; }, skipPractice() { save.learnt = 3; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }), set team(t) { team = t; }, cast: () => cast, snd, begin }; } else requestAnimationFrame(t => { last = t; frame(t); });
   window.done = 1;
 }
 boot().catch(e => { console.error(e); $('loadMsg').textContent = 'This browser could not start the 3D view. Try the latest Chrome, Safari or Firefox.'; });

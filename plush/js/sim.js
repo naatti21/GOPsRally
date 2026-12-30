@@ -108,6 +108,8 @@ function wornBy(s, u) { const id = u.act?.id, W = s.worn[u.team]; if (!id || MOV
 const SCALE = [1, 1, .92, .84, .74, .64, .55, .47, .4, .34];
 export function strike(s, u, v, m) {
   if (!v.alive || v.away || v.entering || v.fallen || v.heldBy !== -1 && v.heldBy !== u.id) return null;
+  // once it is decided, nothing still in the air may change it: only the winner strikes, and not during the finishing move
+  if (s.phase !== 'fight' && !(s.phase === 'finish' && u.team === s.winner)) return null;
   if (v.inv > 0) { if (v.act?.id === 'dodge' && !v.act.slip) { v.act.slip = true; s.meter[v.team] = Math.min(BARS, s.meter[v.team] + .15); emit(s, 'dodged', { u: v.id, by: u.id, x: v.x, y: v.y + 1.6, z: v.z }); } return null; }
   const low = m.h === 'low', flat = v.down > 0 && v.ground; if (flat && !m.otg) return null;
   let dx = v.x - u.x, dz = v.z - u.z; { const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n; } if (m.along) { dx = fx(u); dz = fz(u); }
@@ -296,18 +298,19 @@ function stepClaw(s) {
   else if (c.mode === 'lift') { c.y += 9 * dt * Math.min(1, c.t * 3); v.x = c.x; v.z = c.z; v.y = c.y - 1.35; v.ground = false; if (c.y > 9.5) { v.away = true; v.y = 0; c.held = -1; s.fell = null; c.mode = 'idle'; c.t = 0; c.y = CLAW_TOP + 3; } }
 }
 
+function mind(s, u) { if (u.last) u.mx = u.mz = 0; else if (u.id !== s.control && u.alive) think(s, u); }
 export function step(s) {
   s.t += DT; s.phaseT += DT; const a = active(s, 0), b = active(s, 1);
   if (s.phase === 'ready') { if (s.phaseT > 2.4) { s.phase = 'fight'; s.phaseT = 0; emit(s, 'fight', {}); } }
   else if (s.phase === 'fight') {
     s.time += DT; if (s.time > LATE && !s.late) { s.late = true; emit(s, 'late', {}); }
-    for (const t of [0, 1]) { s.tagT[t] = Math.max(0, s.tagT[t] - DT); if (s.next[t] > 0 && (s.next[t] -= DT) <= 0) { const u = active(s, t), n = s.units.find(o => o.team === t && o.alive && o.id > u.id) || s.units.find(o => o.team === t && o.alive); s.on[t] = n.id; if (s.control === u.id) s.control = n.id; const w = foe(s, n), k = w.x > 0 ? -1 : 1; enter(s, n, clamp(w.x + k * 4, -8, 8), clamp(w.z, -4, 3)); emit(s, 'next', { u: n.id, team: t }); } }
+    for (let t = 0; t < 2; t++) { s.tagT[t] = Math.max(0, s.tagT[t] - DT); if (s.next[t] > 0 && (s.next[t] -= DT) <= 0) { const u = active(s, t), n = s.units.find(o => o.team === t && o.alive && o.id > u.id) || s.units.find(o => o.team === t && o.alive); s.on[t] = n.id; if (s.control === u.id) s.control = n.id; const w = foe(s, n), k = w.x > 0 ? -1 : 1; enter(s, n, clamp(w.x + k * 4, -8, 8), clamp(w.z, -4, 3)); emit(s, 'next', { u: n.id, team: t }); } }
   } else if (s.phase === 'finish') { if (s.phaseT > 6) fall(s); }
   else if (s.phase === 'over' && s.phaseT > 2.8) { s.phase = 'done'; s.phaseT = 0; emit(s, 'done', { team: s.winner }); }
-  if (s.phase === 'fight' || s.phase === 'finish') for (const u of [a, b]) if (u.id !== s.control && u.alive && !u.last) think(s, u); else if (u.last) u.mx = u.mz = 0;
+  if (s.phase === 'fight' || s.phase === 'finish') { mind(s, a); mind(s, b); }
   for (const u of s.units) if (s.fell !== u.id || s.claw.held !== u.id) stepUnit(s, u);
   bodies(s); stepBalls(s); stepFluff(s); stepClaw(s);
-  for (const t of [0, 1]) { const C = s.combo[t], v = active(s, 1 - t); if (v.stun > 0 || v.launched || v.dizzy > 0 || v.heldBy !== -1 || v.stuck > 0) C.t = Math.max(C.t, .25); else if (C.n) C.t = Math.min(C.t, .25); if (C.t > 0 && (C.t -= DT) <= 0) { if (C.n > 1) emit(s, 'combo', { team: t, n: C.n, dmg: C.dmg }); C.n = 0; C.dmg = 0; C.wall = false; } }
+  for (let t = 0; t < 2; t++) { const C = s.combo[t], v = active(s, 1 - t); if (v.stun > 0 || v.launched || v.dizzy > 0 || v.heldBy !== -1 || v.stuck > 0) C.t = Math.max(C.t, .25); else if (C.n) C.t = Math.min(C.t, .25); if (C.t > 0 && (C.t -= DT) <= 0) { if (C.n > 1) emit(s, 'combo', { team: t, n: C.n, dmg: C.dmg }); C.n = 0; C.dmg = 0; C.wall = false; } }
 }
 export function fall(s) { const v = active(s, 1 - s.winner); s.phase = 'over'; s.phaseT = 0; v.last = false; v.dizzy = 0; out(s, v); s.fell = null; emit(s, 'ko', { u: v.id, by: s.on[s.winner], x: v.x, y: v.y, z: v.z, last: true }); emit(s, 'match', { team: s.winner }); }
 

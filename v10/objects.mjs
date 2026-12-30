@@ -245,6 +245,7 @@ const wood=()=>SKIN.wood,PLAN={
   table:{add:extra.table,skin:wood},campfire:{add:extra.campfire},snowman:{add:extra.snowman},dome:{add:extra.dome},camper:{add:extra.camper},caravan:{add:extra.caravan},
   tractor:{add:extra.tractor},turbine:{add:extra.turbine},tower:{add:extra.tower,skin:wood},jetty:{skin:wood},
   rock:{skin:()=>SKIN.rock},rockMoss:{skin:()=>SKIN.rock},limestone:{skin:()=>SKIN.rock},searock:{skin:()=>SKIN.rock},
+  boards:{skin:wood},sawmill:{skin:v=>v.c[0]>.8?0:SKIN.boards},church:{skin:v=>v.p[1]>16.7||v.c[2]>v.c[0]?0:SKIN.stone},
   stonewall:{skin:()=>SKIN.rock},stonehouse:{skin:()=>SKIN.stone},stonetower:{skin:()=>SKIN.stone},lighthouse:{skin:v=>v.p[1]<1.2||v.p[0]>2.5?SKIN.stone:0}
 };
 const patch=p=>Math.sin(p[2]*3.6+p[0]*2.4+1)+Math.sin(p[1]*4.2-p[2]*2)*.6>.25?[.94,.90,.83]:[.50,.25,.14];

@@ -1,7 +1,7 @@
 import {closedSpline,gaussian,bump} from "./spline.mjs";
-// Gravel Ridge, unchanged from 0.7: the west straight carries the crest, the
+// Gravel Ridge, the line of 0.7 with slightly lower jumps: the west straight carries the crest, the
 // north side a chicane, the inner bend a tight hairpin and the south straight
-// a kicker. The test compares it with v07/circuit.mjs number for number.
+// a kicker.
 const path=closedSpline([
   [-260,-225],[-260,-105],[-260,30],[-260,175],[-226,263],
   [-152,302],[-72,228],[10,305],[95,225],[175,295],[262,245],[292,145],
@@ -20,8 +20,8 @@ export const circuit = {
   offsets:OFFSETS, centerline,
   relief(s) {
     const bankWeight=bump(s,bankCenter,120);
-    const crestHeight=3.3*gaussian(s,crest,35)*bump(s,crest,120);
-    const kicker=2.3*gaussian(s,crest2,27)*bump(s,crest2,95);
+    const crestHeight=3.0*gaussian(s,crest,35)*bump(s,crest,120);
+    const kicker=2.2*gaussian(s,crest2,27)*bump(s,crest2,95);
     const hill=8*gaussian(s,hillCenter,93)*bump(s,hillCenter,230);
     return {height:crestHeight+kicker+hill+2.5*bankWeight,bank:-.17*bankWeight};
   }

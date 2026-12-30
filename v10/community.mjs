@@ -7,7 +7,7 @@ const local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // These courses are not on the server yet: until they are, every copy keeps its own list.
 export const OPEN=false;
 const API=local?new URLSearchParams(location.search).get("board"):OPEN?LIVE:null;
-const FRESH=30000, TIMEOUT=12000, OUTBOX="gops.rally9.outbox";
+const FRESH=30000, TIMEOUT=12000, OUTBOX="gops.rally10.outbox";
 export const TOP=10;
 export const sameName=(a,b)=>a.normalize("NFC").toLowerCase()===b.normalize("NFC").toLowerCase();
 

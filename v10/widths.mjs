@@ -5,7 +5,7 @@
 import {noise} from "./noise.mjs";
 import {profile} from "./spline.mjs";
 export const ROAD_HALF=9.5;
-const NARROWEST=7, WIDEST=13.5, STEP=2, TWIST=.0036;
+const NARROWEST=7, WIDEST=13.5, STEP=2, TWIST=.0021;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 // Metres from the middle of the road for a step across it, on a side that wide.
@@ -16,9 +16,12 @@ export const place=(lateral,half)=>{
 
 // base: [s, half width] points along the lap, by the character of each part.
 // hold: [from, to, half width] where something built sets the width, such as a bridge.
-// lean: metres of rise per metre across, in the tightest bends. crown: how much
-// a straight falls to both sides. adverse: [s, reach] where a bend leans out.
-export function shaped(track,{base,hold=[],lean=.12,crown=.022,adverse=[],seed=0}){
+// camber: [s, lean, reach] for each bend: metres of rise per metre across into
+// the bend, below zero where the road falls outwards. No two neighbours alike:
+// a hairpin on a hillside is nearly flat, a fast sweeper leans, a bowl a lot.
+// lean: the little a bend without an entry leans. crown: how much a straight
+// falls to both sides.
+export function shaped(track,{base,hold=[],lean=.02,crown=.022,camber=[],seed=0}){
   const {lap}=track,n=Math.ceil(lap/STEP),step=lap/n,wide=profile(lap,base,36);
   const curve=new Float64Array(n),points=Array.from({length:n},(_,i)=>track.centerline(i*step));
   const at=(table,s)=>{const u=((s%lap+lap)%lap)/step,i=Math.floor(u)%n,f=u-Math.floor(u);return table[i]*(1-f)+table[(i+1)%n]*f;};
@@ -55,19 +58,22 @@ export function shaped(track,{base,hold=[],lean=.12,crown=.022,adverse=[],seed=0
     }
     return soft;
   });
+  // The entry whose reach covers this place, the closest when two overlap.
+  const nearest=s=>{
+    let found=null,least=1;
+    for(const entry of camber){const d=away(s,entry[0])/entry[2];if(d<least){least=d;found=entry;}}
+    return found;
+  };
   const banks=new Float64Array(n),crowns=new Float64Array(n);
   for(let i=0;i<n;i++){
     const s=i*step,deck=track.bridges?.some(([from,to])=>s>from-24&&s<to+24);
-    let bank=-Math.sign(along[i])*Math.min(lean,Math.max(0,Math.abs(along[i])-.002)*lean/.017);
-    for(const [where,reach] of adverse)bank*=1-1.5*ease(1.6*(1-away(s,where)/reach));
+    // Every bend leans as much as its own entry says, most in its tightest part.
+    let bank=-Math.sign(along[i])*lean*Math.min(1,Math.max(0,Math.abs(along[i])-.002)/.012);
+    const bend=nearest(s);
+    if(bend)bank=-Math.sign(bends[Math.round(bend[0]/step)%n])*bend[1]*ease(1.15*(1-away(s,bend[0])/bend[2]));
     if(deck)bank*=.35;
     banks[i]=bank;
     crowns[i]=deck?0:crown*(1-ease(Math.abs(bank)/.05));
-  }
-  // A course's own banked bend counts where it leans the same way.
-  if(!track.rolling)for(let i=0;i<n;i++){
-    const own=track.relief(i*step).bank;
-    if(own*banks[i]>=0&&Math.abs(own)>Math.abs(banks[i]))banks[i]=own;
   }
   // From one lean to the next the road turns over slowly: a quick twist makes
   // its rising edge a ramp that throws the car.

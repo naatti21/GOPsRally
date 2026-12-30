@@ -1,26 +1,19 @@
-// 0.10 is a new look, new sounds and two new courses. On the four courses of
-// 0.9 every car drives to the same tick as before.
+// 0.10 has new looks, sounds and courses, but a car must feel exactly like it
+// did in 0.9: everything that moves it is the same, letter for letter.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {CARS} from "../cars.mjs";
 
 const read=(version,name)=>readFile(new URL(`../../${version}/${name}`,import.meta.url),"utf8");
 
-test("what the simulation is made of is the same as in 0.9",async()=>{
-  for(const name of ["handling","drive","suspension","contact","cars","ground","surface","terrain","widths","spline","noise","solids","scenery","bridges","race","replay","land","course",
-    "circuit","rain","frost","salmon","coast","camp"])
+test("steering, tyres, springs and cars are the ones of 0.9",async()=>{
+  for(const name of ["handling","drive","suspension","contact","cars","ground","surface","terrain","spline","noise","solids","bridges"])
     assert.equal(await read("v10",name+".mjs"),await read("v09",name+".mjs"),name);
 });
 
-test("the same buttons give the same lap in 0.9 and 0.10",async()=>{
-  const laps=async(version,id,car)=>{
-    const [{createCourse},{createRace,stepRace},{raceButtons}]=await Promise.all(["course","race","tests/circuit-driver"].map(name=>import(`../../${version}/${name}.mjs`)));
-    const {surface}=createCourse(id),race=createRace(surface,null,car);
-    while(!race.laps.length)stepRace(surface,race,raceButtons(surface,race.drive.state));
-    const {x,y,z}=race.drive.state;
-    return [race.laps[0],race.tick,x,y,z];
-  };
-  for(const [i,id] of ["ridge","rain","frost","salmon"].entries())
-    assert.deepEqual(await laps("v10",id,CARS[i].id),await laps("v09",id,CARS[i].id),id);
+test("times and replays of the changed courses never mix with those of 0.9",async()=>{
+  for(const name of ["race","preview","community"])assert(!(await read("v10",name+".mjs")).includes("rally9"),name);
+  const version=text=>text.match(/VERSION=(\d+), CAR_VERSION=(\d+)/).slice(1).map(Number);
+  const old=version(await read("v09","replay.mjs"));
+  for(const number of version(await read("v10","replay.mjs")))assert(!old.includes(number));
 });

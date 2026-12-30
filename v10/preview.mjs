@@ -22,7 +22,7 @@ const $=id=>document.getElementById(id);
 const store={getItem:key=>localStorage.getItem(key),setItem:(key,v)=>localStorage.setItem(key,v)};
 const read=key=>{ try { return localStorage.getItem(key); } catch { return null; } };
 const write=(key,value)=>{ try { localStorage.setItem(key,value); } catch { /* No storage. */ } };
-const COURSE_KEY="gops.rally9.course", WAY_KEY="gops.rally9.reverse", NICK_KEY="gops.rally9.nick", CAR_KEY="gops.rally9.car";
+const COURSE_KEY="gops.rally10.course", WAY_KEY="gops.rally10.reverse", NICK_KEY="gops.rally10.nick", CAR_KEY="gops.rally10.car";
 // Let the loading card paint before the landscape is built in one go.
 await new Promise(resolve=>setTimeout(resolve,40));
 const renderer=createRenderer($("scene3d"));
@@ -76,8 +76,8 @@ function start(renderer) {
     show();
     return {get value(){return choices[at][0];},note(text){button.lastElementChild.textContent=text??choices[at][1];}};
   }
-  const ghostOption=option("ghost","gops.rally9.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally9.codriver",READERS,()=>{});
-  const daytime=option("daytime","gops.rally9.time",[["day","DAY"],["night","NIGHT"]],()=>renderer.setNight(daytime.value==="night"));
+  const ghostOption=option("ghost","gops.rally10.ghost",GHOSTS,()=>callGhost()), reader=option("codriver","gops.rally10.codriver",READERS,()=>{});
+  const daytime=option("daytime","gops.rally10.time",[["day","DAY"],["night","NIGHT"]],()=>renderer.setNight(daytime.value==="night"));
   renderer.setNight((params.get("time")??daytime.value)==="night");
   // --- The car and the medals ---------------------------------------------------------
   function takeCar(next){

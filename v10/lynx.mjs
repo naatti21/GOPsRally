@@ -1,28 +1,31 @@
-import {closedSpline,profile,bump} from "./spline.mjs";
+import {profile} from "./spline.mjs";
+import {cornerPath} from "./corners.mjs";
 import {createGround} from "./ground.mjs";
 import {HILL_OFFSETS} from "./rain.mjs";
-// Lynx Lanes: village lanes up and down a hillside. Hardly a straight on it, so
-// brakes and a sharp nose count for more than power. Half asphalt, half gravel.
-const path=closedSpline([
-  [-210,-318],[-140,-328],[-75,-262],[-10,-335],[60,-262],[125,-335],[195,-262],[262,-325],[335,-285],[325,-195],[255,-152],[190,-215],
-  [125,-145],[60,-215],[-5,-145],[-70,-212],[-135,-150],[-200,-150],[-215,-70],[-150,-32],[-85,-92],[-20,-25],[45,-95],[110,-25],
-  [175,-92],[245,-60],[270,20],[205,72],[135,20],[70,85],[5,28],[-55,90],[-30,165],[45,170],[75,240],[10,290],[-60,235],
-  [-125,285],[-195,250],[-180,170],[-245,120],[-215,45],[-290,0],[-265,-75],[-325,-130],[-290,-205],[-325,-275],[-275,-325]
+// Lynx Lanes: farm roads with square corners between the fields, a narrow pass
+// up to a hill village and a forest road down. Brakes and a sharp nose count
+// for more than power; the corners are too square to be driven straight.
+const path=cornerPath([
+  [-215,-312,0],[-72,-312,24],[-46,-258,22],[84,-262,22],[96,-204,19],[195,-218,60],[262,-178,70],[332,-182,26],[330,-70,90],[346,-10,60],[328,68,24],[236,74,20],[226,-4,22],[128,-14,45],
+  [62,-92,40],[-30,-122,60],[-122,-112,19],[-20,0,70],[24,52,45],[138,88,28],[146,190,20],[252,200,22],[268,298,26],[122,304,24],[62,212,20],
+  [-34,204,22],[-52,292,24],[-165,300,34],[-190,190,60],[-108,104,22],[-152,26,20],[-262,48,26],[-296,-62,80],[-232,-152,24],[-318,-214,30],[-305,-312,36]
 ]);
 const {lap,centerline}=path;
-// Three terraces up the hill, an orchard on top and the long way down.
-const climb=profile(lap,[[0,6],[150,8],[330,7],[480,11],[640,20],[780,25],[950,24],[1100,29],[1230,37],[1400,43],[1550,42],[1700,49],[1850,58],[2000,57],
-  [2150,62],[2300,60],[2450,63],[2600,56],[2750,45],[2850,41],[2980,29],[3100,18],[3220,10]]);
+// Level fields first, then the pass up to the hill village and a wooded way down.
+const climb=profile(lap,[[0,8],[180,9],[300,12],[420,10],[550,15],[630,14],[770,20],[890,22],[1000,17],[1120,12],[1230,13],[1364,9],[1470,14],[1565,22],[1681,33],[1777,42],
+  [1876,52],[1964,59],[2100,63],[2206,58],[2296,54],[2379,47],[2482,46],[2586,36],[2699,25],[2783,22],[2887,15],[2994,16],[3095,9],[3191,10],[3282,7]],26);
 export const lynx={
-  // No jumps: the bends follow each other too closely to land anywhere.
-  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps:[], rolling:true,
+  // No jumps: the corners follow each other too closely to land anywhere.
+  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps:[], rolling:true, dress:[1,1786,2116],
   // Hills and hollows of the country around the road: [x, z, radius, metres].
   landforms:[
-    [180,190,78,34],[230,300,80,30],[-110,40,34,9],[-40,-120,30,6],[-430,-60,95,54],[-440,-260,90,40],[-410,160,95,62],[-330,330,90,58],
-    [-60,420,95,56],[120,430,90,48],[400,190,90,46],[440,-20,90,40],[455,-220,90,34],[330,-430,90,26],[60,-450,95,30],[-190,-450,90,30]
+    [200,255,30,6],[215,400,85,46],[55,460,85,56],[-130,430,90,58],[-310,330,90,60],[-430,140,95,60],[-440,-60,90,36],[390,250,80,58],[440,60,85,30],
+    [450,-160,90,22],[330,-420,95,18],[60,-440,95,14],[-200,-440,95,16],[-40,120,34,12],[-180,-80,34,8]
   ],
   relief(s){return {height:climb(s),bank:0};},
-  ground:createGround(lap,[[0,"asphalt"],[560,"gravel"],[1330,"asphalt"],[1960,"gravel"],[2660,"asphalt"]],[
-    ["gravel",330,-3.6,16,4],["gravel",1600,3.8,16,4],["gravel",3000,-3.8,15,4]
+  ground:createGround(lap,[[0,"asphalt"],[550,"gravel"],[1755,"asphalt"],[2120,"gravel"],[2840,"asphalt"]],[
+    // Mud and stones that the cars before have dragged out of the cut corners.
+    ["mud",392,3.9,13,3.8],["mud",645,3.8,14,3.8],["mud",1402,-3.8,12,3.8],["mud",1710,3.8,13,3.8],["gravel",1895,-3.8,12,3.8],
+    ["mud",2725,3.8,13,3.8],["gravel",2910,-3.8,13,3.8],["mud",3120,3.9,13,3.8]
   ],5)
 };

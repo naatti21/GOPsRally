@@ -44,7 +44,7 @@ void main(){vW=aPos;vN=aNormal;vRoad=aRoad;vAway=distance(aPos,uEye);gl_Position
 
 export const groundFS=HEAD+LIGHT+CARSHADOW+WORLD+`
 in vec3 vW; in vec3 vN; in vec4 vRoad; in float vAway; out vec4 frag;
-uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec2 uRoof; uniform vec3 uSea,uShoal,uCliff; uniform vec4 uDecks; // length, finish; bridges from, to
+uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec2 uRoof; uniform vec3 uSea,uShoal,uCliff; uniform vec3 uDress; uniform vec4 uDecks; // length, finish; bridges from, to
 void main(){
   vec2 w=vW.xz;
   vec4 broad=texture(uNoise,w*.0071), mid=texture(uNoise,w*.041);
@@ -141,6 +141,32 @@ void main(){
       vec3 m=mix(vec3(.060,.036,.022),vec3(.115,.070,.042),mid.r*.5+streak*.5);
       m*=.70+.5*fine.r;m*=1.-.45*packed;
       gravel=mix(gravel,m,mud);loud=mix(loud,1.35,mud);gloss=max(gloss,mud*(.10+.42*packed));
+    }
+    // One stretch of a course may be laid by hand: 1 cobbles, 2 a causeway of logs.
+    if(uDress.z>.5){
+      float on=step(uDress.x,vRoad.y+(mid.r-.5)*3.)*step(vRoad.y+(mid.g-.5)*3.,uDress.y);
+      if(on>0.){
+        float clear=1.-smoothstep(.25,.8,fwidth(vRoad.y)*2.4);
+        if(uDress.z<1.5){
+          // Setts in arcs across the street, a gutter of darker stone along each side.
+          vec2 q=vec2(vRoad.x*2.7,vRoad.y*2.4+a*a*.045);q.x+=.5*mod(floor(q.y),2.);
+          vec2 cell=floor(q),f=abs(fract(q)-.5);
+          float tone=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.55), joint=smoothstep(.36,.47,max(f.x,f.y));
+          vec3 c=mix(vec3(.205,.190,.170),vec3(.335,.315,.285),mix(.5,tone,clear))*(.80+.36*fine.r);
+          c=mix(c,vec3(.085,.078,.066),joint*clear*.85+(1.-clear)*.22);
+          c=mix(c,c*.62,smoothstep(7.4,7.7,a)*(1.-smoothstep(8.5,8.8,a)));
+          c*=1.-.35*packed;
+          gravel=mix(gravel,c,on);loud=mix(loud,.5*clear,on);gloss=mix(gloss,.10*(1.-joint),on);
+        } else {
+          float k=vRoad.y*2.3,row=floor(k),f=fract(k)-.5;
+          float tone=fract(sin(row*78.233)*43758.55), round=sqrt(max(0.,1.-f*f*3.7));
+          vec3 c=mix(vec3(.150,.105,.072),vec3(.330,.245,.165),mix(.5,tone,clear));
+          c*=.72+.5*texture(uNoise,vec2(vRoad.x*.035+row*.31,row*.17)).r;
+          c*=mix(.78,.34+.80*round,clear);
+          c=mix(c,vec3(.075,.048,.030),packed*.55+smoothstep(.62,.72,broad.g)*.35);
+          gravel=mix(gravel,c,on);loud=mix(loud,.25,on);gloss=mix(gloss,.10*round,on);
+        }
+      }
     }
     float rim=(fine.r-.5)*.10+(mid.g-.5)*.06;
     float ice=smoothstep(.46,.60,patches.b+rim), pool=smoothstep(.47,.55,patches.a+rim);
@@ -400,7 +426,7 @@ export const puffFS=HEAD+LIGHT+`
 in vec2 vC; in vec4 vI; in float vSun; in float vAway; in vec2 vSeed; flat in int vTone; out vec4 frag;
 uniform sampler2D uNoise; uniform vec3 uRight,uUp;
 // In the order of TONES in dust.mjs.
-const vec3 SHADE[14]=vec3[14](vec3(.215,.145,.145),vec3(.10,.062,.040),vec3(.42,.49,.62),vec3(.30,.36,.42),vec3(.34,.34,.37),
+const vec3 SHADE[14]=vec3[14](vec3(.235,.170,.120),vec3(.10,.062,.040),vec3(.42,.49,.62),vec3(.30,.36,.42),vec3(.34,.34,.37),
   vec3(.30,.19,.11),vec3(.48,.20,.05),vec3(.12,.18,.06),vec3(.45,.33,.14),vec3(.28,.20,.44),vec3(.50,.05,.04),vec3(.05,.16,.42),vec3(4.),vec3(3.,1.1,.2));
 const vec3 LIT[14]=vec3[14](vec3(.90,.60,.365),vec3(.30,.195,.125),vec3(1.05,1.02,1.02),vec3(.95,.97,.98),vec3(.72,.71,.72),
   vec3(.92,.66,.42),vec3(1.15,.62,.16),vec3(.42,.52,.18),vec3(1.05,.86,.46),vec3(.72,.58,1.),vec3(1.15,.22,.14),vec3(.20,.50,1.15),vec3(6.),vec3(5.,3.,.9));

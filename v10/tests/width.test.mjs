@@ -43,16 +43,20 @@ test("the other direction has the same width, lean and crown",()=>{
   }
 });
 
-test("most bends lean in, one on each course leans out",()=>{
+test("no two courses, and few bends in one, lean alike: some hold the car, some let it go",()=>{
   for(const {id} of TRACKS){
-    const track=courseTrack(id,false);let into=0,out=0;
+    const track=courseTrack(id,false),leans=[];
+    let most=0,sign=0;
     for(let s=0;s<track.lap;s+=2){
-      const {curve}=track.centerline(s),{bank}=track.relief(s);
-      if(Math.abs(curve)<.01||Math.abs(bank)<.02)continue;
-      if(-bank*Math.sign(curve)>0)into+=2;else out+=2;
+      const {curve}=track.centerline(s),{bank}=track.relief(s),turn=Math.abs(curve)>.008?Math.sign(curve):0;
+      if(turn!==sign){if(sign)leans.push(most);most=0;sign=turn;}
+      if(turn&&Math.abs(bank)>Math.abs(most))most=-bank*turn;
     }
-    assert(into>out*4,`${id} into ${into} out ${out}`);
-    assert(out>=8,`${id} has no bend that leans out`);
+    // A road engineer's numbers: nothing is a wall, and most bends are nearly flat.
+    assert(Math.max(...leans)<=.125&&Math.max(...leans)>=.075,`${id} steepest ${Math.max(...leans)}`);
+    assert(leans.filter(lean=>lean>.075).length<=3,`${id} leans hard everywhere`);
+    assert(leans.filter(lean=>lean<.045).length>=leans.length*.45,`${id} has too few flat bends`);
+    assert(new Set(leans.map(lean=>Math.round(lean*100))).size>=5,`${id} bends are all alike`);
   }
 });
 

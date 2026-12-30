@@ -24,8 +24,8 @@ export const COVERAGE=.8;
 const MAX_STEP=4;
 // Every course and direction has its own record and list.
 export const boardId=(course,reverse)=>`${course}.${reverse?"reverse":"forward"}`;
-const bestKey=id=>"gops.rally9.best.v3."+id;
-const boardKey=id=>"gops.rally9.top10.v3."+id;
+const bestKey=id=>"gops.rally10.best.v3."+id;
+const boardKey=id=>"gops.rally10.top10.v3."+id;
 
 export function readBest(storage,id) {
   try {

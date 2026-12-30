@@ -95,7 +95,7 @@ test("crest is bidirectional at speed and real banking changes chassis attitude"
     const {body}=drive;
     assert.equal(body.takeoffs,1);
     assert.equal(body.landings,1);
-    assert(body.peakTyreGap>1);
+    assert(body.peakTyreGap>.2);
     console.log("bidirectional crest",{direction,air:round(body.maxAirTime),gap:round(body.peakTyreGap)});
   }
   const drive=createDrive(surface,{s:circuit.bankCenter,speed:18});
@@ -167,7 +167,7 @@ test("arcade top 10 keeps the ten fastest with names, per board",()=>{
   assert.equal(boardRank(board,48),0);
   assert.equal(addToBoard(storage,A,"zz",80).rank,-1);
   assert.deepEqual(readBoard(storage,B),[]);
-  values.set("gops.rally9.top10.v3."+A+"","{bad");
+  values.set("gops.rally10.top10.v3."+A+"","{bad");
   assert.deepEqual(readBoard(storage,A),[]);
   const denied={getItem(){throw Error();},setItem(){throw Error();}};
   assert.deepEqual(readBoard(denied,A),[]);

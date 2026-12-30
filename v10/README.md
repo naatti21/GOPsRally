@@ -1,22 +1,25 @@
 # GOPs Rally 0.10: uusi ulkoasu, moottoriäänet ja rata joka autolle
 
-0.9 (kuvaus: [v09/README.md](../v09/README.md)) ja sen päälle tarkempi piirto, omat moottoriäänet kaikille autoille ja kaksi uutta rataa. Ajomalli, autojen luvut ja 0.9:n neljä rataa ovat tavulleen ennallaan, joten kierrosajat ja uusinnat ovat samat. `tests/same.test.mjs` valvoo tätä. Tallennusavaimet (`gops.rally9.*`) ja uusintaversio ovat siksi yhteiset 0.9:n kanssa.
+0.9 (kuvaus: [v09/README.md](../v09/README.md)) ja sen päälle tarkempi piirto, omat moottoriäänet kaikille autoille, kaksi uutta rataa ja vanhojen ratojen uudet kallistukset. Ajomalli ja autojen luvut ovat tavulleen 0.9:n (`tests/same.test.mjs`). Radat muuttuivat, joten tallennusavaimet (`gops.rally10.*`) ja uusintaversiot (11 ja 12) ovat omat.
 
 ## Radat ja autot
 
-Kovaa ajavan testikuljettajan (`tests/hard-driver.mjs`) paras lentävä kierros eteenpäin, ero radan nopeimpaan:
+Kovaa ajavan testikuljettajan (`tests/hard-driver.mjs`, ajolinja reunasta reunaan) paras lentävä kierros eteenpäin, ero radan nopeimpaan:
 
 | Rata | KETTU | SUSI | ILVES | KARHU |
 |---|---|---|---|---|
-| Gravel Ridge | +0,5 % | **nopein** | +3,2 % | +5,5 % |
-| Rainy Hollow | +2,1 % | **nopein** | +6,2 % | +7,1 % |
-| Frost Lake | **nopein** | +7,8 % | +2,6 % | +0,2 % |
-| Salmonsnake Tail | +0,4 % | **nopein** | +3,8 % | +10,1 % |
-| Lynx Lanes (uusi) | +3,5 % | +6,1 % | **nopein** | +10,4 % |
-| Bear Mire (uusi) | +2,7 % | +3,5 % | +7,9 % | **nopein** |
+| Gravel Ridge | **nopein** | +0,5 % | +1,5 % | +5,1 % |
+| Rainy Hollow | **nopein** | +0,6 % | +2,3 % | +7,5 % |
+| Frost Lake | +0,9 % | ei maaliin | **nopein** | +0,4 % |
+| Salmonsnake Tail | +2,3 % | **nopein** | +5,1 % | +11,1 % |
+| Lynx Lanes (uusi) | +1,8 % | +1,8 % | **nopein** | +10,8 % |
+| Bear Mire (uusi) | +3,5 % | +6,9 % | +10,0 % | **nopein** |
 
-- **Lynx Lanes** (3,3 km, `lynx.mjs`): kyläteitä mäkeen ja alas, mutka toisensa perään, puolet asfalttia ja puolet soraa. Ei hyppyjä. Takaperin KETTU on 0,2 % päässä ILVEKSESTÄ.
-- **Bear Mire** (3,4 km, `bear.mjs`): pitkiä mutapätkiä ja kahlaamoita suon ympäri, yksi hyppy lähtösuoralla.
+- **Lynx Lanes** (3,4 km, `lynx.mjs`): maatilojen välisiä teitä suorakulmaisin mutkin, sola ylös mukulakiviseen kylään ja metsätie alas. Ei hyppyjä.
+- **Bear Mire** (3,5 km, `bear.mjs`): metsäautotie sahalta tukkisillalle suon yli, mutainen harju ja hakkuuaukea. Joki ylittää tien kolmessa kohdassa koko leveydeltä. Yksi hyppy lähtösuoralla.
+- Mutkat rakentaa `corners.mjs` suorista ja säteistä, joten jokaisella on oma muotonsa. Maiseman omat esineet (pensasaita, siilot, kirkko, saha) ovat `country.mjs`:ssä.
+- **Kallistus** annetaan joka mutkalle erikseen (`camber` tiedostossa `tracks.mjs`): useimmat 0–4 %, radalla enintään kolme selvästi kallistettua, muutama kallistuu hieman ulos. Aiemmin lähes joka mutka oli 10–12 %, ja auto lensi viidessä kohdassa ilman hyppyriä. `tests/surfaces.test.mjs` ajaa ajolinjaa kaikki radat molempiin suuntiin ja hyväksyy lennon vain merkityillä hyppyreillä. Keskilinjaa ajava kuljettaja ei löydä näitä paikkoja.
+- Hyppyrit ovat hieman matalammat kuin 0.9:ssä, paitsi Frost Lakella.
 
 `circuit-driver.mjs` ajaa mutkat niin varovasti, että pito tuskin vaikuttaa. Autojen vertailuun sitä ei voi käyttää.
 
@@ -28,7 +31,7 @@ Kovaa ajavan testikuljettajan (`tests/hard-driver.mjs`) paras lentävä kierros 
 
 ## Äänet
 
-`engine.mjs` tekee joka autolle oman moottorin samalla tavalla: sylinterien paineiskut soivat pakoputken läpi. Ei näytteitä eikä oskillaattoreita. KETTU on malli ja ennallaan. SUSI on ulvova V6, ILVES korkealla kiertävä kuiva nelonen ja KARHU avoputkinen V8. Vanha saha-aaltoääni on poistettu; sen voi yhä kuulla `v09/`:ssä. `tests/listen.html` soittaa autot peräkkäin ja sokkona.
+`engine.mjs` tekee joka autolle oman moottorin samalla tavalla: sylinterien paineiskut soivat pakoputken läpi. Ei näytteitä eikä oskillaattoreita. KETTU on malli ja ennallaan. SUSI on kuusisylinterinen: imuäänet, särö kaasulla, takapyörien sutiminen nostaa kierroksia ja rajoitin räpsyy luisussa. ILVES korkealla kiertävä kuiva nelonen ja KARHU avoputkinen V8. Vanha saha-aaltoääni on poistettu; sen voi yhä kuulla `v09/`:ssä. `tests/listen.html` soittaa autot peräkkäin ja sokkona. Siellä voi myös valita SUDELLE yhden kolmesta moottorista (`SUSI_VOICES`). Valinta on väliaikainen: ennen julkaisua yksi jää ja muut poistetaan.
 
 ## Rajat
 

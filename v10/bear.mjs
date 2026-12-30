@@ -1,32 +1,37 @@
-import {closedSpline,profile,gaussian,bump} from "./spline.mjs";
+import {cornerPath} from "./corners.mjs";
+import {profile,gaussian,bump} from "./spline.mjs";
 import {createGround} from "./ground.mjs";
 import {HILL_OFFSETS} from "./rain.mjs";
-// Bear Mire: a logging road around a bog after the snow has melted. Long mud,
-// fords and washed-out gravel: whatever wades best wins.
-const path=closedSpline([
-  [-325,-190],[-325,-80],[-322,30],[-325,140],[-290,225],[-215,250],[-165,190],[-195,110],[-215,20],[-150,-30],[-85,20],[-90,110],[-60,200],
-  [10,270],[100,295],[190,270],[215,200],[150,155],[70,160],[20,100],[45,20],[130,10],[210,60],[290,120],[345,60],[335,-40],[270,-85],[180,-80],
-  [110,-120],[140,-195],[230,-200],[310,-240],[290,-315],[200,-325],[90,-300],[0,-255],[-60,-170],[-140,-130],[-190,-190],[-170,-280],[-230,-330],[-305,-290]
+// Bear Mire: a timber road that was never meant for racing. A log causeway over
+// the bog, three fords right across the road, a muddy ridge and a sawmill.
+const path=cornerPath([
+  [-326,-225,0],[-335,185,60],[-265,304,42],[-152,290,28],[-128,182,24],[-216,92,32],[-205,-16,55],[-112,-72,45],[92,-70,38],[158,-10,45],
+  [136,92,36],[18,128,26],[-32,222,34],[38,312,36],[170,300,80],[232,214,34],[342,226,30],[348,110,60],[258,58,22],[270,-62,40],[348,-132,38],
+  [322,-252,45],[205,-212,22],[112,-296,28],[-42,-226,60],[-96,-316,28],[-205,-312,30],[-228,-205,26],[-292,-318,30],[-328,-292,26]
 ]);
 const {lap,centerline}=path;
-// Around the bog, over the wooded ridge north of it and back down to the water.
-const climb=profile(lap,[[0,8],[300,8],[440,12],[600,9],[800,14],[900,18],[1000,28],[1150,42],[1300,53],[1450,55],[1600,46],[1750,40],[1900,37],
-  [2050,29],[2200,19],[2300,15],[2450,14],[2600,9],[2750,6],[2900,10],[3000,13],[3120,13],[3250,9]]);
-const jumps=[142];
+// Past the lake, over the log causeway, up the ridge and down across the river.
+const climb=profile(lap,[[0,7],[300,9],[410,14],[543,24],[624,28],[693,22],[756,23],[878,14],[982,9],[1089,7],[1291,7],[1377,12],[1476,20],[1595,33],[1697,43],[1805,53],[1933,56],
+  [2035,49],[2134,43],[2238,30],[2336,20],[2392,15.5],[2453,19],[2555,27],[2661,20],[2769,11],[2826,7.5],[2889,11],[3045,17],[3139,11],[3242,12],[3318,8]],26);
+const jumps=[172];
+// Fords run right across the road: there is no dry line past them.
+export const fords=[[684,702],[2382,2402],[2818,2838]];
+const stretches=[[0,"gravel"],[455,"mud"],[960,"gravel"],[1390,"mud"],[1890,"gravel"],[2200,"mud"],[2700,"gravel"],[2850,"mud"],[3160,"gravel"]];
+const kindAt=s=>stretches.findLast(([from])=>s>=from)[1];
 export const bear={
-  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps, rolling:true,
+  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps, rolling:true, dress:[2,1096,1284],
   // Ridges around the bog: [x, z, radius, metres].
   landforms:[
-    [-260,90,40,16],[-20,390,95,60],[180,390,95,62],[-190,380,90,50],[330,250,85,56],[130,220,30,10],[430,130,80,46],[455,-90,85,44],[440,-300,85,34],
-    [250,-20,40,12],[-440,-40,95,48],[-440,170,95,54],[-440,-260,90,34],[100,-440,90,30],[-90,-430,90,34],[-280,-440,85,28],[-250,-130,34,10]
+    [-20,410,95,60],[180,410,95,62],[-200,440,85,50],[350,320,80,52],[60,215,34,14],[440,20,85,46],[455,-160,85,40],[430,-320,85,34],
+    [195,40,34,14],[-440,60,95,50],[-478,262,72,50],[-440,-170,90,30],[130,-430,90,26],[-60,-430,90,30],[-240,-440,85,26],[-250,-60,30,8]
   ],
   relief(s){
     let height=climb(s);
-    for(const at of jumps)height+=1.9*gaussian(s,at,27)*bump(s,at,90);
+    for(const at of jumps)height+=1.7*gaussian(s,at,27)*bump(s,at,90);
     return {height,bank:0};
   },
-  ground:createGround(lap,[[0,"gravel"],[430,"mud"],[960,"gravel"],[1400,"mud"],[1840,"gravel"],[2120,"mud"],[2560,"gravel"]],[
-    ["water",520,-3.8,13,4.2],["water",735,3.8,14,4.2],["water",850,-3.6,14,4.4],["water",1120,4.0,11,3.6],["water",1500,3.8,13,4.2],["water",1690,-3.8,14,4.2],
-    ["water",1980,4.0,11,3.6],["water",2270,3.6,14,4.4],["water",2420,-3.8,13,4.2],["water",2700,4.0,12,3.8],["water",2990,-3.8,14,4.2],["water",3230,3.9,12,3.8]
+  ground:createGround(lap,[...stretches,...fords.flatMap(([from,to])=>[[from,"water"],[to,kindAt(to)]])].sort((a,b)=>a[0]-b[0]),[
+    ["water",505,-3.8,12,4],["water",850,3.8,13,4.2],["water",1540,-3.8,12,4],["water",1760,3.8,13,4.2],
+    ["water",2005,3.8,11,3.6],["water",2290,-3.8,12,4.2],["water",2610,3.8,13,4.2],["water",2950,-3.8,13,4.2],["water",3190,3.8,11,3.6]
   ],5)
 };

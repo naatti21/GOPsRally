@@ -3,6 +3,7 @@
 import {createMesh,mixColor} from "./mesh.mjs";
 import {camper,caravan,parked,dome,campfire,table,snowman,turbine,blades,tower,tractor} from "./camp.mjs";
 import * as coast from "./coast.mjs";
+import * as country from "./country.mjs";
 import {createRandom} from "./noise.mjs";
 const BARK=[.30,.21,.16],WOOD=[.52,.37,.24],WHITE=[.95,.91,.82],RED=[.55,.17,.13],ROOF=[.23,.22,.25],DARK=[.09,.10,.12];
 const byHeight=(low,high,y0,y1)=>(p)=>mixColor(low,high,Math.max(0,Math.min(1,(p[1]-y0)/(y1-y0))));
@@ -392,6 +393,11 @@ export function buildProps(){
     stonewall:{mesh:coast.stonewall(),shadow:1},
     sailboat:{mesh:coast.sailboat(),shadow:0,motion:5},
     searock:{mesh:coast.searock(105),shadow:0},
-    salmonsnake:{mesh:coast.salmonsnake(),shadow:0}
+    salmonsnake:{mesh:coast.salmonsnake(),shadow:0},
+    hedge:{mesh:country.hedge(107),shadow:1},
+    silo:{mesh:country.silo(),shadow:4.4},
+    church:{mesh:country.church(),shadow:9},
+    sawmill:{mesh:country.sawmill(),shadow:12},
+    boards:{mesh:country.boards(),shadow:3.4}
   };
 }

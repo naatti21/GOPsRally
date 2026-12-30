@@ -123,6 +123,11 @@ export function createSound(button) {
     }
     return engines[current];
   }
+  // Another voice for SUSI was picked on the listening page.
+  sound.voice = () => {
+    engines.susi?.stop();
+    if (ctx) engines.susi = createEngine(ctx, "susi", hiss, master);
+  };
   // around: how near the crowd is, metres to the helicopter, rain or not, and the car.
   function sound(state, body, active, slip, around = {}, braking = false) {
     if (!enabled || !active || document.hidden) {

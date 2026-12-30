@@ -85,7 +85,7 @@ try {
   await page.waitForFunction(best=>document.querySelector("#best").textContent===best,best);
   // The saved lap is ready to race against, then the leader's, then nobody's.
   await page.waitForFunction(()=>window.roadlabQA.ghost.name==="your best"&&window.roadlabQA.ghost.ticks>3000,null,{timeout:60000});
-  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>!key.startsWith("gops.rally9."))),[]);
+  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>!key.startsWith("gops.rally10."))),[]);
   assert.deepEqual(errors,[]);
   assert.deepEqual(requests,[],"nothing outside is called");
   console.log("course menu, reverse, race, records and replay OK",best);

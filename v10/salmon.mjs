@@ -27,7 +27,7 @@ export const salmon={
   ],
   relief(s){
     let height=climb(s),bank=0;
-    for(const at of jumps)height+=1.6*gaussian(s,at,27)*bump(s,at,90);
+    for(const at of jumps)height+=1.5*gaussian(s,at,27)*bump(s,at,90);
     for(const [at,reach,tilt] of lean)bank+=tilt*bump(s,at,reach);
     return {height,bank};
   },

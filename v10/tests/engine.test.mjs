@@ -60,3 +60,12 @@ test("the pulses loop without a step and the pipe dies out",()=>{
     }
   }
 });
+
+test("SUSI's rear wheels run ahead of the car, and the limiter chatters in a slide",()=>{
+  const launch=t=>({speed:Math.min(40,11*t)});
+  const pulled=run("susi",.6,launch).at(-1),limit=run("susi",3,()=>({speed:61.5,slip:.8})).slice(60).map(row=>row.load);
+  assert(pulled.rpm/ENGINES.susi.redline>11*.59/ENGINES.susi.tops[0]*1.08,`spins to ${pulled.rpm}`);
+  assert(Math.max(...limit)-Math.min(...limit)>.12,"spark cuts in and out");
+  const calm=run("susi",3,()=>({speed:50})).slice(60).map(row=>row.load);
+  assert(Math.max(...calm)-Math.min(...calm)<.02,"and never otherwise");
+});

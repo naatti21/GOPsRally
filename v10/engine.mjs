@@ -20,21 +20,23 @@ export const ENGINES={
     pipe:[[255,60,.28],[610,80,.6],[1120,120,1],[1780,190,1],[2900,330,.6]],echo:[.0031,-.42],
     tone:[1500,5200],breath:[2300,1.1,.5],turbo:.5,crackle:1,level:3.5
   },
-  // Six cylinders in a V without a turbo: the banks fire unevenly and howl.
+  // Rear wheels and power: a big six on open throttles. It growls low down, barks
+  // from the intake when the throttle opens and saturates as it is pushed. When the
+  // tail slides the wheels spin up, the revs run away and the limiter chatters.
   susi:{
-    frames:2048,idle:1300,launch:4200,redline:8300,tops:[13,23,34,46,62],
-    cut:.11,settle:.045,flare:.2,
-    fire:[[0,1,0],[.18,.6,.01],[1/3,1.08,0],[.514,.55,.012],[2/3,.94,-.006],[.847,.66,.01]],
-    floor:70,dry:.36,soft:.034,hard:.0065,rough:.95,wild:2.2,
-    pipe:[[170,45,.5],[385,65,1.1],[770,100,1.3],[1330,180,.7],[2150,320,.45]],echo:[.0046,.4],
-    tone:[1200,4300],breath:[1050,.8,.75],turbo:0,crackle:1,level:4.15
+    frames:2048,idle:1150,launch:4600,redline:7800,tops:[14,24.5,35.5,47.5,63],
+    cut:.10,settle:.05,flare:.30,spin:.22,limiter:.45,open:.50,
+    fire:[[0,1.05,0],[1/6,.62,.010],[2/6,.98,-.004],[3/6,.54,.013],[4/6,1.14,.003],[5/6,.78,-.008]],
+    floor:62,dry:.34,soft:.045,hard:.0075,rough:.95,wild:1.9,
+    pipe:[[128,38,.42],[262,60,1.0],[498,85,1.15],[860,130,.85],[1480,230,.40],[2500,380,.18]],echo:[.0052,.36],
+    tone:[900,3800],breath:[700,.7,1.5],turbo:0,crackle:1.7,drive:1.1,intake:[430,1.3,1.4],level:2.05
   },
   // A small four that lives at the top of its revs: dry, nasal, close gears.
   ilves:{
     frames:2048,idle:1600,launch:4800,redline:8900,tops:[10.5,17,23.5,31,40,55],
     cut:.06,settle:.026,flare:.14,
     fire:[[0,1.1,0],[.25,.52,.014],[.5,.98,-.004],[.75,.66,.01]],
-    floor:150,dry:.5,soft:.03,hard:.006,rough:.9,wild:1.6,
+    floor:150,dry:.5,soft:.03,hard:.006,rough:.7,wild:1.25,
     pipe:[[430,90,.45],[960,130,.8],[1620,170,1.25],[2480,260,1.2],[4100,450,.8]],echo:[.0019,-.5],
     tone:[2100,7600],breath:[3300,1,.6],turbo:0,crackle:1,level:2.5
   },
@@ -44,11 +46,27 @@ export const ENGINES={
     cut:.15,settle:.06,flare:.12,
     // Two banks share the pipes unevenly, which gives the lope.
     fire:[[0,1.25,0],[.125,.3,.02],[.25,.95,0],[.375,1.1,-.012],[.5,.34,.02],[.625,1.15,0],[.75,.28,.022],[.875,.4,.012]],
-    floor:120,dry:.25,soft:.045,hard:.0075,rough:.8,wild:1.8,
+    floor:120,dry:.25,soft:.045,hard:.0075,rough:.65,wild:1.35,
     pipe:[[92,30,.2],[165,40,.4],[345,70,1.2],[560,95,1.5],[880,150,1.2],[1500,260,.7]],echo:[.0074,.38],
     tone:[1000,4300],breath:[1100,.7,.7],turbo:0,crackle:1,level:4.6
   }
 };
+
+// Three voices for SUSI to choose from by ear: the listening page offers them, and the
+// pick is used in the game on that device. One will stay and the rest go before 0.10.
+export const SUSI_VOICES={
+  a:ENGINES.susi,
+  // A straight six: smoother below, a metallic rasp above.
+  b:{...ENGINES.susi,redline:8100,fire:[[0,1,0],[1/6,.88,.004],[2/6,.72,.008],[3/6,1.06,-.003],[4/6,.68,.009],[5/6,.94,0]],soft:.04,hard:.006,rough:.8,wild:1.5,
+    pipe:[[190,48,.6],[420,75,.9],[980,110,1.2],[1760,170,1.1],[3100,360,.7]],echo:[.0036,-.38],tone:[1300,6200],breath:[1500,.8,1.2],intake:[620,1.5,.9],drive:1.4,level:1.36},
+  // A big four on side-draught carburettors: hollow, hard and torn, like the old rear-drive rally cars.
+  c:{...ENGINES.susi,idle:1100,redline:7600,cut:.12,fire:[[0,1.15,0],[.25,.64,.010],[.5,1.0,-.005],[.75,.78,.014]],soft:.055,hard:.009,rough:1.0,wild:1.8,
+    pipe:[[112,34,.4],[228,52,.9],[452,75,1.3],[690,100,1.1],[1240,190,.8],[2300,380,.4]],echo:[.0060,.42],tone:[1000,5200],breath:[700,.7,1.5],intake:[340,1.4,1.5],drive:1.3,level:1.8}
+};
+const PICK="gops.rally10.susi";
+export function susiVoice(pick){
+  try{if(pick)localStorage.setItem(PICK,pick);return localStorage.getItem(PICK)??"a";}catch{return pick??"a";}
+}
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function dice(seed){
@@ -101,7 +119,7 @@ export function drawPipe(spec,rate){
 // tested on its own.
 export function createDrivetrain(spec){
   const at={gear:0,rpm:spec.idle,load:0,shift:0,lift:false};
-  let speed=0,push=0,cut=0,held=0,calm=0,lifted=false,fresh=true;
+  let speed=0,push=0,cut=0,held=0,calm=0,lifted=false,fresh=true,chatter=0;
   at.reset=()=>{fresh=true;};
   at.step=(dt,state,airborne,slip,braking)=>{
     const now=Math.abs(state.speed);
@@ -125,12 +143,17 @@ export function createDrivetrain(spec){
     if(lift)calm=0;
     lifted=lift;
     let rpm=now/spec.tops[at.gear]*spec.redline*(1+spec.flare*clamp(slip,0,1));
+    // Rear wheels that get more than they can hold spin up ahead of the car.
+    if(spec.spin&&!lift)rpm*=1+spec.spin*clamp(push/11,0,1)*clamp(1-now/spec.tops[2],0,1);
     if(airborne)rpm*=1+spec.flare*.8;
     // The clutch slips off the line instead of letting the engine bog down.
     rpm=Math.max(rpm,lift?spec.idle:spec.idle+(spec.launch-spec.idle)*clamp(now/3+.25,0,1));
     rpm=Math.min(rpm,spec.redline*1.04);
     const drawn=lift?.04:airborne?.3:clamp(.6+push*.035+slip*.12,.45,1);
-    const load=cut>0?0:state.afloat?.1:drawn;
+    let load=cut>0?0:state.afloat?.1:drawn;
+    // On the limiter the spark comes and goes, quicker than the revs can fall.
+    chatter=spec.limiter&&rpm>=spec.redline*1.015&&!lift?chatter+dt:0;
+    if(chatter%.076>.045)load*=1-spec.limiter;
     at.rpm+=(rpm-at.rpm)*(1-Math.exp(-dt/(cut>0||at.shift?spec.settle:.045)));
     at.load+=(load-at.load)*(1-Math.exp(-dt/(load<at.load?.014:.05)));
     return at;
@@ -139,8 +162,8 @@ export function createDrivetrain(spec){
 }
 
 // The sounding engine of one car. noise is a looping buffer of white noise.
-export function createEngine(ctx,id,noise,out){
-  const spec=ENGINES[id], train=createDrivetrain(spec);
+export function createEngine(ctx,id,noise,out,spec=id==="susi"?SUSI_VOICES[susiVoice()]??ENGINES.susi:ENGINES[id]){
+  const train=createDrivetrain(spec);
   const beat=spec.frames/ctx.sampleRate;
   const node=(kind,set={})=>{
     const made=ctx["create"+kind]();
@@ -157,7 +180,19 @@ export function createEngine(ctx,id,noise,out){
   const level=node("Gain",{gain:0});
   split.connect(soft,0).connect(pipe);
   split.connect(hard,1).connect(pipe);
-  pipe.connect(tone).connect(level).connect(out);
+  let push=null, mouth=null;
+  if(spec.drive){
+    // Loud waves flatten against each other in the pipe: the harder it is driven the rougher it gets.
+    const curve=new Float32Array(1025);
+    for(let i=0;i<curve.length;i++){const x=i/512-1;curve[i]=Math.tanh(3*x+.18)-Math.tanh(.18);}
+    push=node("Gain",{gain:1});
+    pipe.connect(push).connect(node("WaveShaper",{curve,oversample:"2x"})).connect(tone);
+    // The open throttles in front of it have a voice of their own.
+    const throat=node("BiquadFilter",{type:"bandpass",frequency:spec.intake[0],Q:spec.intake[1]});
+    mouth=node("Gain",{gain:0});
+    split.connect(throat,0).connect(mouth).connect(level);
+  } else pipe.connect(tone);
+  tone.connect(level).connect(out);
   // Air rushing in, in puffs: the pulses open and close its gain.
   const air=node("BiquadFilter",{type:"bandpass",frequency:spec.breath[0],Q:spec.breath[1]}), puff=node("Gain",{gain:0}), depth=node("Gain",{gain:0});
   air.connect(puff).connect(level);
@@ -202,7 +237,12 @@ export function createEngine(ctx,id,noise,out){
       tone.frequency.setTargetAtTime(spec.tone[0]+(spec.tone[1]-spec.tone[0])*load*(.45+.55*rev),t,.03);
       puff.gain.setTargetAtTime(spec.breath[2]*load*(.1+.25*rev),t,.03);
       depth.gain.setTargetAtTime(spec.breath[2]*load*.9,t,.03);
-      level.gain.setTargetAtTime(spec.level*(.62+.38*load),t,.03);
+      const open=spec.open??.38;
+      level.gain.setTargetAtTime(spec.level*(1-open+open*load),t,.03);
+      if(push){
+        push.gain.setTargetAtTime(spec.drive*(.55+.45*load),t,.02);
+        mouth.gain.setTargetAtTime(spec.intake[2]*load*load*(.35+.65*rev),t,.02);
+      }
       if(spec.turbo){
         const push=load*rev;
         boost+=(push-boost)*(1-Math.exp(-dt/(push>boost?.35:.09)));
@@ -216,10 +256,11 @@ export function createEngine(ctx,id,noise,out){
       }
       if(shift>0)burst(bang.gain,t+spec.cut*.7,spec.crackle?.5:.32,.004,spec.crackle?.018:.05);
       if(lift&&spec.crackle){
+        const many=spec.crackle;
         // Unburnt fuel pops in the hot pipe, never twice the same way.
         let at=t+.07;
-        for(let i=0,n=3+Math.floor(Math.random()*3);i<n;i++){
-          burst(bang.gain,at,(.9-.13*i)*(.7+.3*Math.random()),.0025,.009);
+        for(let i=0,n=Math.round((3+Math.floor(Math.random()*3))*many);i<n;i++){
+          burst(bang.gain,at,(.9-.13*i/many)*(.7+.3*Math.random()),.0025,.009);
           at+=.045+Math.random()*.09;
         }
       }

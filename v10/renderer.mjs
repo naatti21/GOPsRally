@@ -361,6 +361,7 @@ function light(on){
     if(u.uCloud)gl.uniform4f(u.uCloud,...look.cloud,look.cover);
     if(u.uLap)gl.uniform2f(u.uLap,surface.lap,surface.finish);
     if(u.uRoof)gl.uniform2f(u.uRoof,...surface.track.roof??[-9,-9]);
+    if(u.uDress){const [kind,from,to]=surface.track.dress??[0,-9,-9];gl.uniform3f(u.uDress,from,to,kind);}
     if(u.uSea)gl.uniform3fv(u.uSea,look.sea??[.012,.085,.115]);
     if(u.uCliff)gl.uniform3fv(u.uCliff,look.cliff??[1,1,1]);
     if(u.uShoal)gl.uniform3fv(u.uShoal,look.shoal??[.17,.19,.10]);

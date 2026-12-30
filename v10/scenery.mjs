@@ -17,7 +17,8 @@ const FIRM={
   camper:[1.3,3,2.2],caravan:[1.2,2.5,1.4],parked:[1.0,1.5,1.3],dome:[1.3,1.2],table:[.9,.8],snowman:[.6,2.2],turbine:[.9,30],
   tower:[2.0,11],tractor:[1.1,2.5,1],
   olive:[.40,4],cypress:[.45,9],umbrella:[.36,8],palm:[.30,6],limestone:[.95,1.1],stonehouse:[3.4,7,2.6],stonetower:[2.6,14],lighthouse:[4,16],
-  stonewall:[.5,1,1.3],sailboat:[1.2,6,2.4],searock:[4.2,7],salmonsnake:[2,8,1],arch:null
+  stonewall:[.5,1,1.3],sailboat:[1.2,6,2.4],searock:[4.2,7],salmonsnake:[2,8,1],
+  hedge:[.6,1.1,1.3],silo:[3.6,10],church:[4.1,20,6.5],sawmill:[5.4,7,6],boards:[2.2,2.6,1.6],arch:null
 };
 
 export function dressCourse(surface,land){
@@ -159,8 +160,8 @@ export function dressCourse(surface,land){
     if(s%(theme.bank?12:24)===0)for(const side of [-1,1]){const q=ahead(s,side*11.3);add("marker",q.x,q.z,{angle:p.theta,scale:theme.bank?1.9:1});}
   }
   // Fences along the pasture and the village, with gaps.
-  for(const [s0,s1,lat] of theme.fences)
-    for(let s=s0;s<s1;s+=3.2){const p=beside(s,lat);if(!onLane(p.x,p.z,5)&&!blocked(p.x,p.z,1.2)){add(theme.fence??"fence",p.x,p.z,{angle:p.theta+Math.PI/2});}}
+  for(const [s0,s1,lat,kind] of theme.fences)
+    for(let s=s0;s<s1;s+=3.2){const p=beside(s,lat);if(!onLane(p.x,p.z,5)&&!blocked(p.x,p.z,1.2)){add(kind??theme.fence??"fence",p.x,p.z,{angle:p.theta+Math.PI/2});}}
   // --- Fields ---------------------------------------------------------------
   for(const f of theme.fields){
     const c=Math.cos(f.a),n=Math.sin(f.a),at=(u,v)=>[f.x+u*c+v*n,f.z-u*n+v*c];
@@ -188,7 +189,7 @@ export function dressCourse(surface,land){
     let chance=wood[0]*(clump>.62-wood[0]*.42?1:.10);
     chance=chance+(1-chance)*far*.62;
     if(d>125)chance*=.62;
-    if(roll>chance)continue;
+    if(roll>chance||theme.glades?.some(([gx,gz,r])=>(px-gx)**2+(pz-gz)**2<r*r))continue;
     const type=pick(far>.7&&random()<.6?theme.far:wood[1]);
     const scale=.70+random()*.55;
     if(fieldAt(px,pz,3)||lakeAt(px,pz)>-3||onLane(px,pz,5.5)||blocked(px,pz,2.4))continue;

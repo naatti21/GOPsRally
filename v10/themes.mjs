@@ -203,86 +203,104 @@ const lynx={
     zenith:[.15,.36,.70],glow:[.70,.58,.34],cloud:[1.05,1.02,.98],cover:.44,snow:0,wet:0,dirt:[.44,.34,.22]},
   sign:"LYNX LANES", flowers:1, ferns:1,
   sections:[
-    {name:"village",from:3130,to:470},{name:"orchard",from:470,to:880},{name:"meadow",from:880,to:1330},{name:"birch",from:1330,to:1760},
-    {name:"meadow",from:1760,to:2060},{name:"fell",from:2060,to:2560},{name:"birch",from:2560,to:2840},{name:"orchard",from:2840,to:3130}
+    {name:"farms",from:3130,to:440},{name:"meadow",from:440,to:1330},{name:"birch",from:1330,to:1745},{name:"village",from:1745,to:2130},
+    {name:"fell",from:2130,to:2420},{name:"spruce",from:2420,to:2830},{name:"orchard",from:2830,to:3130}
   ],
   soil:{
-    village:[[88,124,50],[110,130,56]],orchard:[[96,128,46],[126,134,58]],meadow:[[104,136,48],[140,142,62]],
-    birch:[[74,110,46],[98,120,52]],fell:[[112,118,62],[138,130,74]]
+    farms:[[88,124,50],[110,130,56]],village:[[104,120,58],[136,128,76]],orchard:[[96,128,46],[126,134,58]],meadow:[[104,136,48],[140,142,62]],
+    birch:[[74,110,46],[98,120,52]],spruce:[[62,84,44],[90,92,50]],fell:[[112,118,62],[138,130,74]]
   },
-  shore:[134,120,80], heather:{place:"fell",x:-60,z:240,w:360,d:200},
+  shore:[134,120,80], heather:{place:"fell",x:-40,z:250,w:200,d:160},
   fields:[
-    {x:122,z:178,w:46,d:44,a:.1,crop:"stubble"},{x:232,z:168,w:46,d:52,a:-.08,crop:"barley"},{x:-20,z:-392,w:66,d:34,a:.03,crop:"barley"},
-    {x:150,z:-396,w:66,d:34,a:-.04,crop:"stubble"},{x:-376,z:-120,w:36,d:58,a:.05,crop:"barley"}
+    {x:62,z:-322,w:96,d:42,a:0,crop:"barley"},{x:218,z:-96,w:62,d:46,a:.06,crop:"stubble"},{x:106,z:34,w:42,d:20,a:-.25,crop:"meadow"},
+    {x:-186,z:-52,w:38,d:44,a:.05,crop:"barley"},{x:-150,z:-215,w:34,d:32,a:.02,crop:"meadow"},{x:410,z:-40,w:34,d:90,a:.04,crop:"stubble"}
   ],
-  lakes:[{s:2290,lat:-64,rx:31,rz:27,level:60.4}],
+  // The mill pond below the village.
+  lakes:[{x:196,z:138,rx:30,rz:19,level:29}],
   lanes:[],
+  // Farms at the corners, then a village street with the church inside the loop.
   yards:[
-    ["villa",{s:118,lat:-27},0,8,1.5],["cottage",{s:210,lat:25},0,7,1.6],["villa",{s:250,lat:-27},0,8,1.4],["cottage",{s:372,lat:-26},0,7,1.7],
-    ["shed",{s:300,lat:26},0,4,.3],["barn",{s:420,lat:30},0,11,.4],["cottage",{s:3170,lat:26},0,7,1.4],["villa",{s:3230,lat:-27},0,8,1.6],
-    ["cottage",{s:3275,lat:27},0,7,1.5],["barn",{s:900,lat:-34},0,11,.3],["shed",{s:935,lat:-27},0,4,1.1],["cottage",{s:1300,lat:28},0,7,1.4],
-    ["barn",{s:1880,lat:-34},0,11,1.2],["villa",{s:1935,lat:-28},0,8,1.5],["cottage",{s:2080,lat:27},0,7,.5],["shed",{s:2700,lat:-26},0,4,.8],
-    ["cottage",{s:2800,lat:27},0,7,1.5]
+    ["barn",{s:141,lat:40},0,11,.2],["silo",{s:141,lat:57},0,5,0],["cottage",{s:196,lat:-34},0,7,1.2],["barn",{s:318,lat:38},0,11,.5],["shed",{s:290,lat:28},0,4,1.5],
+    ["villa",{s:372,lat:-33},0,8,.6],["shed",{s:420,lat:-24},0,4,.2],["barn",{s:604,lat:40},0,11,1.1],["silo",{s:586,lat:55},0,5,.4],["cottage",{s:640,lat:27},0,7,1.5],
+    ["villa",{s:929,lat:38},0,8,.9],["shed",{s:962,lat:26},0,4,.2],["barn",{s:1364,lat:-38},0,11,.6],["silo",{s:1392,lat:-44},0,5,1.2],["cottage",{s:1440,lat:24},0,7,0],
+    ["church",{s:2097,lat:33},0,13,1.571],["barn",200,250,11,.6],
+    ["stonehouse",{s:1812,lat:-18},0,6,0],["stonehouse",{s:1826,lat:18},0,6,0],["stonehouse",{s:1828,lat:-18.4},0,6,1.57],["stonehouse",{s:1842,lat:-18},0,6,0],
+    ["stonehouse",{s:1786,lat:-33},0,6,.9],["stonehouse",{s:1876,lat:34},0,6,.7],["stonehouse",{s:1908,lat:18},0,6,0],["stonehouse",{s:1910,lat:-18.4},0,6,1.57],["stonehouse",{s:1922,lat:18.4},0,6,1.57],
+    ["stonetower",{s:1964,lat:33},0,5,.8],["stonehouse",{s:2004,lat:-18},0,6,0],["stonehouse",{s:2010,lat:18.4},0,6,1.57],["stonehouse",{s:2024,lat:18},0,6,0],["stonehouse",{s:2036,lat:-18.4},0,6,1.57],
+    ["stonehouse",{s:2042,lat:18},0,6,0],["stonehouse",{s:2056,lat:-18},0,6,0],["stonehouse",{s:2064,lat:18.4},0,6,1.57],["stonehouse",{s:2140,lat:-21},0,6,0],
+    ["cottage",{s:2540,lat:-25},0,7,.2],["shed",{s:2746,lat:25},0,4,.3],["villa",{s:2783,lat:-34},0,8,.7],["barn",{s:2887,lat:36},0,11,.4],["silo",{s:2912,lat:46},0,5,.5],
+    ["cottage",{s:3094,lat:-34},0,7,.9],["barn",{s:3191,lat:38},0,11,1.2],["villa",{s:3282,lat:36},0,8,.4]
   ],
   jetties:[],
-  logs:[[1500,20,0],[2620,-20,0]], moose:[1420,26],
-  cuts:[[1190,1290,1,6],[2680,2760,1,7],[2900,3040,-1,-5]],
+  logs:[[2470,21,0],[2640,-21,0]], moose:[2560,26],
+  cuts:[[1590,1648,-1,6],[1712,1748,1,-7],[2404,2446,1,7],[2624,2670,-1,6]],
   overpasses:[],
-  camps:[[1000,-25,3],[2370,27,5],[1660,26,3]],
-  cars:[[1040,1080,18],[2420,2460,18.5],[24,56,-18.5],[2030,2060,-18]],
-  things:[["tractor",880,25],["tractor",1840,24],["tower",2480,27],["turbine",2240,60],["turbine",2560,72]],
-  crowds:[[60,96,13.8,14],[560,600,-14,24],[640,676,-14,18],[1180,1230,13.8,24],[1780,1830,-14,26],[2130,2170,14,20],[2400,2440,14,24],[3080,3120,-13.8,16],[3200,3240,-13.8,18]],
-  banners:[["bannerA",150,13.6],["bannerB",158,13.6],["bannerB",520,-13.8],["bannerA",528,-13.8],["bannerA",1140,13.6],["bannerB",1148,13.6],
-    ["bannerB",1740,-13.8],["bannerA",1748,-13.8],["bannerA",2350,13.8],["bannerB",2358,13.8]],
+  camps:[[1520,-26,3],[2230,-27,3]],
+  cars:[[1060,1100,19],[2324,2348,18.5],[3030,3060,18]],
+  things:[["tractor",250,24],["tractor",840,-23],["tractor",3140,23],["turbine",2210,-74],["turbine",2330,70]],
+  crowds:[[60,96,14,14],[166,186,-15,10],[340,360,-15,10],[668,692,-14.2,16],[1230,1262,-14.2,20],[1620,1645,14.2,14],[1850,1866,-15,8],[1975,1995,-15,12],[2120,2150,14,18],[2320,2345,-14.2,16],[2930,2954,-14.2,16],[3222,3244,14.2,12]],
+  banners:[["bannerA",104,13.8],["bannerB",112,13.8],["bannerA",1660,14.4],["bannerB",1668,14.4],["bannerB",2160,-14],["bannerA",2168,-14]],
   fence:"stonewall",
-  fences:[[90,200,16.5],[180,330,-16.5],[330,460,16.5],[700,860,-16.5],[960,1120,16.5],[1360,1480,-16.5],[1900,2040,17],[2860,2990,16.5],[3060,3200,16.5]],
+  // Hedges along the farm lanes, stone walls around the village and the pastures.
+  fences:[
+    [66,112,-15,"hedge"],[218,288,-15,"hedge"],[220,276,16],[398,438,15,"hedge"],[486,516,-15.5,"hedge"],[486,516,15.5,"hedge"],[640,664,15.5],[720,748,15.5,"hedge"],[790,816,15.5,"hedge"],[790,816,-15.5],
+    [876,900,-15,"hedge"],[1028,1056,15.5],[1028,1064,-15.5],[1122,1168,-15.5,"hedge"],[1122,1168,15.5,"hedge"],[1218,1228,-15.5,"hedge"],[1218,1268,15.5,"hedge"],[1398,1432,15],[1398,1490,-15,"hedge"],[1454,1490,15],
+    [1560,1586,15.5],[1801,1850,15.2],[1851,1858,-15.2],[1902,1932,-15.2],[1996,2076,15.2],[1996,2076,-15.2],[2130,2184,-15.5],[2280,2300,-16],
+    [2726,2758,-15.5],[2806,2854,-15,"hedge"],[2806,2854,15.5,"hedge"],[2920,2955,15.5,"hedge"],[3032,3062,-15.5],[3126,3162,-15.5,"hedge"],[3126,3162,15.5],[3218,3244,-15.5,"hedge"]
+  ],
   woods:{
-    village:[.28,["rowan","birchGreen","rowan","spruceWide"]],orchard:[.44,["rowan","rowan","birchGreen","rowan"]],meadow:[.24,["birchGreen","rowan","birchGreen","pine"]],
+    farms:[.26,["rowan","birchGreen","rowan","spruceWide"]],village:[.14,["rowan","birchGreen","cypress"]],spruce:[1.0,["spruceTall","spruceTall","spruceWide","birchGreen"]],orchard:[.44,["rowan","rowan","birchGreen","rowan"]],meadow:[.24,["birchGreen","rowan","birchGreen","pine"]],
     birch:[.88,["birchGreen","birchGreen","birchGreen","spruceWide"]],fell:[.34,["pine","birchGreen","pine","rowan"]]
   },
   far:["birchGreen","spruceWide","pine"],
-  floor:{village:["shrub","rock","shrubRed"],orchard:["shrub","shrubRed","tuft"],meadow:["tuft","shrub","rock"],birch:["stump","rockMoss","shrub"],fell:["rock","heather","rockMoss","rock"]},
+  floor:{farms:["shrub","rock","shrubRed"],village:["lavender","shrub","rock"],spruce:["stump","rockMoss","fern"],orchard:["shrub","shrubRed","tuft"],meadow:["tuft","shrub","rock"],birch:["stump","rockMoss","shrub"],fell:["rock","heather","rockMoss","rock"]},
   bigRocks:"fell", grass:1, reeds:1800,
   wires:[]
 };
 // A bog in late autumn, just before the snow: russet sedge, black water and mist.
 const bear={
-  look:{air:"leaf",sun:[2.30,1.42,.78],sky:[.35,.38,.52],ground:[.20,.15,.11],fogNear:[.62,.58,.58],fogFar:[.98,.76,.56],
+  look:{air:"leaf",sun:[2.30,1.42,.78],sky:[.35,.38,.52],ground:[.20,.15,.11],fogNear:[.45,.45,.48],fogFar:[.80,.64,.50],
     zenith:[.30,.36,.50],glow:[1.05,.55,.22],cloud:[1.05,.84,.72],cover:.62,snow:0,wet:1,dirt:[.17,.105,.065]},
   sign:"BEAR MIRE", ferns:1,
   sections:[
-    {name:"pines",from:3080,to:380},{name:"bog",from:380,to:960},{name:"spruce",from:960,to:1420},{name:"fell",from:1420,to:1860},
-    {name:"birch",from:1860,to:2200},{name:"bog",from:2200,to:2620},{name:"birch",from:2620,to:2860},{name:"bog",from:2860,to:3080}
+    {name:"mill",from:3160,to:390},{name:"spruce",from:390,to:960},{name:"bog",from:960,to:1400},{name:"spruce",from:1400,to:1690},
+    {name:"fell",from:1690,to:2090},{name:"cut",from:2090,to:2480},{name:"birch",from:2480,to:2860},{name:"bog",from:2860,to:3160}
   ],
   soil:{
-    pines:[[92,84,48],[120,98,52]],bog:[[122,84,44],[152,104,50]],spruce:[[58,68,42],[78,78,46]],fell:[[124,94,60],[146,104,66]],birch:[[132,104,46],[158,122,54]]
+    mill:[[104,84,56],[130,104,68]],bog:[[122,84,44],[152,104,50]],spruce:[[44,64,36],[66,82,42]],fell:[[112,92,66],[134,84,60]],cut:[[92,82,68],[126,108,84]],birch:[[132,104,46],[158,122,54]]
   },
-  shore:[58,42,30], heather:{place:"bog",x:-60,z:-40,w:560,d:420},
+  shore:[58,42,30], heather:{place:"bog",x:-20,z:-90,w:420,d:260},
   fields:[],
-  // Black pools between the loops of the road.
-  lakes:[{x:62,z:-172,rx:50,rz:34,level:11.6},{x:-62,z:-98,rx:40,rz:25,level:12.8},{x:-262,z:-60,rx:26,rz:46,level:10},{x:215,z:-262,rx:36,rz:20,level:8.8}],
+  // Felled around the sawmill, so that it shows from the start straight.
+  glades:[[-344,258,34],[-338,228,22]],
+  // The bog lake under the log causeway, black pools, and the river at every ford.
+  lakes:[
+    {x:-12,z:-72,rx:112,rz:50,level:5.7},{x:-36,z:-162,rx:46,rz:20,level:7},{x:60,z:10,rx:44,rz:26,level:8},
+    {s:693,lat:0,rx:74,rz:11,level:21.6},{s:2392,lat:0,rx:62,rz:12,level:15.1},{s:2828,lat:0,rx:40,rz:32,level:7.2}
+  ],
   lanes:[],
   yards:[
-    ["barn",{s:3330,lat:30},0,11,.4],["shed",{s:240,lat:26},0,4,.3],["cottage",{s:290,lat:27},0,7,1.4],["shed",{s:1040,lat:-26},0,4,1.0],
-    ["cottage",{s:2030,lat:-27},0,7,1.5],["shed",{s:2800,lat:-26},0,4,.6]
+    ["sawmill",-344,264,14,1.0],["boards",{s:372,lat:-19.5},0,4,.05],["boards",{s:360,lat:-19.5},0,4,-.05],["boards",{s:348,lat:19.5},0,4,0],["cottage",{s:543,lat:-33},0,7,.8],["shed",{s:756,lat:-33},0,4,.6],
+    ["cottage",{s:262,lat:27},0,7,1.4],["shed",{s:282,lat:26},0,4,.4],["shed",{s:1050,lat:-27},0,4,1.0],["cottage",{s:1377,lat:34},0,7,1.0],["barn",{s:2889,lat:-38},0,11,.5],["cottage",{s:3139,lat:-34},0,7,.7],["shed",{s:3318,lat:32},0,4,.4],["cottage",{s:2540,lat:-27},0,7,.4],
+    ["barn",{s:3400,lat:-36},0,11,.4],["boards",{s:3352,lat:26},0,4,.3]
   ],
-  jetties:[],
-  logs:[[380,20,0],[394,20.4,0],[980,-20,0],[992,-20.4,0],[1290,20,0],[2100,-20,0],[2640,20,0],[2654,20.4,0]], moose:[640,-26],
-  cuts:[[1020,1120,-1,7],[1230,1330,1,-8],[1870,1960,-1,-7]],
+  jetties:[[-6,-28,3.14]],
+  logs:[[318,18.6,0],[330,18.8,0],[336,-19,0],[1420,-19,0],[1476,33,0],[1488,33,0],[2134,-32,0],[2144,-33,0],[2182,-18.8,0],[2194,-18.6,0],[2206,-19,0],[2288,18.8,0],[2300,18.6,0],[2336,33,0],[2346,34,0],[2500,18.8,0],[3344,-19,0]], moose:[1010,26],
+  cuts:[[1728,1776,-1,7],[1728,1776,1,-7],[1846,1896,-1,8],[2070,2098,-1,-7]],
   overpasses:[],
-  camps:[[330,-25,4],[1340,-26,4],[1800,26,3],[2900,26,4]],
-  cars:[[1300,1340,18],[2020,2060,18.5],[24,56,-18.5],[2840,2880,-18]],
-  things:[["tractor",955,-24],["tractor",2620,-24],["tower",1450,27],["tower",3060,-27]],
-  crowds:[[120,160,13.8,18],[470,510,-14.2,24],[780,830,-14.4,28],[1240,1280,14,18],[1570,1620,-14.2,26],[1960,2000,-14,18],[2300,2340,14.2,24],[2500,2540,-14.2,20],[3120,3160,-14,20]],
-  banners:[["bannerA",186,13.6],["bannerB",194,13.6],["bannerB",440,-14],["bannerA",448,-14],["bannerA",1540,-14],["bannerB",1548,-14],
-    ["bannerB",2270,14],["bannerA",2278,14],["bannerA",2780,13.8],["bannerB",2788,13.8]],
-  fences:[[200,300,17],[3290,3400,17]],
+  camps:[[1530,-26,3],[2720,26,3]],
+  cars:[[1410,1440,-18.5],[2590,2614,18.5],[24,56,-18.5],[3176,3204,18]],
+  things:[["tractor",392,24],["tractor",2166,-34],["tractor",2320,30],["tower",1291,34],["tower",2035,33]],
+  crowds:[[150,196,-14,24],[230,250,14,12],[470,500,14.4,14],[660,682,-15.5,18],[706,730,-15.5,14],[1420,1444,15,14],[1650,1664,-15,10],[2010,2050,15,20],[2362,2380,15.5,16],[2406,2428,15.5,14],[2800,2816,-15.5,14],[2842,2860,-15.5,14],[3100,3114,-15,10],[3260,3290,15,16]],
+  banners:[["bannerA",206,-14],["bannerB",214,-14],["bannerB",812,14.4],["bannerA",820,14.4],["bannerA",1896,14.4],["bannerB",1904,14.4],["bannerA",2950,14.4],["bannerB",2958,14.4]],
+  // Pole rails keep the lorries on the causeway.
+  fences:[[1112,1268,14.6],[1112,1268,-14.6],[248,300,18]],
   woods:{
-    pines:[.62,["pine","pine","spruceTall","pine"]],bog:[.30,["pine","birchGold","spruceTall","pine"]],spruce:[1.0,["spruceTall","spruceTall","spruceWide","pine"]],
+    mill:[.42,["pine","pine","spruceTall","birchGold"]],cut:[.05,["birchGold","pine","pine"]],bog:[.30,["pine","birchGold","spruceTall","pine"]],spruce:[1.0,["spruceTall","spruceTall","spruceWide","pine"]],
     fell:[.34,["pine","spruceWide","birchGold","pine"]],birch:[.86,["birchGold","birchGold","rowan","spruceWide"]]
   },
   far:FOREST,
-  floor:{pines:["heather","stump","rockMoss","heather"],bog:["heather","shrubRed","stump","tuft"],spruce:["stump","rockMoss","rockMoss","shrub"],
+  floor:{mill:["stump","shrub","heather","stump"],cut:["stump","stump","stump","heather"],bog:["heather","shrubRed","stump","tuft"],spruce:["stump","rockMoss","rockMoss","shrub"],
     fell:["rock","heather","rockMoss","rock"],birch:["shrubRed","shrub","rockMoss"]},
   bigRocks:"fell", grass:1, reeds:6200,
   wires:[]

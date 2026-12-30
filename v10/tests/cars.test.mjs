@@ -70,7 +70,7 @@ test("cars' numbers are frozen: listed runs depend on them",()=>{
 
 test("ILVES and KARHU each have a course of their own, driven hard",()=>{
   for(const [id,winner] of [["lynx","ilves"],["bear","karhu"]]){
-    const {surface}=createCourse(id,false),laps=CARS.map(({id:car})=>[car,hardLap(surface,car,[36,42,50],[16,28])]).sort((a,b)=>a[1]-b[1]);
+    const {surface}=createCourse(id,false),laps=CARS.map(({id:car})=>[car,hardLap(surface,car,[30,36,42,49,57],[16,26,38])]).sort((a,b)=>a[1]-b[1]);
     console.log(id,laps.map(([car,time])=>`${car} ${time.toFixed(2)}`).join("  "));
     assert.equal(laps[0][0],winner);
     assert(laps[1][1]/laps[0][1]>1.015,"a clear lead");

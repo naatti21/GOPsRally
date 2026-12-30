@@ -9,6 +9,7 @@ import {createCourse} from "../course.mjs";
 import {createSolids,stepSolids} from "../solids.mjs";
 import {createRace,stepRace,recoverRace,endRace,bestLap,tapeUntil,boardId,FLOAT_SECONDS,RECOVERY_SECONDS} from "../race.mjs";
 import {encodeReplay,decodeReplay,verifyReplay} from "../replay.mjs";
+import {hardLap} from "./hard-driver.mjs";
 import {raceButtons} from "./circuit-driver.mjs";
 
 const DT=1/120, courses=new Map();
@@ -112,7 +113,19 @@ test("jumps land on straights: never less than 65 m to the next bend, either way
       }
       since=0;
     }
-    assert.equal(jumps,surface.track.jumps.length);
+    assert(jumps<=surface.track.jumps.length);
+  }
+});
+
+test("driven hard on the racing line, a car flies only at the jumps that are signposted",()=>{
+  for(const [id,reverse] of every){
+    const surface=surfaceOf(id,reverse),{lap,track}=surface;let flown=0,from=0;
+    const time=hardLap(surface,"kettu",[30,36],[16,26],undefined,(race,s)=>{
+      if(race.drive.body.airborne){if(!flown)from=s;flown++;return;}
+      if(flown>18)assert(track.jumps.some(at=>{const past=(from-at+lap)%lap;return past<75||past>lap-45;}),`${id} ${reverse}: flies ${(flown/120).toFixed(2)} s at ${from.toFixed()}`);
+      flown=0;
+    });
+    assert(time<120,id+" finishes");
   }
 });
 

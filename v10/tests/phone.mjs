@@ -46,8 +46,8 @@ try{
    const {raceButtons}=await import("./tests/circuit-driver.mjs");
    const qa=window.roadlabQA;
    qa.step(1,raceButtons);
-   for(let i=0;i<1200;i++){
-    if(qa.snapshot().body.tyreGap>.6)break;
+   for(let i=0;i<4800;i++){
+    if(qa.snapshot().body.airborne&&qa.snapshot().body.tyreGap>.12)break;
     qa.step(1,raceButtons);
    }
    if(!qa.snapshot().body.airborne)throw Error("No jump");

@@ -102,11 +102,11 @@ function knockOut(s, by, v) {
 export function out(s, v) { if (v.heldBy !== -1) { const h = s.units[v.heldBy]; v.heldBy = -1; h.hold = -1; endAct(s, h); } endAct(s, v); v.alive = false; v.hp = 0; v.loose = 0; v.stun = v.dizzy = v.down = v.rise = 0; v.guard = false; v.inv = 9; puff(s, v, 4); s.fell = v.id; s.claw.mode = 'idle'; s.claw.t = 0; }
 
 // ---- the same strike over and over wears out: it hurts less each time, until something else has been thrown in between ----
-function wornBy(s, u) { const id = u.act?.id, W = s.worn[u.team]; if (!id || MOVES[id].free) return 1; const w = W[id] || 0; for (const k in W) W[k] *= .8; W[id] = Math.min(4, (W[id] || 0) + 1); if (w > 1.5) emit(s, 'worn', { u: u.id }); return 1 - Math.min(3, w) * .16; }
+function wornBy(s, u, id) { const W = s.worn[u.team]; if (!id || MOVES[id].free) return 1; const w = W[id] || 0; for (const k in W) W[k] *= .8; W[id] = Math.min(4, (W[id] || 0) + 1); if (w > 1.5) emit(s, 'worn', { u: u.id }); return 1 - Math.min(3, w) * .16; }
 
 // ---- landing a strike. Returns 'hit', 'block', 'parry' or null ----
 const SCALE = [1, 1, .92, .84, .74, .64, .55, .47, .4, .34];
-export function strike(s, u, v, m) {
+export function strike(s, u, v, m, from = u.act?.id) {
   if (!v.alive || v.away || v.entering || v.fallen || v.heldBy !== -1 && v.heldBy !== u.id) return null;
   // once it is decided, nothing still in the air may change it: only the winner strikes, and not during the finishing move
   if (s.phase !== 'fight' && !(s.phase === 'finish' && u.team === s.winner)) return null;
@@ -127,7 +127,7 @@ export function strike(s, u, v, m) {
   const counter = v.act && !MOVES[v.act.id].free && v.act.t < v.act.wind, air = !v.ground || v.launched;
   let dmg = m.dmg * u.def.power * s.power[u.team] * (u.fury > 0 ? 1.2 : 1) * (u.winded > 0 ? .7 : 1) * (counter ? 1.2 : 1) * (s.time > LATE ? 1.5 : 1);
   if (v.act && MOVES[v.act.id].armor && !m.pierce) { damage(s, u, v, dmg * .5); emit(s, 'hit', { ...at, u: v.id, by: u.id, power: 0, dx, dz, armor: true, n: 0 }); return 'hit'; }
-  dmg *= wornBy(s, u);
+  dmg *= wornBy(s, u, from);
   C.n++; C.t = 1.1; dmg *= SCALE[Math.min(SCALE.length - 1, C.n - 1)]; s.stats.hits++; if (C.n > s.stats.longest) s.stats.longest = C.n; if (C.n > u.done.best) u.done.best = C.n;
   endAct(s, v); v.guard = false; v.dizzy = 0; const M = Math.sqrt(v.mass), push = m.push ?? 2;
   v.react = m.spin ? 'spin' : low ? 'low' : m.h === 'high' ? 'high' : 'mid'; v.side = -v.side || 1; v.rise = 0;
@@ -279,11 +279,11 @@ function bodies(s) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01, need = (a.r + b.r) * (a.down > 0 || b.down > 0 ? .8 : .96); if (d >= need) return;
   const push = (need - d) * .8, wa = b.mass / (a.mass + b.mass), nx = dx / d, nz = dz / d; a.x -= nx * push * wa; a.z -= nz * push * wa; b.x += nx * push * (1 - wa); b.z += nz * push * (1 - wa);
 }
-export function shoot(s, u, o) { const b = s.balls.find(q => !q.live) || s.balls[0]; Object.assign(b, { live: true, by: u.id, t: 0, x: u.x + fx(u) * .8, y: u.y + .95, z: u.z + fz(u) * .8, vx: fx(u) * o.sp, vy: 0, vz: fz(u) * o.sp, m: o, spent: false }); return b; }
+export function shoot(s, u, o) { const b = s.balls.find(q => !q.live) || s.balls[0]; Object.assign(b, { live: true, by: u.id, t: 0, x: u.x + fx(u) * .8, y: u.y + .95, z: u.z + fz(u) * .8, vx: fx(u) * o.sp, vy: 0, vz: fz(u) * o.sp, m: o, from: u.act?.id, spent: false }); return b; }
 function stepBalls(s) {
   for (const b of s.balls) { if (!b.live) continue; b.t += DT; if (b.spent) b.vy -= G * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT;
     if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * .55; b.vx *= .93; b.vz *= .93; } if (glass(b, b.r, .5) > 2) { b.spent = true; emit(s, 'clack', { x: b.x, y: b.y, z: b.z }); }
-    if (!b.spent) { const u = s.units[b.by], v = foe(s, u); if (Math.hypot(b.x - v.x, b.z - v.z) < v.r + b.r && Math.abs(b.y - v.y - .7) < 1) { if (b.m.show) { b.spent = true; b.m.show(s, u, v); } else { const r = strike(s, u, v, b.m); if (r) b.spent = true; } if (b.spent) { b.vx *= -.3; b.vz *= -.3; b.vy = 5; } } }
+    if (!b.spent) { const u = s.units[b.by], v = foe(s, u); if (Math.hypot(b.x - v.x, b.z - v.z) < v.r + b.r && Math.abs(b.y - v.y - .7) < 1) { if (b.m.show) { b.spent = true; b.m.show(s, u, v); } else { const r = strike(s, u, v, b.m, b.from); if (r) b.spent = true; } if (b.spent) { b.vx *= -.3; b.vz *= -.3; b.vy = 5; } } }
     if (b.t > 2.2) { b.live = false; b.y = -9; emit(s, 'pop', { x: b.x, y: .4, z: b.z }); } }
 }
 function stepFluff(s) {

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autojen moottoriäänet</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#0f1830;color:#fff3d8;font:16px/1.5 system-ui,sans-serif}
+    main{max-width:620px;margin:auto;padding:20px 16px 48px}
+    h1{font-size:32px;line-height:1.05;font-weight:950;font-style:italic;margin:0 0 6px}
+    h2{font-size:21px;margin:34px 0 6px}
+    p{margin:0 0 12px;color:#d5dbe8}
+    a{color:#ffce85}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+    button{min-height:52px;padding:8px;border:1px solid #ffffff40;border-radius:8px;background:#1d2a47;color:#fff3d8;font:800 16px system-ui,sans-serif;cursor:pointer}
+    button:disabled{opacity:.45}
+    button[aria-pressed=true],.go{background:#ffb84d;color:#141b2b;border-color:#ffb84d}
+    .go{width:100%}
+    button:focus-visible{outline:3px solid #fff}
+    output{display:block;min-height:24px;font-weight:700}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Autojen moottoriäänet</h1>
+  <p>Testiajuri ajaa Gravel Ridgen alkua. <a href="../index.html">Peliin</a></p>
+
+  <h2>1. Kuuntele</h2>
+  <p>Vaihda autoa kesken pätkän. Paina valittua uudelleen, niin ääni loppuu.</p>
+  <div class="row" id="listen"></div>
+
+  <h2>2. Tunnista silmät kiinni</h2>
+  <p>Kaksitoista ääntä satunnaisessa järjestyksessä. Autojen äänet on tasattu yhtä voimakkaiksi.</p>
+  <button type="button" class="go" id="blind">Aloita sokkokoe</button>
+  <div class="row" id="answers" hidden style="margin-top:10px"></div>
+  <output id="score" aria-live="polite"></output>
+</main>
+<button type="button" id="sound" hidden></button>
+<script type="module" src="./listen.mjs"></script>
+</body></html>

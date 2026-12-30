@@ -1,0 +1,126 @@
+{
+  "390": {
+    "ridge": {
+      "buildMs": 1039,
+      "lapDriven": true,
+      "verticesP50": 431407,
+      "verticesMax": 774793,
+      "drawCallsMax": 102,
+      "scriptMsP50": 0.5,
+      "scriptMsP95": 6.1,
+      "glError": 0
+    },
+    "rain": {
+      "buildMs": 1979,
+      "lapDriven": true,
+      "verticesP50": 515546,
+      "verticesMax": 780351,
+      "drawCallsMax": 114,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 5.2,
+      "glError": 0
+    },
+    "frost": {
+      "buildMs": 1165,
+      "lapDriven": true,
+      "verticesP50": 448703,
+      "verticesMax": 743940,
+      "drawCallsMax": 109,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 0.5,
+      "glError": 0
+    },
+    "salmon": {
+      "buildMs": 880,
+      "lapDriven": true,
+      "verticesP50": 344862,
+      "verticesMax": 512895,
+      "drawCallsMax": 100,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 0.8,
+      "glError": 0
+    },
+    "lynx": {
+      "buildMs": 927,
+      "lapDriven": true,
+      "verticesP50": 436555,
+      "verticesMax": 690617,
+      "drawCallsMax": 112,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 1,
+      "glError": 0
+    },
+    "bear": {
+      "buildMs": 1185,
+      "lapDriven": true,
+      "verticesP50": 465579,
+      "verticesMax": 726078,
+      "drawCallsMax": 104,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 0.8,
+      "glError": 0
+    }
+  },
+  "1280": {
+    "ridge": {
+      "buildMs": 1012,
+      "lapDriven": true,
+      "verticesP50": 645397,
+      "verticesMax": 1159804,
+      "drawCallsMax": 130,
+      "scriptMsP50": 0.5,
+      "scriptMsP95": 6.1,
+      "glError": 0
+    },
+    "rain": {
+      "buildMs": 2069,
+      "lapDriven": true,
+      "verticesP50": 825889,
+      "verticesMax": 1261247,
+      "drawCallsMax": 153,
+      "scriptMsP50": 0.5,
+      "scriptMsP95": 5.3,
+      "glError": 0
+    },
+    "frost": {
+      "buildMs": 1009,
+      "lapDriven": true,
+      "verticesP50": 730256,
+      "verticesMax": 1257915,
+      "drawCallsMax": 133,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 0.7,
+      "glError": 0
+    },
+    "salmon": {
+      "buildMs": 1092,
+      "lapDriven": true,
+      "verticesP50": 562964,
+      "verticesMax": 749703,
+      "drawCallsMax": 131,
+      "scriptMsP50": 0.3,
+      "scriptMsP95": 0.8,
+      "glError": 0
+    },
+    "lynx": {
+      "buildMs": 1275,
+      "lapDriven": true,
+      "verticesP50": 762913,
+      "verticesMax": 1064486,
+      "drawCallsMax": 150,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 1.2,
+      "glError": 0
+    },
+    "bear": {
+      "buildMs": 1178,
+      "lapDriven": true,
+      "verticesP50": 763025,
+      "verticesMax": 1091394,
+      "drawCallsMax": 142,
+      "scriptMsP50": 0.4,
+      "scriptMsP95": 0.8,
+      "glError": 0
+    }
+  }
+}

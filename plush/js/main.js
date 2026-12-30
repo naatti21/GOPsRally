@@ -10,7 +10,7 @@ import { Floor } from './floor.js';
 import { icon } from './icons.js';
 import * as snd from './audio.js';
 
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 const TEAM = ['#1f9fff', '#f0322c'], touch = matchMedia('(pointer:coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -189,8 +189,12 @@ addEventListener('blur', letGo);
 // claim the touch at once, so that neither the browser nor an app around it turns the drag into a swipe
 for (const el of [pad, ...document.querySelectorAll('.act')]) el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', e => { if (mode === 'fight') e.preventDefault(); }, { passive: false }); document.addEventListener('contextmenu', e => { if (mode === 'fight') e.preventDefault(); });
-const gp = {}, PAD = [[2, 'p'], [3, 'k'], [1, 'g'], [5, 's'], [0, 'd']], still0 = [0, 0];
-function gamepad() { const g = navigator.getGamepads?.().find?.(p => p); if (!g) { for (const i in gp) gp[i] = false; return null; } const b = i => g.buttons[i]?.pressed; for (const [i, k] of PAD) { if (b(i) && !gp[i]) hit(k); gp[i] = b(i); } gp.block = b(4) || b(6); for (const [i, n] of [[14, 0], [15, 1]]) { if (b(i) && !gp[i]) swap(n); gp[i] = b(i); } const [x, y] = g.axes; return Math.hypot(x, y) > .2 ? [x, y] : still0; }
+const gp = {}, PAD = [[2, 'p'], [3, 'k'], [1, 'g'], [5, 's'], [0, 'd']], CORNER = [[14, 0], [15, 1]], axes = [0, 0], on = (g, i) => !!g.buttons[i]?.pressed;
+function gamepad() {
+  const L = navigator.getGamepads?.(); let g = null; if (L) for (let i = 0; i < L.length && !g; i++) g = L[i]; if (!g) { for (const i in gp) gp[i] = false; return null; }
+  for (const q of PAD) { const v = on(g, q[0]); if (v && !gp[q[0]]) hit(q[1]); gp[q[0]] = v; } for (const q of CORNER) { const v = on(g, q[0]); if (v && !gp[q[0]]) swap(q[1]); gp[q[0]] = v; }
+  gp.block = on(g, 4) || on(g, 6); gp.p = gp[2]; gp.k = gp[3]; const x = g.axes[0], y = g.axes[1], far = Math.hypot(x, y) > .2; axes[0] = far ? x : 0; axes[1] = far ? y : 0; return axes;
+}
 // the stick works as you see it: up is away from the camera
 function steer() {
   const u = me(), k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0), g = gamepad(); let x = stick.x + k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + (g ? g[0] : 0), y = stick.y + k('KeyS', 'ArrowDown') - k('KeyW', 'ArrowUp') + (g ? g[1] : 0);
@@ -202,7 +206,7 @@ function steer() {
   if (want.t > 0 && ((want.t -= DT) <= 0 || tag(M, 0, want.i))) want.t = 0;
   u.block = held.block || keys.has('KeyI') || !!gp.block;
   // holding a button keeps the string going
-  for (const b in HOLD) if (keys.has(HOLD[b]) || held[b]) { held[b + 'T'] = (held[b + 'T'] ?? .3) - DT; if (held[b + 'T'] <= 0) { held[b + 'T'] = .16; if (u.buf[b] <= 0) press(u, b, .17); } } else held[b + 'T'] = .3;
+  for (const b in HOLD) if (keys.has(HOLD[b]) || held[b] || gp[b]) { held[b + 'T'] = (held[b + 'T'] ?? .3) - DT; if (held[b + 'T'] <= 0) { held[b + 'T'] = .16; if (u.buf[b] <= 0) press(u, b, .17); } } else held[b + 'T'] = .3;
 }
 
 // ---------- what a hit looks and sounds like ----------

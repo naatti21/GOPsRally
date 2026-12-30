@@ -101,6 +101,9 @@ function knockOut(s, by, v) {
 }
 export function out(s, v) { if (v.heldBy !== -1) { const h = s.units[v.heldBy]; v.heldBy = -1; h.hold = -1; endAct(s, h); } endAct(s, v); v.alive = false; v.hp = 0; v.loose = 0; v.stun = v.dizzy = v.down = v.rise = 0; v.guard = false; v.inv = 9; puff(s, v, 4); s.fell = v.id; s.claw.mode = 'idle'; s.claw.t = 0; }
 
+// one more hit in the string, for every way of hitting
+export function tally(s, u) { const C = s.combo[u.team]; C.n++; C.t = 1.1; s.stats.hits++; if (C.n > s.stats.longest) s.stats.longest = C.n; if (C.n > u.done.best) u.done.best = C.n; }
+
 // ---- the same strike over and over wears out: it hurts less each time, until something else has been thrown in between ----
 function wornBy(s, u, id) { const W = s.worn[u.team]; if (!id || MOVES[id].free) return 1; const w = W[id] || 0; for (const k in W) W[k] *= .8; W[id] = Math.min(4, (W[id] || 0) + 1); if (w > 1.5) emit(s, 'worn', { u: u.id }); return 1 - Math.min(3, w) * .16; }
 
@@ -127,8 +130,8 @@ export function strike(s, u, v, m, from = u.act?.id) {
   const counter = v.act && !MOVES[v.act.id].free && v.act.t < v.act.wind, air = !v.ground || v.launched;
   let dmg = m.dmg * u.def.power * s.power[u.team] * (u.fury > 0 ? 1.2 : 1) * (u.winded > 0 ? .7 : 1) * (counter ? 1.2 : 1) * (s.time > LATE ? 1.5 : 1);
   if (v.act && MOVES[v.act.id].armor && !m.pierce) { damage(s, u, v, dmg * .5); emit(s, 'hit', { ...at, u: v.id, by: u.id, power: 0, dx, dz, armor: true, n: 0 }); return 'hit'; }
-  dmg *= wornBy(s, u, from);
-  C.n++; C.t = 1.1; dmg *= SCALE[Math.min(SCALE.length - 1, C.n - 1)]; s.stats.hits++; if (C.n > s.stats.longest) s.stats.longest = C.n; if (C.n > u.done.best) u.done.best = C.n;
+  dmg *= wornBy(s, u, from); tally(s, u);
+  dmg *= SCALE[Math.min(SCALE.length - 1, C.n - 1)];
   endAct(s, v); v.guard = false; v.dizzy = 0; const M = Math.sqrt(v.mass), push = m.push ?? 2;
   v.react = m.spin ? 'spin' : low ? 'low' : m.h === 'high' ? 'high' : 'mid'; v.side = -v.side || 1; v.rise = 0;
   if (flat) { v.down = Math.max(v.down, .5); v.vy = 2.5; v.ground = false; v.launched = true; v.vx = dx * push * .3; v.vz = dz * push * .3; }

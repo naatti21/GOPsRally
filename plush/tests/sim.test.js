@@ -62,3 +62,4 @@ test('a ball still in the air cannot turn a decided match', () => {
 test('a ball that lands after the throw is over wears out like any other move', () => {
   const { s, u, v } = lab('monkey', 'dino', 10), D = []; for (let i = 0; i < 5; i++) { Object.assign(u, { x: -5, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2 }); Object.assign(v, { x: 5, z: 0, vx: 0, vz: 0, stun: 0, down: 0, rise: 0, hp: v.max, loose: 0 }); s.meter[0] = BARS; u.mx = 0; press(u, 's'); const L = log(s, 2.6); assert.ok(L.some(e => e.type === 'hit')); D.push(v.max - v.hp); } assert.ok(D[4] < D[0] * .7, D.join(' '));
 });
+test('hits in a hold count towards the best string too', () => { const { s, u } = lab('bear'); press(u, 's'); run(s, 2.4); assert.ok(u.done.best >= 4 && s.stats.longest >= 4, `${u.done.best}`); });

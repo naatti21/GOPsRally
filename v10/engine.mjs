@@ -20,16 +20,17 @@ export const ENGINES={
     pipe:[[255,60,.28],[610,80,.6],[1120,120,1],[1780,190,1],[2900,330,.6]],echo:[.0031,-.42],
     tone:[1500,5200],breath:[2300,1.1,.5],turbo:.5,crackle:1,level:3.5
   },
-  // Rear wheels and power: a big six on open throttles. It growls low down, barks
-  // from the intake when the throttle opens and saturates as it is pushed. When the
-  // tail slides the wheels spin up, the revs run away and the limiter chatters.
+  // Rear wheels and power: a straight six on open throttles, picked by Teemu out of
+  // three. Smooth below, a metallic rasp above; it barks from the intake when the
+  // throttle opens. When the tail slides the wheels spin up, the revs run away and the
+  // limiter chatters.
   susi:{
-    frames:2048,idle:1150,launch:4600,redline:7800,tops:[14,24.5,35.5,47.5,63],
+    frames:2048,idle:1150,launch:4600,redline:8100,tops:[14,24.5,35.5,47.5,63],
     cut:.10,settle:.05,flare:.30,spin:.22,limiter:.45,open:.50,
-    fire:[[0,1.05,0],[1/6,.62,.010],[2/6,.98,-.004],[3/6,.54,.013],[4/6,1.14,.003],[5/6,.78,-.008]],
-    floor:62,dry:.34,soft:.045,hard:.0075,rough:.95,wild:1.9,
-    pipe:[[128,38,.42],[262,60,1.0],[498,85,1.15],[860,130,.85],[1480,230,.40],[2500,380,.18]],echo:[.0052,.36],
-    tone:[900,3800],breath:[700,.7,1.5],turbo:0,crackle:1.7,drive:1.1,intake:[430,1.3,1.4],level:2.05
+    fire:[[0,1,0],[1/6,.88,.004],[2/6,.72,.008],[3/6,1.06,-.003],[4/6,.68,.009],[5/6,.94,0]],
+    floor:62,dry:.34,soft:.04,hard:.006,rough:.8,wild:1.5,
+    pipe:[[190,48,.6],[420,75,.9],[980,110,1.2],[1760,170,1.1],[3100,360,.7]],echo:[.0036,-.38],
+    tone:[1300,6200],breath:[1500,.8,1.2],turbo:0,crackle:1.7,drive:1.4,intake:[620,1.5,.9],level:1.36
   },
   // A small four that lives at the top of its revs: dry, nasal, close gears.
   ilves:{
@@ -51,22 +52,6 @@ export const ENGINES={
     tone:[1000,4300],breath:[1100,.7,.7],turbo:0,crackle:1,level:4.6
   }
 };
-
-// Three voices for SUSI to choose from by ear: the listening page offers them, and the
-// pick is used in the game on that device. One will stay and the rest go before 0.10.
-export const SUSI_VOICES={
-  a:ENGINES.susi,
-  // A straight six: smoother below, a metallic rasp above.
-  b:{...ENGINES.susi,redline:8100,fire:[[0,1,0],[1/6,.88,.004],[2/6,.72,.008],[3/6,1.06,-.003],[4/6,.68,.009],[5/6,.94,0]],soft:.04,hard:.006,rough:.8,wild:1.5,
-    pipe:[[190,48,.6],[420,75,.9],[980,110,1.2],[1760,170,1.1],[3100,360,.7]],echo:[.0036,-.38],tone:[1300,6200],breath:[1500,.8,1.2],intake:[620,1.5,.9],drive:1.4,level:1.36},
-  // A big four on side-draught carburettors: hollow, hard and torn, like the old rear-drive rally cars.
-  c:{...ENGINES.susi,idle:1100,redline:7600,cut:.12,fire:[[0,1.15,0],[.25,.64,.010],[.5,1.0,-.005],[.75,.78,.014]],soft:.055,hard:.009,rough:1.0,wild:1.8,
-    pipe:[[112,34,.4],[228,52,.9],[452,75,1.3],[690,100,1.1],[1240,190,.8],[2300,380,.4]],echo:[.0060,.42],tone:[1000,5200],breath:[700,.7,1.5],intake:[340,1.4,1.5],drive:1.3,level:1.8}
-};
-const PICK="gops.rally10.susi";
-export function susiVoice(pick){
-  try{if(pick)localStorage.setItem(PICK,pick);return localStorage.getItem(PICK)??"a";}catch{return pick??"a";}
-}
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function dice(seed){
@@ -162,8 +147,8 @@ export function createDrivetrain(spec){
 }
 
 // The sounding engine of one car. noise is a looping buffer of white noise.
-export function createEngine(ctx,id,noise,out,spec=id==="susi"?SUSI_VOICES[susiVoice()]??ENGINES.susi:ENGINES[id]){
-  const train=createDrivetrain(spec);
+export function createEngine(ctx,id,noise,out){
+  const spec=ENGINES[id], train=createDrivetrain(spec);
   const beat=spec.frames/ctx.sampleRate;
   const node=(kind,set={})=>{
     const made=ctx["create"+kind]();

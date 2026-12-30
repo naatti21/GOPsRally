@@ -260,7 +260,7 @@ const lynx={
 // A bog in late autumn, just before the snow: russet sedge, black water and mist.
 const bear={
   look:{air:"leaf",sun:[2.30,1.42,.78],sky:[.35,.38,.52],ground:[.20,.15,.11],fogNear:[.45,.45,.48],fogFar:[.80,.64,.50],
-    zenith:[.30,.36,.50],glow:[1.05,.55,.22],cloud:[1.05,.84,.72],cover:.62,snow:0,wet:1,dirt:[.17,.105,.065]},
+    zenith:[.30,.36,.50],glow:[1.05,.55,.22],cloud:[1.05,.84,.72],cover:.62,snow:0,wet:1,sea:[.020,.020,.018],shoal:[.070,.048,.026],calm:1,dirt:[.17,.105,.065]},
   sign:"BEAR MIRE", ferns:1,
   sections:[
     {name:"mill",from:3160,to:390},{name:"spruce",from:390,to:960},{name:"bog",from:960,to:1400},{name:"spruce",from:1400,to:1690},
@@ -276,7 +276,7 @@ const bear={
   // The bog lake under the log causeway, black pools, and the river at every ford.
   lakes:[
     {x:-12,z:-72,rx:112,rz:50,level:5.7},{x:-36,z:-162,rx:46,rz:20,level:7},{x:60,z:10,rx:44,rz:26,level:8},
-    {s:693,lat:0,rx:74,rz:11,level:21.6},{s:2392,lat:0,rx:62,rz:12,level:15.1},{s:2828,lat:0,rx:40,rz:32,level:7.2}
+{x:-141,z:241,rx:54,rz:25,level:21.38},{x:263,z:-1,rx:46,rz:25,level:15.20},{x:159,z:-252,rx:31,rz:31,level:7.08}
   ],
   lanes:[],
   yards:[

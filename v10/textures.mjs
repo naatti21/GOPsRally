@@ -101,9 +101,9 @@ export function paintRoad(surface){
     const s=(j+.5)/height*surface.lap,kind=ground.kindAt(s);
     for(let i=0;i<width;i++){
       const lateral=((i+.5)/width-.5)*span,k=(j*width+i)*4;
-      out[k]=kind==="asphalt"?255:0;out[k+1]=kind==="mud"?255:0;
+      out[k]=kind==="asphalt"?255:0;out[k+1]=kind==="mud"||kind==="water"?255:0;
       out[k+2]=kind==="ice"?255:soft(ground.patchAt(s,lateral,"ice"));
-      out[k+3]=kind==="water"?255:soft(ground.patchAt(s,lateral,"water"));
+      out[k+3]=soft(ground.patchAt(s,lateral,"water"));
     }
   }
   return out;

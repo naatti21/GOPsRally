@@ -1,6 +1,5 @@
 // Listen to the four cars on the same stretch, then tell them apart blind.
 import {createSound} from "../sound.mjs";
-import {susiVoice} from "../engine.mjs";
 import {createCourse} from "../course.mjs";
 import {createRace,stepRace} from "../race.mjs";
 import {humanButtons} from "./human-driver.mjs";
@@ -73,20 +72,6 @@ const choices=buttons("listen",car=>{
   play(car,30,Math.min(from,20),()=>mark(""));mark(car);
 });
 mark("");
-
-// SUSI's engine is chosen by ear; the pick is kept for the game on this device.
-const voices=[["a","Bokserikuutonen"],["b","Rivikuutonen"],["c","Iso nelonen"]].map(([id,name])=>{
-  const button=document.createElement("button");
-  button.type="button";button.textContent=name;button.dataset.voice=id;
-  button.addEventListener("click",()=>{
-    const from=playing?.car==="susi"?playing.time:0;
-    endBlind();susiVoice(id);sound.voice?.();markVoice();
-    play("susi",30,Math.min(from,20),()=>mark(""));mark("susi");
-  });
-  $("voices").append(button);return button;
-});
-function markVoice(){for(const button of voices)button.setAttribute("aria-pressed",String(button.dataset.voice===susiVoice()));}
-markVoice();
 
 const ROUNDS=12;
 let blind=null;

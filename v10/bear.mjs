@@ -14,12 +14,14 @@ const {lap,centerline}=path;
 const climb=profile(lap,[[0,7],[300,9],[410,14],[543,24],[624,28],[693,22],[756,23],[878,14],[982,9],[1089,7],[1291,7],[1377,12],[1476,20],[1595,33],[1697,43],[1805,53],[1933,56],
   [2035,49],[2134,43],[2238,30],[2336,20],[2392,15.5],[2453,19],[2555,27],[2661,20],[2769,11],[2826,7.5],[2889,11],[3045,17],[3139,11],[3242,12],[3318,8]],26);
 const jumps=[172];
-// Fords run right across the road: there is no dry line past them.
-export const fords=[[684,702],[2382,2402],[2818,2838]];
+// Fords: the river runs right across the road and there is no dry line past it.
+// The road dips to the bed; the river itself is a lake in themes.mjs, about a third of a metre
+// over the lowest point: deep enough to throw water and slow a car, too shallow to float it.
+const FORDS=[693,2392,2828], DIP=1.45, BANK=27;
 const stretches=[[0,"gravel"],[455,"mud"],[960,"gravel"],[1390,"mud"],[1890,"gravel"],[2200,"mud"],[2700,"gravel"],[2850,"mud"],[3160,"gravel"]];
 const kindAt=s=>stretches.findLast(([from])=>s>=from)[1];
 export const bear={
-  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps, rolling:true, dress:[2,1096,1284],
+  lap, finish:18, step:1.45, offsets:HILL_OFFSETS, centerline, jumps, rolling:true, fords:FORDS, dress:[2,1096,1284],
   // Ridges around the bog: [x, z, radius, metres].
   landforms:[
     [-20,410,95,60],[180,410,95,62],[-200,440,85,50],[350,320,80,52],[60,215,34,14],[440,20,85,46],[455,-160,85,40],[430,-320,85,34],
@@ -28,9 +30,10 @@ export const bear={
   relief(s){
     let height=climb(s);
     for(const at of jumps)height+=1.7*gaussian(s,at,27)*bump(s,at,90);
+    for(const at of FORDS)height-=DIP*gaussian(s,at,BANK)*bump(s,at,75);
     return {height,bank:0};
   },
-  ground:createGround(lap,[...stretches,...fords.flatMap(([from,to])=>[[from,"water"],[to,kindAt(to)]])].sort((a,b)=>a[0]-b[0]),[
+  ground:createGround(lap,[...stretches,...FORDS.flatMap(at=>[[at-10,"water"],[at+11,kindAt(at+11)]])].sort((a,b)=>a[0]-b[0]),[
     ["water",505,-3.8,12,4],["water",850,3.8,13,4.2],["water",1540,-3.8,12,4],["water",1760,3.8,13,4.2],
     ["water",2005,3.8,11,3.6],["water",2290,-3.8,12,4.2],["water",2610,3.8,13,4.2],["water",2950,-3.8,13,4.2],["water",3190,3.8,11,3.6]
   ],5)

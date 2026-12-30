@@ -44,7 +44,7 @@ void main(){vW=aPos;vN=aNormal;vRoad=aRoad;vAway=distance(aPos,uEye);gl_Position
 
 export const groundFS=HEAD+LIGHT+CARSHADOW+WORLD+`
 in vec3 vW; in vec3 vN; in vec4 vRoad; in float vAway; out vec4 frag;
-uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec2 uRoof; uniform vec3 uSea,uShoal,uCliff; uniform vec3 uDress; uniform vec4 uDecks; // length, finish; bridges from, to
+uniform sampler2D uNoise,uGround,uLightMap,uRoadMap; uniform vec3 uEye; uniform vec2 uLap; uniform vec2 uRoof; uniform vec3 uSea,uShoal,uCliff; uniform vec3 uDress; uniform float uCalm; uniform vec4 uDecks; // length, finish; bridges from, to
 void main(){
   vec2 w=vW.xz;
   vec4 broad=texture(uNoise,w*.0071), mid=texture(uNoise,w*.041);
@@ -178,8 +178,8 @@ void main(){
     }
     if(pool>0.){
       float deep=smoothstep(.50,1.,patches.a);
-      gravel=mix(gravel*.42,vec3(.040,.040,.038),.45+.45*deep);gravel*=mix(1.,.45,pool);
-      gloss=max(gloss,pool*(.80+.2*deep));loud*=1.-pool;
+      gravel=mix(gravel*.42,vec3(.050,.038,.026),.35+.45*deep);gravel*=mix(1.,.45,pool);
+      gloss=max(gloss,pool*(.62+.16*deep));loud*=1.-pool;
       vec2 q=w*.19+uTime*vec2(.021,.013);
       float wave=texture(uNoise,q).r-texture(uNoise,w*.31-uTime*vec2(.017,-.023)).g;
       up=normalize(vec3(wave*.10,1.,wave*.13));
@@ -218,12 +218,16 @@ void main(){
     float wave=texture(uNoise,q).r-texture(uNoise,r).g;
     vec3 deep=mix(uShoal,uSea,smoothstep(.0,1.3,depth));
     vec3 rn=normalize(vec3(wave*.22,1.,wave*.30));
-    float fres=.07+.75*pow(1.-max(0.,dot(eye,rn)),3.);
-    vec3 refl=mix(mix(uFogNear,uFogFar,.4),uZenith,clamp(eye.y*1.1+wave*.5,0.,1.));
+    float fres=mix(.07,.44,uCalm)+mix(.75,.60,uCalm)*pow(1.-max(0.,dot(eye,rn)),3.);
+    vec3 refl=mix(mix(uFogNear,uFogFar,.4),uZenith,clamp(eye.y*1.1+wave*mix(.5,.22,uCalm),0.,1.));
+    // Thin ripples drawn out by the current, light on their near side and dark behind.
+    float rill=texture(uNoise,vec2(w.x*.05+uTime*.05,w.y*.34)).g-texture(uNoise,vec2(w.x*.07+uTime*.08,w.y*.41+.3)).r;
+    refl*=mix(vec3(1.),vec3(.66,.76,.92)*(1.+rill*.62),uCalm);
     vec3 h=normalize(uSun+eye);
-    float glint=pow(max(0.,dot(rn,h)),80.)*1.1+smoothstep(.40,.56,wave)*.20;
+    float glint=pow(max(0.,dot(rn,h)),80.)*1.1+smoothstep(.40,.56,wave)*mix(.20,.03,uCalm);
     vec3 water=deep*(.6+.9*sun)*(1.-.75*uNight)+refl*fres*(.6+.4*sun)+SUN*glint*sun*.5;
-    float foam=smoothstep(.30,.0,depth+wave*.22)*.55;
+    // Still black water has a thin wet rim instead of surf.
+    float foam=smoothstep(mix(.30,.07,uCalm),.0,depth+wave*mix(.22,.05,uCalm))*mix(.55,.30,uCalm);
     water=mix(water,vec3(.86,.78,.66)*(.35+.65*sun)*(1.-.88*uNight),foam)+deep*lamp;
     if(snow>.5){
       // Frozen lake: wind-swept snow over dark ice.
@@ -232,7 +236,9 @@ void main(){
       water=lake*(SUN*uSun.y*1.42*sun+ambient(vec3(0.,1.,0.))+lamp);
       water=mix(water,skyAt(vec3(-eye.x,abs(eye.y),-eye.z)),bare*(.10+.55*pow(1.-max(0.,eye.y),3.)));
     }
-    c=mix(c,water,smoothstep(0.,.10,depth));
+    // A ragged, wet shoreline, and a bed that shows through where it is shallow.
+    float rag=smoothstep(.0,.13,depth-(fine.r*.6+mid.g*.4)*.10);
+    c=mix(c*(1.-.45*smoothstep(0.,.03,depth)),water,rag*mix(.80,1.,smoothstep(.15,.9,depth)));
   }
   frag=vec4(finish(c,away),1.);
 }`;

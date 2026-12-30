@@ -61,7 +61,7 @@ export const wetFS=[
   ["float gloss=0.; vec3 up=vec3(0.,1.,0.);","float gloss=0.,film=0.,water=0.,brim=0.; vec3 up=vec3(0.,1.,0.);"],
   ["gloss=max(gloss,tar*(.24+.50*smoothstep(.45,.70,broad.g))*wet);",
    "film=tar*(.34+.52*smoothstep(.40,.68,broad.g))*wet*(1.-.75*max(side,mid2));gloss=max(gloss,film);"],
-  ["gloss=max(gloss,pool*(.80+.2*deep));","gloss=max(gloss,pool*(.80+.2*deep));water=pool;brim=pool*(1.-smoothstep(.55,.68,patches.a+rim));"],
+  ["gloss=max(gloss,pool*(.62+.16*deep));","gloss=max(gloss,pool*(.80+.2*deep));water=pool;brim=pool*(1.-smoothstep(.55,.68,patches.a+rim));"],
   ["gloss*=road;","gloss*=road;film*=road;water*=road;brim*=road;"],
   ["  if(gloss>.0){",`  if(max(film,water)>.01){
     // Standing water lies level and ripples; a wet film follows the smooth lean of the road.

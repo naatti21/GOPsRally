@@ -59,6 +59,8 @@ export function dressCourse(surface,land){
     if(typeof x==="number"){solid(type,x,z,r,{angle:turn});continue;}
     const p=beside(x.s,x.lat);solid(type,p.x,p.z,r,{angle:p.theta+turn});
   }
+  // The heap of sawdust stands beside the hall and is as solid.
+  for(const {x,z,angle} of lists.sawmill??[])firm.push({x:x+Math.cos(angle)*14.5+Math.sin(angle)*5,z:z-Math.sin(angle)*14.5+Math.cos(angle)*5,r:3.6,top:land.base(x,z)+3.6,foot:land.base(x,z)-3});
   for(const [x,z,a] of theme.jetties){
     let px=x,pz=z;
     for(let i=0;i<40&&lakeAt(px,pz)<-.5;i++){px+=Math.sin(a);pz+=Math.cos(a);}
@@ -75,6 +77,11 @@ export function dressCourse(surface,land){
     const scale=Math.hypot(to.x-from.x,to.z-from.z)/(2*ARCH_LEG),y=land.base(x,z);
     add("arch",x,z,{angle:from.theta,y,scale});
     for(const leg of [from,to])firm.push({x:leg.x,z:leg.z,r:.75*scale,top:y+7*scale,foot:y-3});
+  }
+  // Boulders in the river on both sides of a ford show where the bed is.
+  for(const at of track.fords??[])for(const side of [-1,1])for(let i=0;i<5;i++){
+    const p=beside(at-11+i*5.5,side*(14.5+random()*7));
+    if(!blocked(p.x,p.z,1.4))solid(random()<.6?"rock":"rockMoss",p.x,p.z,1.5,{scale:.8+random()*.7,sink:.1});
   }
   // Rock faces are solid, and a guard rail stands at every drop.
   for(const [from,to,side,rise] of theme.cuts??[]){

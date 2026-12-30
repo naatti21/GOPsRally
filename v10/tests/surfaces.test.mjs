@@ -280,7 +280,28 @@ test("open water floats the car and puts it back on the road; a frozen lake carr
   assert.equal(lake.surface.depth(80,-262),0);
   for(const [id,reverse] of every)for(let s=0,{surface}=courseOf(id,reverse);s<surface.lap;s+=4)for(const lateral of [-ROAD_HALF,0,ROAD_HALF]){
     const p=surface.sampleRoad(s,lateral);
-    if(!p.deck)assert.equal(surface.depth(p.x,p.z),0,id+" road under water at "+s);
+    if(p.deck)continue;
+    const near=surface.track.fords?.some(at=>Math.abs(at-s)<27);
+    if(!near)assert.equal(surface.depth(p.x,p.z),0,id+" road under water at "+s);
+    // The road is drawn where the car drives: no lake, wall or hill may lift it.
+    const {land}=courseOf(id,reverse);
+    if(!near&&!land.theme.look.snow)assert(Math.abs(land.height(p.x,p.z)-p.y)<.05,`${id} road drawn ${(land.height(p.x,p.z)-p.y).toFixed(2)} m off at ${s}`);
+  }
+});
+
+test("a ford is water from edge to edge: it slows every car and floats none",()=>{
+  for(const reverse of [false,true]){
+    const surface=surfaceOf("bear",reverse),{fords}=surface.track;
+    assert.equal(fords.length,3);
+    for(const at of fords){
+      for(const lateral of [-9,-5,0,5,9]){const p=surface.sampleRoad(at,lateral),deep=surface.depth(p.x,p.z);assert(deep>.12&&deep<.55,`${at} ${lateral}: ${deep}`);}
+      for(const car of ["kettu","karhu"]){
+        const drive=createDrive(surface,{s:at-45,speed:38,car});let wet=0,air=0;
+        for(let i=0;i<240;i++){stepDrive(surface,drive,raceButtons(surface,drive.state,60));if(drive.state.wade>0)wet++;if(drive.body.airborne)air++;assert(!drive.state.afloat);if(wet&&!drive.state.wade)break;}
+        console.log("ford",reverse,at|0,car,"out at",drive.state.speed.toFixed(1),"wet",(wet/120).toFixed(2),"air",(air/120).toFixed(2));
+        assert(drive.state.speed<33,`${car} leaves at ${drive.state.speed}`);assert(drive.state.speed>12);
+      }
+    }
   }
 });
 

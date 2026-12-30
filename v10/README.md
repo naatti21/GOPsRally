@@ -13,12 +13,14 @@ Kovaa ajavan testikuljettajan (`tests/hard-driver.mjs`, ajolinja reunasta reunaa
 | Frost Lake | +0,9 % | ei maaliin | **nopein** | +0,4 % |
 | Salmonsnake Tail | +2,3 % | **nopein** | +5,1 % | +11,1 % |
 | Lynx Lanes (uusi) | +1,8 % | +1,8 % | **nopein** | +10,8 % |
-| Bear Mire (uusi) | +3,5 % | +6,9 % | +10,0 % | **nopein** |
+| Bear Mire (uusi) | +5,1 % | +7,8 % | +12,3 % | **nopein** |
 
 - **Lynx Lanes** (3,4 km, `lynx.mjs`): maatilojen välisiä teitä suorakulmaisin mutkin, sola ylös mukulakiviseen kylään ja metsätie alas. Ei hyppyjä.
-- **Bear Mire** (3,5 km, `bear.mjs`): metsäautotie sahalta tukkisillalle suon yli, mutainen harju ja hakkuuaukea. Joki ylittää tien kolmessa kohdassa koko leveydeltä. Yksi hyppy lähtösuoralla.
+- **Bear Mire** (3,5 km, `bear.mjs`): metsäautotie sahalta tukkisillalle suon yli, mutainen harju ja hakkuuaukea. Joki ylittää tien kolmessa kahlaamossa koko leveydeltä: tie laskee veteen, vesi hidastaa joka autoa, ja nuoteissa lukee FORD. Yksi hyppy lähtösuoralla.
 - Mutkat rakentaa `corners.mjs` suorista ja säteistä, joten jokaisella on oma muotonsa. Maiseman omat esineet (pensasaita, siilot, kirkko, saha) ovat `country.mjs`:ssä.
 - **Kallistus** annetaan joka mutkalle erikseen (`camber` tiedostossa `tracks.mjs`): useimmat 0–4 %, radalla enintään kolme selvästi kallistettua, muutama kallistuu hieman ulos. Aiemmin lähes joka mutka oli 10–12 %, ja auto lensi viidessä kohdassa ilman hyppyriä. `tests/surfaces.test.mjs` ajaa ajolinjaa kaikki radat molempiin suuntiin ja hyväksyy lennon vain merkityillä hyppyreillä. Keskilinjaa ajava kuljettaja ei löydä näitä paikkoja.
+- **Nuotit** (`notes.mjs`): 1 on vain neulansilmälle (säde enintään 30 m ja käännös vähintään 129°), muut mutkat ovat 2–5.
+- **Piirretty tie on ajettu tie.** Järven vedenpinta nostaa piirrettyä maata 14 metrin päähän rannasta, joten liian lähellä oleva järvi nosti Bear Miren tien kahdessa kohdassa auton yläpuolelle. `tests/surfaces.test.mjs` vertaa nyt korkeuksia kaikilla radoilla.
 - Hyppyrit ovat hieman matalammat kuin 0.9:ssä, paitsi Frost Lakella.
 
 `circuit-driver.mjs` ajaa mutkat niin varovasti, että pito tuskin vaikuttaa. Autojen vertailuun sitä ei voi käyttää.
@@ -31,7 +33,7 @@ Kovaa ajavan testikuljettajan (`tests/hard-driver.mjs`, ajolinja reunasta reunaa
 
 ## Äänet
 
-`engine.mjs` tekee joka autolle oman moottorin samalla tavalla: sylinterien paineiskut soivat pakoputken läpi. Ei näytteitä eikä oskillaattoreita. KETTU on malli ja ennallaan. SUSI on kuusisylinterinen: imuäänet, särö kaasulla, takapyörien sutiminen nostaa kierroksia ja rajoitin räpsyy luisussa. ILVES korkealla kiertävä kuiva nelonen ja KARHU avoputkinen V8. Vanha saha-aaltoääni on poistettu; sen voi yhä kuulla `v09/`:ssä. `tests/listen.html` soittaa autot peräkkäin ja sokkona. Siellä voi myös valita SUDELLE yhden kolmesta moottorista (`SUSI_VOICES`). Valinta on väliaikainen: ennen julkaisua yksi jää ja muut poistetaan.
+`engine.mjs` tekee joka autolle oman moottorin samalla tavalla: sylinterien paineiskut soivat pakoputken läpi. Ei näytteitä eikä oskillaattoreita. KETTU on malli ja ennallaan. SUSI on rivikuutonen (Teemun valinta kolmesta): imuäänet, särö kaasulla, takapyörien sutiminen nostaa kierroksia ja rajoitin räpsyy luisussa. ILVES korkealla kiertävä kuiva nelonen ja KARHU avoputkinen V8. Vanha saha-aaltoääni on poistettu; sen voi yhä kuulla `v09/`:ssä. `tests/listen.html` soittaa autot peräkkäin ja sokkona.
 
 ## Rajat
 

@@ -37,7 +37,7 @@ export function createDust(lift=()=>0){
       pebble(tone,x+(random()-.5),y+random()*.8,z+(random()-.5),vx+Math.cos(a)*p,power*(.4+random()*.9),vz+Math.sin(a)*p,leaf);
     }
   }
-  const sprayOf=wheel=>SPRAY[wet&&(wheel.ground??"gravel")==="gravel"?"damp":wheel.ground??"gravel"];
+  const sprayOf=wheel=>SPRAY[swim?"water":wet&&(wheel.ground??"gravel")==="gravel"?"damp":wheel.ground??"gravel"];
   // Forget everything and take on another course's weather.
   function reset(look){wet=look.wet;off=look.snow?2:look.wet?1:0;previous=null;}
   function step(state,body,dt){
@@ -132,9 +132,10 @@ export function createDust(lift=()=>0){
       // Loose clouds hang in the air; a straight run leaves only a thin veil.
       if(kind.tone===3){
         // A puddle is thrown out in two low sheets, one from each side of the car.
-        const side=k?1:-1,push=side*(4+random()*7)*Math.min(1.3,state.speed/26);
-        for(let n=0;n<2;n++)puff(3,wheel.x+x*side*.4-fx*random(),wheel.y-.25+up,wheel.z+z*side*.4-fz*random(),
-          vx*.42+push*x,vz*.42+push*z,2.2+random()*2.4,.50,.34+random()*.26,.42+random()*.22,2.6);
+        // Deep water stands up higher and hangs longer.
+        const side=k?1:-1,deep=swim?1.7:1,push=side*(4+random()*7)*Math.min(1.3,state.speed/26)*(swim?1.25:1);
+        for(let n=0;n<(swim?4:2);n++)puff(3,wheel.x+x*side*.4-fx*random(),wheel.y-.25+up+(state.wade||0),wheel.z+z*side*.4-fz*random(),
+          vx*.42+push*x,vz*.42+push*z,(2.2+random()*2.4)*deep,.50,.34+random()*.26,.42+random()*.22,2.6);
       } else puff(kind.tone,wheel.x-fx*.5,wheel.y-.15+up,wheel.z-fz*.5,vx*.16+(kick+jitter)*x,vz*.16+(kick+jitter)*z,
         (.9+random()*.8+slip*1.3),Math.min(.78,(.20+state.speed*.0040+slip*.36)*kind.cloud),.75+random()*.45+slip*.75,.68+slip*(1.3+random()*.9),1.7+slip*3.6);
       // Water leaves in a fan to both sides; clods and stones fly off the tyre.

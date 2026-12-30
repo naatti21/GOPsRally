@@ -44,7 +44,7 @@ function reversed(track){
   const {lap}=track, back=s=>(lap-s+lap)%lap;
   return {...track,reverse:true,
     finish:lap-track.finish, jumps:track.jumps.map(back), unders:track.unders?.map(back),
-    dress:track.dress&&[track.dress[0],lap-track.dress[2],lap-track.dress[1]],
+    fords:track.fords?.map(back), dress:track.dress&&[track.dress[0],lap-track.dress[2],lap-track.dress[1]],
     bridges:track.bridges?.map(([from,to])=>[lap-to,lap-from]), roof:track.roof&&[lap-track.roof[1],lap-track.roof[0]],
     centerline(s){
       const p=track.centerline(back(s)), theta=p.theta+Math.PI;

@@ -93,7 +93,7 @@ function buildGround(){
       const side=row.deck?DECK_EDGE:reach-.001;
       const p=surface.sampleRoad(row.s,clamp(lat,-side,side)),rise=Math.abs(lat)<land.flat||row.deck?0:land.relief(p.x,p.z);
       const level=row.deck?-1e3:land.water(p.x,p.z),depth=level-p.y-rise;
-      vertex(p.x,depth>0?level:p.y+rise,p.z,lat,s,line,Math.abs(lat)<20?wear:Math.max(-20,Math.min(0,-depth)));flow.road(k,lat);
+      vertex(p.x,depth>0?level:p.y+rise,p.z,lat,s,line,depth>0?Math.max(-20,-depth):Math.abs(lat)<20?wear:0);flow.road(k,lat);
     }
   }
   const part=(from,to,build)=>{
@@ -361,6 +361,7 @@ function light(on){
     if(u.uCloud)gl.uniform4f(u.uCloud,...look.cloud,look.cover);
     if(u.uLap)gl.uniform2f(u.uLap,surface.lap,surface.finish);
     if(u.uRoof)gl.uniform2f(u.uRoof,...surface.track.roof??[-9,-9]);
+    if(u.uCalm)gl.uniform1f(u.uCalm,look.calm??0);
     if(u.uDress){const [kind,from,to]=surface.track.dress??[0,-9,-9];gl.uniform3f(u.uDress,from,to,kind);}
     if(u.uSea)gl.uniform3fv(u.uSea,look.sea??[.012,.085,.115]);
     if(u.uCliff)gl.uniform3fv(u.uCliff,look.cliff??[1,1,1]);
@@ -426,7 +427,9 @@ const I=identity(), carLight=new Float32Array(16), wheelModels=[null,null,null,n
 // --- Car life: everything here is drawing only ----------------------------------
 const views=createViews(), life={owner:null,spin:0,steer:0,brake:0,dirt:0,speed:0,time:0,clock:0,hit:0,braked:false};
 const under={}, springs=createSuspension((x,z,y)=>surface.sample(x,z,under,y)?.y), {ride}=springs;
-const wheelRise=wheel=>sunk(wheel.x,wheel.z);
+// A puddle is drawn flat, so the wheels sink into it instead: it looks as deep as it drags.
+const PUDDLE=.13;
+const wheelRise=wheel=>sunk(wheel.x,wheel.z)-(wheel.ground==="water"&&wheel.load>0?PUDDLE:0);
 function advance(state,body,dt){
   onDeck=Boolean(state.deck);
   dust.step(state,body,dt);views.step(state,dt,Math.max(dust.impact,state.hit*.8));

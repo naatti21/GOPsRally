@@ -441,7 +441,7 @@ function start(renderer) {
     // One line for each stretch of ground, joined end to end.
     const kindAt=surface.track.ground?.kindAt??(()=>"gravel"), lines=[];
     picked.forEach((row,i)=>{
-      const kind=kindAt(row.s), next=picked[(i+1)%picked.length];
+      const kind=surface.track.fords?.some(at=>Math.abs(at-row.s)<13)?"water":kindAt(row.s), next=picked[(i+1)%picked.length];
       if(lines.at(-1)?.kind!==kind)lines.push({kind,d:"M"+point(row)});
       lines.at(-1).d+=" L"+point(next);
     });

@@ -7,6 +7,7 @@ import {buildProps} from "../props.mjs";
 import {createWreck,shatter,BREAKABLE,SOFT} from "../wreck.mjs";
 import {createAlive} from "../alive.mjs";
 import {createRace,stepRace,bestLap,tapeUntil} from "../race.mjs";
+import {createFlight} from "../flight.mjs";
 import {createGhost,lapFromReplay} from "../ghost.mjs";
 import {writeNotes,notesAhead} from "../notes.mjs";
 import {TARGETS,medalFor} from "../medals.mjs";
@@ -129,4 +130,18 @@ test("the frame meter reads the same speed however long the run is",()=>{
   const meter=createMeter();
   for(let i=0;i<81000;i++)meter.add(1000/90,1);
   assert(Math.abs(meter.report().fps-90)<.1);
+});
+
+test("the helicopter's lines are ready when the course opens, not worked out on the road",()=>{
+  const course=createCourse("bear",false),flight=createFlight();
+  let asked=0;const land={...course.land,height:(x,z)=>{asked++;return course.land.height(x,z);}};
+  flight.load({...course,land});
+  assert(asked>1000);
+  const {lap}=course.surface;
+  for(const part of [.1,.6]){
+    asked=0;flight.reset();
+    const p=course.surface.track.centerline(part*lap);
+    flight.step({x:p.x,z:p.z,speed:30},part*lap,1/120);
+    assert(flight.shown);assert(asked<10,`${asked} heights in one step`);
+  }
 });

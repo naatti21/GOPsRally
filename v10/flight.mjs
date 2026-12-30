@@ -33,7 +33,7 @@ export function createFlight(){
     if(o.on&&Math.abs(moved)>25)reset();
     if(!o.on){
       if(!leg)return;
-      side=leg[2];lines[side]??=plan(side);
+      side=leg[2];
       Object.assign(o,{on:true,spin:0,pitch:0,roll:0});u=s+LEAD;pace=state.speed;phase=0;leaving=-1;fresh=2;lift=0;ground=-1e9;beat=1;from=aside(s+LEAD+COME*30,side,-60);dx=dz=ax=az=0;
     }
     if(!leg&&leaving<0&&phase>=COME){leaving=0;from=aside(u+40,side,120);}
@@ -64,5 +64,6 @@ export function createFlight(){
     o.away=Math.hypot(x-state.x,z-state.z);
     data.set([x,y,z,1.35,Math.cos(o.heading),Math.sin(o.heading),o.pitch,o.roll]);
   }
-  return {data,step,reset,load(next){course=next;delete lines[1];delete lines[-1];reset();},get shown(){return o.on?o:null;}};
+  return {data,step,reset,// Both lines are worked out here, while the course loads: they would cost a frame or two on the road.
+    load(next){course=next;for(const [,,side] of FLIGHTS)lines[side]=plan(side);reset();},get shown(){return o.on?o:null;}};
 }

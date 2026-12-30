@@ -722,6 +722,8 @@ function drawGhost(pose,state,view,time){
   gl.enable(gl.CULL_FACE);gl.colorMask(false,false,false,false);drawCar(P.object,base,car);
   gl.colorMask(true,true,true,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);drawCar(P.object,base,car);
   gl.disable(gl.BLEND);gl.uniform1f(u.uGhost,0);gl.uniform1f(u.uOpen,0);
+  // What is drawn next with this program stands in the world, not on the ghost's last wheel.
+  gl.uniform1f(u.uCar,0);gl.uniformMatrix4fv(u.uModel,false,I);
 }
 function sprites(target,n){
   gl.bindVertexArray(target.vao);gl.bindBuffer(gl.ARRAY_BUFFER,target.buffer);

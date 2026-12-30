@@ -7,7 +7,8 @@ import {noise} from "./noise.mjs";
 export const GROUNDS={
   gravel: {side:1,   damping:1,   yaw:1,   drive:1,   brake:1,   drag:0},
   asphalt:{side:1.32,damping:1.55,yaw:1.12,drive:1.08,brake:1.18,drag:0},
-  mud:    {side:.80, damping:.74, yaw:.92, drive:.92, brake:.82, drag:6.5},
+  mud:    {side:.80, damping:.64, yaw:.95, drive:.95, brake:.82, drag:2.6},
+  bog:    {side:.70, damping:.60, yaw:.86, drive:.84, brake:.86, drag:11},
   snow:   {side:.72, damping:.66, yaw:.84, drive:.90, brake:.66, drag:0},
   ice:    {side:.42, damping:.40, yaw:.66, drive:.62, brake:.34, drag:0},
   water:  {side:.62, damping:.60, yaw:.88, drive:.72, brake:.70, drag:17}

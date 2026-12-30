@@ -24,7 +24,7 @@ export function createDrive(surface,{s=surface.finish,direction=1,speed=0,latera
   const theta=at.theta+(direction<0?Math.PI:0);
   const state={x:at.x,y:at.y+1,z:at.z,theta,vx:Math.sin(theta)*speed,vz:Math.cos(theta)*speed,
     speed,steer:0,yawRate:0,traction:1,sideAccel:0,lap:1,lapTime:0,best:null,safeS:s,
-    material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0,wade:0,afloat:0};
+    material:at.material,ground:surface.groundAt(at.s,lateral),bank:0,deck:Boolean(at.deck),hit:0,wade:0,afloat:0,flick:0};
   const grounds=TYRES[car];
   return {state,car,grounds,spec:carById(car),body:createContact(surface,state),tyre:{...grounds.gravel},leaning:{},camera:{x:state.x,y:at.y,z:state.z},
     scratch:{},road:{},finish:surface.sampleRoad(surface.finish)};

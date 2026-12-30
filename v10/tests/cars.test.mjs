@@ -59,22 +59,52 @@ test("SUSI steps out under power, and every car straightens again",()=>{
     assert(slip()<.05,id);
     slides[id]=most;
   }
-  assert(slides.susi>slides.kettu*1.15);
+  assert(slides.susi>slides.kettu*1.1);
   assert(slides.karhu<slides.kettu);
 });
 
 test("cars' numbers are frozen: listed runs depend on them",()=>{
   const {kettu,...grounds}=TYRES,others=[grounds,CARS.slice(1).map(car=>Object.keys(STOCK).map(key=>car[key]))];
-  assert.equal(createHash("sha256").update(JSON.stringify(others)).digest("hex").slice(0,16),"35c00c5e129cfa38");
+  assert.equal(createHash("sha256").update(JSON.stringify(others)).digest("hex").slice(0,16),"8186d58928d83578");
 });
 
-test("ILVES and KARHU each have a course of their own, driven hard",()=>{
-  for(const [id,winner] of [["lynx","ilves"],["bear","karhu"]]){
+// One second in one car on one ground; press says which buttons are down.
+function second(id,kind,press,speed=28,onRoad=true){
+  const spec=carById(id),state={x:0,z:0,theta:0,vx:0,vz:speed,speed,steer:0,yawRate:0,traction:1,sideAccel:0,flick:0};
+  let quick=null;
+  for(let i=0;i<120;i++){
+    stepHandling(state,press(i),1/120,{onRoad,grade:0,bank:0,curve:0,theta:0,tyre:TYRES[id][kind]},1,spec);
+    if(quick===null&&state.yawRate>1.3)quick=i/120;
+  }
+  return {turned:Math.atan2(state.vx,state.vz),speed:state.speed,quick};
+}
+const turn=()=>({right:true}), tap=i=>({right:true,brake:i<24}), straight=()=>({});
+
+test("each car has a trick of its own",()=>{
+  // SUSI, rear drive: a slide on the throttle keeps its speed.
+  assert(second("susi","gravel",turn).speed>second("kettu","gravel",turn).speed*1.1);
+  // ILVES, light front drive: a tap on the brake throws it into the bend.
+  assert(second("ilves","gravel",tap).turned>second("kettu","gravel",tap).turned*1.1);
+  // KARHU, heavy: the nose answers late, but grass and bog hardly slow it.
+  assert(second("karhu","gravel",turn).quick>second("kettu","gravel",turn).quick+.06);
+  for(const [kind,onRoad] of [["bog",true],["gravel",false]])
+    assert(second("karhu",kind,straight,28,onRoad).speed>second("kettu",kind,straight,28,onRoad).speed+2.5,kind);
+});
+
+test("mud has a way through for every car",()=>{
+  // SUSI digs through it sliding, ILVES planes over it at speed.
+  const lost=(id,speed,press)=>second(id,"gravel",press,speed).speed-second(id,"mud",press,speed).speed;
+  assert(lost("ilves",32,straight)<lost("kettu",32,straight)*.8);
+  assert(lost("ilves",14,straight)>lost("kettu",14,straight));
+  assert(lost("susi",28,turn)<lost("kettu",28,turn));
+});
+
+test("driven hard, ILVES and KARHU win at home and no car is hopeless anywhere",()=>{
+  for(const [id,winner] of [["lynx","ilves"],["bear","karhu"],["rain",null],["salmon",null]]){
     const {surface}=createCourse(id,false),laps=CARS.map(({id:car})=>[car,hardLap(surface,car,[30,36,42,49,57],[16,26,38])]).sort((a,b)=>a[1]-b[1]);
     console.log(id,laps.map(([car,time])=>`${car} ${time.toFixed(2)}`).join("  "));
-    assert.equal(laps[0][0],winner);
-    assert(laps[1][1]/laps[0][1]>1.015,"a clear lead");
-    assert(laps[3][1]/laps[0][1]<1.14,"nobody is hopeless");
+    if(winner)assert.equal(laps[0][0],winner);
+    assert(laps[3][1]/laps[0][1]<1.065,"nobody is hopeless");
   }
 });
 

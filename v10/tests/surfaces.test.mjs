@@ -205,7 +205,7 @@ test("each ground has its own character, and the car always answers the button",
   for(let i=1;i<order.length;i++)assert(turned(order[i-1])>turned(order[i]),order[i]);
   assert(stopped("asphalt")<stopped("gravel")&&stopped("gravel")<stopped("snow")&&stopped("snow")<stopped("ice"));
   const coast=kind=>run(kind,{},36,240).speed;
-  assert(coast("mud")<coast("gravel")-5&&coast("water")<coast("mud"));
+  assert(coast("mud")<coast("gravel")-1.5&&coast("bog")<coast("mud")-3&&coast("water")<coast("mud"));
   for(const kind of Object.keys(GROUNDS))for(const speed of [15,30,45]){
     // The nose follows within a tenth of a second on everything, ice included.
     assert(run(kind,{right:true},speed,12).theta>.04,`${kind} ${speed}`);
@@ -299,7 +299,7 @@ test("a ford is water from edge to edge: it slows every car and floats none",()=
         const drive=createDrive(surface,{s:at-45,speed:38,car});let wet=0,air=0;
         for(let i=0;i<240;i++){stepDrive(surface,drive,raceButtons(surface,drive.state,60));if(drive.state.wade>0)wet++;if(drive.body.airborne)air++;assert(!drive.state.afloat);if(wet&&!drive.state.wade)break;}
         console.log("ford",reverse,at|0,car,"out at",drive.state.speed.toFixed(1),"wet",(wet/120).toFixed(2),"air",(air/120).toFixed(2));
-        assert(drive.state.speed<33,`${car} leaves at ${drive.state.speed}`);assert(drive.state.speed>12);
+        assert(drive.state.speed<(car==="karhu"?34.5:31),`${car} leaves at ${drive.state.speed}`);assert(drive.state.speed>12);
       }
     }
   }

@@ -1,6 +1,6 @@
 # GOPs Rally 0.10: uusi ulkoasu, moottoriäänet ja rata joka autolle
 
-0.9 (kuvaus: [v09/README.md](../v09/README.md)) ja sen päälle tarkempi piirto, omat moottoriäänet kaikille autoille, kaksi uutta rataa ja vanhojen ratojen uudet kallistukset. Ajomalli ja autojen luvut ovat tavulleen 0.9:n (`tests/same.test.mjs`). Radat muuttuivat, joten tallennusavaimet (`gops.rally10.*`) ja uusintaversiot (11 ja 12) ovat omat.
+0.9 (kuvaus: [v09/README.md](../v09/README.md)) ja sen päälle tarkempi piirto, omat moottoriäänet kaikille autoille, kaksi uutta rataa ja vanhojen ratojen uudet kallistukset. KETTU ajaa muualla kuin mudassa täsmälleen kuin 0.9:ssä (`tests/same.test.mjs`); muilla autoilla on omat luonteensa. Tallennusavaimet (`gops.rally10.*`) ja uusintaversiot (13 ja 14) ovat omat.
 
 ## Radat ja autot
 
@@ -8,12 +8,25 @@ Kovaa ajavan testikuljettajan (`tests/hard-driver.mjs`, ajolinja reunasta reunaa
 
 | Rata | KETTU | SUSI | ILVES | KARHU |
 |---|---|---|---|---|
-| Gravel Ridge | **nopein** | +0,5 % | +1,5 % | +5,1 % |
-| Rainy Hollow | **nopein** | +0,6 % | +2,3 % | +7,5 % |
-| Frost Lake | +0,9 % | ei maaliin | **nopein** | +0,4 % |
-| Salmonsnake Tail | +2,3 % | **nopein** | +5,1 % | +11,1 % |
-| Lynx Lanes (uusi) | +1,8 % | +1,8 % | **nopein** | +10,8 % |
-| Bear Mire (uusi) | +5,1 % | +7,8 % | +12,3 % | **nopein** |
+| Gravel Ridge | **nopein** | +0,9 % | +0,3 % | +1,4 % |
+| Rainy Hollow | +0,9 % | **nopein** | +1,5 % | +1,5 % |
+| Frost Lake | +2,1 % | +4,3 % | **nopein** | +0,3 % |
+| Salmonsnake Tail | +1,7 % | **nopein** | +2,9 % | +3,1 % |
+| Lynx Lanes (uusi) | +2,8 % | +2,9 % | **nopein** | +4,8 % |
+| Bear Mire (uusi) | +4,7 % | +3,2 % | +1,3 % | **nopein** |
+
+Taaksepäin suurin ero on 6,2 % (SUSI, Bear Mire). Testikuljettaja ei saa SUTTA maaliin Frost Lakella taaksepäin.
+
+### Autojen luonteet
+
+Jokaisella on yksi oma temppu vetotapansa mukaan. Luvut ovat `cars.mjs`:ssä, vaikutus `handling.mjs`:ssä ja testi `tests/cars.test.mjs`:ssä.
+
+- **KETTU** (neliveto): vakaa vertailukohta, ei muutoksia.
+- **SUSI** (takaveto): kaasu heittää perän luisuun ja pitää sen siinä kulmassa. Luisu kaasulla ei syö vauhtia ja kaivaa läpi mudasta. Hitaasta mutkasta lähtiessä takapyörät sutivat.
+- **ILVES** (etuveto): kevyt, ei puske. Jarrun näpäytys mutkassa heittää keulan sisään noin puoleksi sekunniksi. Vauhdilla se liitää mudan pinnalla, hiljaa ajettaessa se uppoaa.
+- **KARHU** (raskas maasturi): keula vastaa viiveellä, mutta nurmi, muta ja upottava reuna tuskin hidastavat.
+
+**Muta** jarruttaa alle puolet entisestä ja luistaa enemmän. Bear Miren mutaisissa mutkissa on sisäreunalla mustaa suota (`bog`), jonka yli kannattaa oikaista vain KARHULLA.
 
 - **Lynx Lanes** (3,4 km, `lynx.mjs`): maatilojen välisiä teitä suorakulmaisin mutkin, sola ylös mukulakiviseen kylään ja metsätie alas. Ei hyppyjä.
 - **Bear Mire** (3,5 km, `bear.mjs`): metsäautotie sahalta tukkisillalle suon yli, mutainen harju ja hakkuuaukea. Joki ylittää tien kolmessa kahlaamossa koko leveydeltä: tie laskee veteen, vesi hidastaa joka autoa, ja nuoteissa lukee FORD. Yksi hyppy lähtösuoralla.

@@ -140,7 +140,10 @@ void main(){
     if(mud>0.){
       vec3 m=mix(vec3(.060,.036,.022),vec3(.115,.070,.042),mid.r*.5+streak*.5);
       m*=.70+.5*fine.r;m*=1.-.45*packed;
-      gravel=mix(gravel,m,mud);loud=mix(loud,1.35,mud);gloss=max(gloss,mud*(.10+.42*packed));
+      // Bog: black, wet and churned up, so it can be seen from far off.
+      float bog=smoothstep(.80,.90,patches.g+(fine.g-.5)*.10+(mid.r-.5)*.08);
+      m=mix(m,mix(vec3(.018,.013,.009),vec3(.050,.033,.020),grit.r),bog*.92);
+      gravel=mix(gravel,m,mud);loud=mix(loud,1.35+.5*bog,mud);gloss=max(gloss,mud*(.10+.42*packed)*(1.-bog)+bog*.38*smoothstep(.45,.6,mid.b));
     }
     // One stretch of a course may be laid by hand: 1 cobbles, 2 a causeway of logs.
     if(uDress.z>.5){

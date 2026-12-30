@@ -22,7 +22,7 @@ const STOP=.6, STOP_RATE=110;
 // Shortest and longest leg of the simulated chassis: outside them its wheel is not on the road.
 const SHORTEST=.0451, LONGEST=.7399;
 // How rough each ground is under the tyres, in metres.
-const ROUGH={gravel:.013,asphalt:.002,mud:.016,snow:.009,ice:.002,water:.008};
+const ROUGH={gravel:.013,asphalt:.002,mud:.016,bog:.026,snow:.009,ice:.002,water:.008};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export function createSuspension(floorAt=()=>null){

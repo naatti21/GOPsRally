@@ -5,7 +5,7 @@
 // cloud: how thick, stones: how many, mark: 0 gravel 1 mud 2 snow 3 rubber or ice, -1 none.
 const SPRAY={
   gravel:{tone:0,cloud:1,stones:1,mark:0}, damp:{tone:1,cloud:.42,stones:1.5,mark:0},
-  asphalt:{tone:4,cloud:.85,stones:0,mark:3,slides:true}, mud:{tone:1,cloud:.62,stones:3.2,mark:1},
+  asphalt:{tone:4,cloud:.85,stones:0,mark:3,slides:true}, mud:{tone:1,cloud:.62,stones:3.2,mark:1}, bog:{tone:1,cloud:.80,stones:7,mark:1},
   snow:{tone:2,cloud:1.15,stones:.7,mark:2}, ice:{tone:2,cloud:.30,stones:.25,mark:3},
   water:{tone:3,cloud:1.5,stones:5,mark:-1}
 };

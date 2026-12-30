@@ -6,11 +6,17 @@ import {createRace,stepRace} from "../race.mjs";
 
 const GAP=6, KEEP=2.3;
 // The line that bends least between the edges of the road.
-export function racingLine(surface){
+// With avoid the line goes round bog instead of through it.
+export function racingLine(surface,avoid=false){
   const {track,lap}=surface,n=Math.round(lap/GAP),step=lap/n,at=[],off=new Float64Array(n);
   for(let i=0;i<n;i++){
     const c=track.centerline(i*step),w=track.width?.(i*step)??{left:9.5,right:9.5};
     at.push({x:c.x,z:c.z,rx:Math.cos(c.theta),rz:-Math.sin(c.theta),low:KEEP-w.left,high:w.right-KEEP});
+  }
+  if(avoid)for(let i=0;i<n;i++){
+    const wet=off=>surface.groundAt(i*step,off)==="bog",p=at[i],middle=(p.low+p.high)/2;
+    while(p.high>middle&&wet(p.high+.8))p.high-=.3;
+    while(p.low<middle&&wet(p.low-.8))p.low+=.3;
   }
   const X=i=>{const j=(i+n)%n;return at[j].x+at[j].rx*off[j];},Z=i=>{const j=(i+n)%n;return at[j].z+at[j].rz*off[j];};
   for(let round=0;round<2500;round++)for(let k=0;k<n;k++){
@@ -27,7 +33,7 @@ export function racingLine(surface){
   return {line,step};
 }
 // The best flying lap of a car over a few ways to drive, from steady to brave.
-export function hardLap(surface,car,braveness=[24,30,36,42,49,57],brakes=[16,26,38],path=racingLine(surface),watch=null){
+export function hardLap(surface,car,braveness=[24,30,36,42,49,57],brakes=[16,26,38],path=racingLine(surface,car!=="karhu"),watch=null){
   const {line,step}=path,n=line.length;
   let best=Infinity;
   for(const side of braveness)for(const stop of brakes)best=Math.min(best,drive(side,stop));

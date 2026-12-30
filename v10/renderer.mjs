@@ -429,7 +429,7 @@ const views=createViews(), life={owner:null,spin:0,steer:0,brake:0,dirt:0,speed:
 const under={}, springs=createSuspension((x,z,y)=>surface.sample(x,z,under,y)?.y), {ride}=springs;
 // A puddle is drawn flat, so the wheels sink into it instead: it looks as deep as it drags.
 const PUDDLE=.13;
-const wheelRise=wheel=>sunk(wheel.x,wheel.z)-(wheel.ground==="water"&&wheel.load>0?PUDDLE:0);
+const wheelRise=wheel=>sunk(wheel.x,wheel.z)-((wheel.ground==="water"||wheel.ground==="bog")&&wheel.load>0?PUDDLE:0);
 function advance(state,body,dt){
   onDeck=Boolean(state.deck);
   dust.step(state,body,dt);views.step(state,dt,Math.max(dust.impact,state.hit*.8));

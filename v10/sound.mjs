@@ -1,6 +1,6 @@
 import {ENGINES, createEngine} from "./engine.mjs";
 // The road under the tyres: rolling level, pitch of the noise and how much a slide adds.
-const ROLL={gravel:[.28,1450,1.4],asphalt:[.09,900,1.1],mud:[.34,520,.8],snow:[.20,700,.9],ice:[.07,2600,.7],water:[.95,1050,.6]};
+const ROLL={gravel:[.28,1450,1.4],asphalt:[.09,900,1.1],mud:[.34,520,.8],bog:[.55,360,.7],snow:[.20,700,.9],ice:[.07,2600,.7],water:[.95,1050,.6]};
 // One reusable graph, created only by a user gesture. No samples or network.
 export function createSound(button) {
   const Audio = window.AudioContext || window.webkitAudioContext;

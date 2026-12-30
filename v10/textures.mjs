@@ -91,7 +91,8 @@ export function paintGround(land,size){
   return canvas;
 }
 // What the road is made of, across the course (u: 24 m) and along the lap (v).
-// R asphalt, G mud, B ice, A water. Patches keep a soft edge: .5 is the rim.
+// R asphalt, G mud and from .75 up bog, B ice, A water. Patches keep a soft edge: .5 is the rim.
+const MUD=184;
 export const ROAD_MAP={width:32,height:2048,span:24};
 export function paintRoad(surface){
   const {width,height,span}=ROAD_MAP,out=new Uint8Array(width*height*4),{ground}=surface.track;
@@ -101,7 +102,9 @@ export function paintRoad(surface){
     const s=(j+.5)/height*surface.lap,kind=ground.kindAt(s);
     for(let i=0;i<width;i++){
       const lateral=((i+.5)/width-.5)*span,k=(j*width+i)*4;
-      out[k]=kind==="asphalt"?255:0;out[k+1]=kind==="mud"||kind==="water"?255:0;
+      const patch=name=>soft(ground.patchAt(s,lateral,name)),loose=Math.max(patch("gravel"),patch("mud"));
+      out[k]=kind==="asphalt"?255-loose:0;
+      out[k+1]=Math.max(kind==="mud"||kind==="water"?MUD:patch("mud")*MUD/255,MUD*patch("bog")/255+(255-MUD)*Math.max(0,patch("bog")/255-.3)/.7);
       out[k+2]=kind==="ice"?255:soft(ground.patchAt(s,lateral,"ice"));
       out[k+3]=soft(ground.patchAt(s,lateral,"water"));
     }

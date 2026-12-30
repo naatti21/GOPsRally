@@ -10,7 +10,7 @@ import { Floor } from './floor.js';
 import { icon } from './icons.js';
 import * as snd from './audio.js';
 
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), DEBUG = Q.has('debug');
 const TEAM = ['#1f9fff', '#f0322c'], touch = matchMedia('(pointer:coarse)').matches;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;

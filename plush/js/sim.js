@@ -129,8 +129,8 @@ export function strike(s, u, v, m, from = u.act?.id) {
   }
   const counter = v.act && !MOVES[v.act.id].free && v.act.t < v.act.wind, air = !v.ground || v.launched;
   let dmg = m.dmg * u.def.power * s.power[u.team] * (u.fury > 0 ? 1.2 : 1) * (u.winded > 0 ? .7 : 1) * (counter ? 1.2 : 1) * (s.time > LATE ? 1.5 : 1);
-  if (v.act && MOVES[v.act.id].armor && !m.pierce) { damage(s, u, v, dmg * .5); emit(s, 'hit', { ...at, u: v.id, by: u.id, power: 0, dx, dz, armor: true, n: 0 }); return 'hit'; }
   { const a = u.act; dmg *= a && a.id === from ? a.worn ??= wear(s, u, from) : wear(s, u, from); } // once for each use, not for each of its hits
+  if (v.act && MOVES[v.act.id].armor && !m.pierce) { damage(s, u, v, dmg * .5); emit(s, 'hit', { ...at, u: v.id, by: u.id, power: 0, dx, dz, armor: true, n: 0 }); return 'hit'; }
   tally(s, u);
   dmg *= SCALE[Math.min(SCALE.length - 1, C.n - 1)];
   endAct(s, v); v.guard = false; v.dizzy = 0; const M = Math.sqrt(v.mass), push = m.push ?? 2;

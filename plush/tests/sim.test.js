@@ -70,3 +70,6 @@ test('Inside Out breaks a hug, a throw and a sit, and costs two bars', () => {
 test('holds and throws wear out like strikes', () => {
   for (const key of ['s', 'g']) { const { s, u, v } = lab('bear'), D = []; for (let i = 0; i < 5; i++) { Object.assign(u, { x: -.7, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2, gas: 100, stun: 0 }); Object.assign(v, { x: .7, z: 0, y: 0, vx: 0, vz: 0, vy: 0, stun: 0, down: 0, rise: 0, inv: 0, launched: false, ground: true, hp: v.max, loose: 0 }); s.meter[0] = BARS; press(u, key); run(s, 3); D.push(v.max - v.hp); } assert.ok(D[0] > 10 && D[4] < D[0] * .7, `${key} ${D.join(' ')}`); }
 });
+test('strikes wear out against armour too', () => {
+  const { s, u, v } = lab('monkey', 'elephant'), D = []; for (let i = 0; i < 5; i++) { Object.assign(u, { x: -.7, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2, act: null, stun: 0, down: 0, gas: 100, hp: u.max }); Object.assign(v, { x: .7, z: 0, vx: 0, vz: 0, act: null, hp: v.max, loose: 0 }); start(s, u, 'jab'); start(s, v, 'stampede'); run(s, .18); D.push(v.max - v.hp); run(s, 2.5); } assert.ok(D[0] > 0 && D[4] < D[0] * .7, D.join(' '));
+});

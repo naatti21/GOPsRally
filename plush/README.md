@@ -1,46 +1,48 @@
 # Beat the Stuffing
 
-Pehmolelujen 3v3-areenapeli puhelimelle ja selaimelle. Valitse kolme lelua, ohjaa yhtä ja vaihda lennosta; tekoäly pelaa kaverit. Kyvyt ovat fyysisiä, eivät taikoja. Areena on koura-automaatin sisus. Erä voitetaan repimällä vastustajista täyte tai heittämällä ne palkintokuiluun, ottelu kahdella erävoitolla.
+Pehmolelujen taistelupeli puhelimelle ja selaimelle. Valitse kolme lelua: yksi on matolla kerrallaan ja kulmasta vaihdetaan lennossa. Liikkua voi vapaasti joka suuntaan, lelu katsoo aina vastustajaan. Areena on koura-automaatin sisus. Kyvyt ovat fyysisiä, eivät taikoja. Ottelu loppuu, kun toisen joukkueen kaikki kolme on revitty; viimeinen jää pökerryksiin ja sen saa lopettaa omalla lopetusliikkeellä.
 
-| Lelu | Kyvyt |
-|---|---|
-| Bruno, karhu | Bear Hug, Belly Flop |
-| Hops, pupu | Drop Kick, Head Hop |
-| Nelly, norsu | Trunk Yank, Stampede |
-| Pebble, kilpikonna | Shell Up, Shell Spin |
-| Rexy, dino | Chomp, Tail Whip |
-| Olga, mustekala | Slap Storm, Inside Out |
-| Waddle, pingviini | Fish Slap, Belly Slide |
-| Coco, apina | Fastball, Restuff |
+| Lelu | Erikoiset (1 palkki, 2 palkkia) | Lopetusliike |
+|---|---|---|
+| Bruno, karhu | Bear Hug, Belly Flop | The Big Squeeze |
+| Hops, pupu | Drop Kick, Head Hop | Moon Launch |
+| Nelly, norsu | Trunk Yank, Stampede | Flat Pack |
+| Pebble, kilpikonna | Shell Up, Shell Spin | Wash Cycle |
+| Rexy, dino | Chomp, Tail Whip | Chew Toy |
+| Olga, mustekala | Slap Storm, Inside Out | Slap Happy |
+| Waddle, pingviini | Fish Slap, Belly Slide | Catch of the Day |
+| Coco, apina | Fastball, Restuff | Prize Every Time |
 
-## Mitä areenalla tehdään
+## Taistelu
 
-- **Kolikko**: automaattiin putoaa välillä kultakolikko. Kävele sen päälle, kanna takaseinän aukkoon tai syötä kaverille. Kantaja on hidas, ei voi käyttää kykyjä ja pudottaa kolikon kovasta osumasta.
-- **Koura**: kolikon maksanut joukkue ohjaa kouraa 7 sekuntia ja pudottaa sen. Koura nappaa vain vastustajia ja vie ne palkintokuiluun; nappien hakkaus voi vielä irrottaa.
-- **Pökerrys, nosto ja heitto**: osumat täyttävät keltaista kaarta lelun ympärillä. Täytenä lelu näkee tähtiä, ja kuka tahansa voi nostaa sen ja heittää kuiluun, lasiin tai törmäimeen. Oikeaan aikaan tehty kierähdys horjuttaa lyöjää.
-- Törmäimet pompauttavat lentävät lelut, lasi satuttaa, kone kallistuu, irtokapselit ovat ammuksia ja lattialla oleva täyte paikkaa. 90 sekunnin jälkeen saumat ratkeavat ja koura jahtaa kaikkia.
+- **Sarjat**: Punch ja Kick jatkuvat toisistaan (P P P, P P K, P K P, K K, K P). Vaihtamalla nappia kesken sarjan loppuliike vaihtuu. Pohjassa pidetty nappi jatkaa sarjaa.
+- **Sauva muuttaa liikkeen**: taakse vedettynä Punch on alakoukku, joka nostaa ilmaan, ja Kick on pyyhkäisy torjunnan ali. Kauempaa ne ovat Superman Punch ja Flying Kick. Napin teksti näyttää aina, mitä siitä juuri nyt lähtee.
+- **Torjunta, heitto, lyönti**: torjunta pysäyttää lyönnit ja syö kestävyyttä, heitto menee torjunnan läpi, lyönti ehtii ennen heittoa. Viime hetken torjunta horjuttaa lyöjää. Kierähdys menee iskujen läpi.
+- **Matto-ottelu**: kaatuneen päälle pääsee istumaan (Grab), sitten lyödään, kunnes alla oleva rimpuilee irti.
+- **Toisto kuluu**: sama liike uudestaan sattuu joka kerta vähemmän, ja vastustaja oppii odottamaan sitä.
+- **Erikoiset** maksavat oransseja palkkeja, jotka täyttyvät taistelemalla: napautus on ensimmäinen, taakse vedettynä toinen.
+- **Vaihto**: kulmassa lepäävä saa osan täytteestä takaisin (ruskea osa palkissa).
+- Lasi, törmäimet, palkintokuilu, putoava koura ja kallistuva kone ovat mukana taistelussa.
 
 ## Ohjaus
 
-Päänappi vaihtuu tilanteen mukaan: Hit, Lift, Throw, Pass tai Drop. Kykynapin napautus tähtää itse; pidä ja vedä, niin alue näkyy lattiassa ja kyky lähtee, kun päästät irti. Takaisin keskelle vetäminen peruu. Vihollisen isot liikkeet näkyvät punaisina alueina ja nimellä ennen osumaa. Lattianuoli näyttää kolikolle ja aukolle.
-
-Puhelin: vedä renkaasta tai mistä tahansa nappien ulkopuolelta, napit oikealla, muotokuva vaihtaa lelua. Näppäimistö: WASD tai nuolet, J päänappi, K ja L kyvyt, välilyönti kierähdys, 1–3 tai Tab vaihtaa, Esc tauko. Peliohjain toimii myös (testaamatta oikealla ohjaimella). Ensimmäinen ottelu alkaa ohitettavalla harjoituksella; se löytyy myös alkuvalikosta.
+Puhelin: vedä renkaasta tai mistä tahansa nappien ulkopuolelta, nopea pyyhkäisy on kierähdys, napit oikealla, kulman muotokuva vaihtaa lelua. Näppäimistö: WASD tai nuolet, J lyönti, K potku, L heitto, I torjunta, U erikoinen, välilyönti kierähdys, 1–2 tai Tab vaihtaa, Esc tauko. Peliohjain toimii myös (testaamatta oikealla ohjaimella). Ensimmäinen ottelu alkaa ohitettavalla harjoituksella; se löytyy myös alkuvalikosta.
 
 ## Tiedostot
 
-- `js/sim.js` taistelu 60 askelta sekunnissa, ei piirtoa eikä kelloa; sama siemen antaa saman taistelun. `skills.js` liikkeet, `ai.js` tekoäly, `toys.js` luvut ja cupin joukkueet.
+- `js/sim.js` taistelu 60 askelta sekunnissa, ei piirtoa eikä kelloa; sama siemen antaa saman taistelun. `moves.js` liikkeet ja lopetusliikkeet, `ai.js` tekoäly, `toys.js` luvut ja cupin joukkueet.
 - `js/shapes.js` lelujen kaavat, `plush.js` tekee niistä verkon, luut ja kerrosturkin, `anim.js` nivelet jousina.
-- `js/arena.js` automaatti, yleisö ja valot, `floor.js` vaara-alueet, tähtäys, nuoli ja heiton rata, `icons.js` nappien kuvat, `fx.js` efektit, `audio.js` äänet ja musiikki, `main.js` ruudut, ohjaus, kamera ja laadun säätö (turkin kerrokset ja tarkkuus tippuvat, jos 60 fps ei pysy).
+- `js/arena.js` automaatti, yleisö ja valot, `floor.js` iskujen jäljet ja harjoituksen nuoli, `icons.js` nappien kuvat, `fx.js` efektit, `audio.js` äänet ja musiikki, `main.js` ruudut, ohjaus, kamera ja laadun säätö (turkin kerrokset ja tarkkuus tippuvat, jos 60 fps ei pysy).
 - `vendor/` three.js r180 (MIT), `fonts/` Chango ja Baloo 2 (OFL). Kaikki muu on tehty koodissa, ei kuvia eikä äänitiedostoja.
 
 ## Tarkistukset
 
 ```
 node --test plush/tests/sim.test.js
-node plush/tests/balance.mjs 700     # lelujen voittoprosentit, tekoäly vastaan tekoäly
-node plush/tests/cup.mjs 70          # cupin vaikeus
+node plush/tests/balance.mjs 200     # lelujen voittoprosentit, tekoäly vastaan tekoäly
+node plush/tests/masher.mjs 50       # miten pitkälle cupissa pääsee hakkaamalla samaa nappia
 python3 -m http.server 4173          # repon juuressa, sitten:
 node plush/tests/browser.mjs         # 360, 390, 844x390 ja 1280 px, tai yksi: browser.mjs 390
 ```
 
-`tests/look.html` näyttää lelut rivissä ja `tests/poses.html?kind=bear` lelun asennot. `index.html?debug` pysäyttää kellon ja antaa `game.run(sekunnit)`.
+`tests/look.html` näyttää lelut rivissä. `tests/film.mjs` tekee liikkeistä kuvasarjan. `index.html?debug` pysäyttää kellon ja antaa `game.run(sekunnit)`.

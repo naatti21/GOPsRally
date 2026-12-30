@@ -1,7 +1,7 @@
 // Every move in the game. A strike is data: seconds of wind-up, seconds it can connect, and what it does.
 // h: height (high, mid, low: a low one goes under a block) · up: speed upwards, anything thrown up can be juggled
 // chain: which move the next button gives · step: how fast it may walk in · otg: also hits a toy lying down
-import { strike, inReach, start, endAct, release, damage, puff, dist, face, fx, fz, foe, emit, tally, passed, lying, shoot, clamp, wrap, fall, spend } from './sim.js';
+import { strike, inReach, start, endAct, release, damage, puff, dist, face, fx, fz, foe, emit, tally, wear, passed, lying, shoot, clamp, wrap, fall, spend } from './sim.js';
 
 const S = (name, wind, live, dur, dmg, reach, o) => ({ name, wind, live, dur, dmg, reach, h: 'mid', cost: 4 + dmg * .45, ...o });
 export const MOVES = {
@@ -36,7 +36,7 @@ export const MOVES = {
   suplex: { name: 'Suplex', dur: 1.15, free: true, tick(s, u, a, v) { if (tech(s, u, a, v)) return; const t = a.t; if (u.hold === -1) return; const q = clamp((t - .28) / .36, 0, 1), e = q * q * (3 - 2 * q);
     carry(u, v, Math.cos(e * Math.PI) * 1.05, Math.sin(e * Math.PI) * 1.9 + .1); v.pose = 'lifted'; if (t > .64) { drop(s, u, v, 24); u.act = a; a.after = true; } } },
   mount: { name: 'Ground and Pound', wind: .24, dur: 5, free: true, cost: 6, tick(s, u, a, v) {
-    if (u.hold === -1) { if (a.t < a.wind) { const d = dist(u, v), w = clamp((d - .1) / Math.max(.05, a.wind - a.t), 0, 9), q = face(u, v); u.vx = Math.sin(q) * w; u.vz = Math.cos(q) * w; return; } if (!lying(v) || dist(u, v) > 1.3 || v.inv > 0) { endAct(s, u); return; } v.heldBy = u.id; u.hold = v.id; v.esc = 0; a.hits = 0; a.pt = -1; s.stats.mounts++; emit(s, 'mount', { u: u.id, v: v.id }); }
+    if (u.hold === -1) { if (a.t < a.wind) { const d = dist(u, v), w = clamp((d - .1) / Math.max(.05, a.wind - a.t), 0, 9), q = face(u, v); u.vx = Math.sin(q) * w; u.vz = Math.cos(q) * w; return; } if (!lying(v) || dist(u, v) > 1.3 || v.inv > 0) { endAct(s, u); return; } v.heldBy = u.id; u.hold = v.id; v.esc = 0; u.grip = wear(s, u, 'mount'); a.hits = 0; a.pt = -1; s.stats.mounts++; emit(s, 'mount', { u: u.id, v: v.id }); }
     u.vx = u.vz = 0; u.x = v.x; u.z = v.z; u.y = .34; u.ground = true; v.pose = 'mounted'; v.vx = v.vz = 0; const b = u.buf; v.esc += DT60 * (.24 + a.hits * .03);
     if (a.pull != null) { if (passed(a, a.pull + .42)) { const w = hitOn(s, u, v, 14, 2); puff(s, v, 5); emit(s, 'pull', { u: u.id, v: v.id, x: v.x, y: .8, z: v.z }); if (w) getUp(s, u, v, 4); } return; }
     if (b.g > 0 && a.hits > 0) { b.g = 0; a.pull = a.t; return; }
@@ -73,11 +73,11 @@ const BURST = { dmg: 8, h: 'mid', push: 9, up: 4.5, kd: .6, pierce: true }, SLID
 
 // ---- holding each other ----
 const catchable = (u, v, m) => v.alive && !v.away && v.ground && v.down <= 0 && v.inv <= 0 && !v.fallen && !v.last && v.heldBy === -1 && v.act?.id !== 'shellup' && inReach(u, v, m);
-function hold(s, u, v, move) { endAct(s, v); v.guard = false; v.stun = v.bstun = v.dizzy = 0; v.vx = v.vz = 0; v.esc = 0; v.tech = false; if (move) { start(s, u, move); u.act.tech = true; } v.heldBy = u.id; u.hold = v.id; if (move) s.stats.throws++; }
+function hold(s, u, v, move) { endAct(s, v); v.guard = false; v.stun = v.bstun = v.dizzy = 0; v.vx = v.vz = 0; v.esc = 0; v.tech = false; if (move) { start(s, u, move); u.act.tech = true; } v.heldBy = u.id; u.hold = v.id; u.grip = wear(s, u, u.act.id); if (move) s.stats.throws++; }
 function carry(u, v, ahead, h) { v.x = u.x + fx(u) * ahead; v.z = u.z + fz(u) * ahead; v.y = h; v.yaw = u.yaw + Math.PI; v.ground = false; }
 // the grab button at the right moment slips a throw
 function tech(s, u, a, v) { if (!a.tech || a.t > .26) return false; if (!v.tech) return false; const x = fx(u), z = fz(u); u.hold = -1; v.heldBy = -1; v.y = 0; v.ground = true; endAct(s, u); u.stun = v.stun = .3; u.react = v.react = 'mid'; u.vx = -x * 7; u.vz = -z * 7; v.vx = x * 7; v.vz = z * 7; emit(s, 'tech', { u: v.id, x: v.x, y: 1.2, z: v.z }); return true; }
-function hitOn(s, u, v, n, power) { const C = s.combo[u.team]; tally(s, u); emit(s, 'hit', { u: v.id, by: u.id, x: v.x, y: v.y + .7, z: v.z, power, dx: fx(u), dz: fz(u), n: C.n, held: true }); damage(s, u, v, n * u.def.power * s.power[u.team]); return v.alive && !v.last; }
+function hitOn(s, u, v, n, power) { const C = s.combo[u.team]; tally(s, u); emit(s, 'hit', { u: v.id, by: u.id, x: v.x, y: v.y + .7, z: v.z, power, dx: fx(u), dz: fz(u), n: C.n, held: true }); damage(s, u, v, n * u.grip * u.def.power * s.power[u.team]); return v.alive && !v.last; }
 function drop(s, u, v, n) { release(s, u); v.y = 0; v.vy = 3; v.ground = false; v.launched = false; v.down = 1.15; v.bounced = true; v.vx = v.vz = 0; emit(s, 'slam', { x: v.x, z: v.z, r: 1.7, u: v.id }); hitOn(s, u, v, n, 2); }
 function fling(s, u, v, sp, up, n) { release(s, u); v.y = Math.max(v.y, .2); v.ground = false; v.launched = true; v.down = .9; v.vx = fx(u) * sp; v.vz = fz(u) * sp; v.vy = up; emit(s, 'toss', { u: u.id, v: v.id }); hitOn(s, u, v, n, 2); endAct(s, u); }
 function getUp(s, u, v, k) { const q = u.yaw; release(s, u); endAct(s, u); v.down = 0; v.rise = .4; v.inv = .6; v.y = 0; v.ground = true; u.y = 0; u.x -= Math.sin(q) * .7; u.z -= Math.cos(q) * .7; u.vx = -Math.sin(q) * k; u.vz = -Math.cos(q) * k; }

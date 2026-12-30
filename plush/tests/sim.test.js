@@ -63,3 +63,10 @@ test('a ball that lands after the throw is over wears out like any other move', 
   const { s, u, v } = lab('monkey', 'dino', 10), D = []; for (let i = 0; i < 5; i++) { Object.assign(u, { x: -5, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2 }); Object.assign(v, { x: 5, z: 0, vx: 0, vz: 0, stun: 0, down: 0, rise: 0, hp: v.max, loose: 0 }); s.meter[0] = BARS; u.mx = 0; press(u, 's'); const L = log(s, 2.6); assert.ok(L.some(e => e.type === 'hit')); D.push(v.max - v.hp); } assert.ok(D[4] < D[0] * .7, D.join(' '));
 });
 test('hits in a hold count towards the best string too', () => { const { s, u } = lab('bear'); press(u, 's'); run(s, 2.4); assert.ok(u.done.best >= 4 && s.stats.longest >= 4, `${u.done.best}`); });
+test('Inside Out breaks a hug, a throw and a sit, and costs two bars', () => {
+  for (const way of ['hug', 'slam', 'mount']) { const { s, u, v } = lab('bear', 'octopus'); if (way === 'mount') { v.down = 3; run(s, .05); } press(u, way === 'hug' ? 's' : 'g'); for (let i = 0; i < 60 && v.heldBy === -1; i++) run(s, 1 / 60); assert.equal(v.heldBy, u.id, way); run(s, .1); press(v, 's'); run(s, .1); assert.equal(v.heldBy, -1, way); assert.equal(u.hold, -1, way); assert.equal(v.act?.id, 'flip', way); assert.ok(s.meter[1] < 1.3, way); const hp = v.hp; run(s, 1); assert.ok(v.hp === hp && Number.isFinite(v.x + v.y), way); }
+  const { s, u, v } = lab('bear', 'octopus'); s.meter[1] = 1; press(u, 's'); for (let i = 0; i < 60 && v.heldBy === -1; i++) run(s, 1 / 60); s.meter[1] = 1; press(v, 's'); run(s, .05); assert.equal(v.heldBy, u.id, 'not without the bars');
+});
+test('holds and throws wear out like strikes', () => {
+  for (const key of ['s', 'g']) { const { s, u, v } = lab('bear'), D = []; for (let i = 0; i < 5; i++) { Object.assign(u, { x: -.7, z: 0, vx: 0, vz: 0, yaw: Math.PI / 2, gas: 100, stun: 0 }); Object.assign(v, { x: .7, z: 0, y: 0, vx: 0, vz: 0, vy: 0, stun: 0, down: 0, rise: 0, inv: 0, launched: false, ground: true, hp: v.max, loose: 0 }); s.meter[0] = BARS; press(u, key); run(s, 3); D.push(v.max - v.hp); } assert.ok(D[0] > 10 && D[4] < D[0] * .7, `${key} ${D.join(' ')}`); }
+});

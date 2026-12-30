@@ -38,7 +38,7 @@ function unit(kind, team, slot) {
   return { id: team * 3 + slot, kind, def, team, slot, r: def.r, mass: def.mass, max: def.hp, hp: def.hp, loose: 0, gas: 100, gasT: 0, winded: 0,
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, mx: 0, mz: 0, ground: true, alive: true, away: false, leaving: 0, entering: false, fallen: 0,
     act: null, buf: { p: 0, k: 0, g: 0, s: 0, d: 0 }, block: false, guard: false, guardT: 0, bstun: 0, stun: 0, react: 'high', down: 0, rise: 0, dizzy: 0, inv: 0, stuck: 0, launched: false, juggle: 0,
-    hold: -1, heldBy: -1, esc: 0, fury: 0, leak: 0, wob: 0, dodgeT: 0, brain: { t: 0, block: 0, seen: null }, done: { dmg: 0, ko: 0, heal: 0, best: 0 } };
+    hold: -1, grip: 1, heldBy: -1, esc: 0, fury: 0, leak: 0, wob: 0, dodgeT: 0, brain: { t: 0, block: 0, seen: null }, done: { dmg: 0, ko: 0, heal: 0, best: 0 } };
 }
 
 export const press = (u, key, t = .24) => { u.buf[key] = t; };
@@ -105,7 +105,7 @@ export function out(s, v) { if (v.heldBy !== -1) { const h = s.units[v.heldBy]; 
 export function tally(s, u) { const C = s.combo[u.team]; C.n++; C.t = 1.1; s.stats.hits++; if (C.n > s.stats.longest) s.stats.longest = C.n; if (C.n > u.done.best) u.done.best = C.n; }
 
 // ---- the same strike over and over wears out: it hurts less each time, until something else has been thrown in between ----
-function wornBy(s, u, id) { const W = s.worn[u.team]; if (!id || MOVES[id].free) return 1; const w = W[id] || 0; for (const k in W) W[k] *= .8; W[id] = Math.min(4, (W[id] || 0) + 1); if (w > 1.5) emit(s, 'worn', { u: u.id }); return 1 - Math.min(3, w) * .16; }
+export function wear(s, u, id) { const W = s.worn[u.team]; if (!id) return 1; const w = W[id] || 0; for (const k in W) W[k] *= .8; W[id] = Math.min(4, (W[id] || 0) + 1); if (w > 1.5) emit(s, 'worn', { u: u.id }); return 1 - Math.min(3, w) * .16; }
 
 // ---- landing a strike. Returns 'hit', 'block', 'parry' or null ----
 const SCALE = [1, 1, .92, .84, .74, .64, .55, .47, .4, .34];
@@ -130,7 +130,8 @@ export function strike(s, u, v, m, from = u.act?.id) {
   const counter = v.act && !MOVES[v.act.id].free && v.act.t < v.act.wind, air = !v.ground || v.launched;
   let dmg = m.dmg * u.def.power * s.power[u.team] * (u.fury > 0 ? 1.2 : 1) * (u.winded > 0 ? .7 : 1) * (counter ? 1.2 : 1) * (s.time > LATE ? 1.5 : 1);
   if (v.act && MOVES[v.act.id].armor && !m.pierce) { damage(s, u, v, dmg * .5); emit(s, 'hit', { ...at, u: v.id, by: u.id, power: 0, dx, dz, armor: true, n: 0 }); return 'hit'; }
-  dmg *= wornBy(s, u, from); tally(s, u);
+  { const a = u.act; dmg *= a && a.id === from ? a.worn ??= wear(s, u, from) : wear(s, u, from); } // once for each use, not for each of its hits
+  tally(s, u);
   dmg *= SCALE[Math.min(SCALE.length - 1, C.n - 1)];
   endAct(s, v); v.guard = false; v.dizzy = 0; const M = Math.sqrt(v.mass), push = m.push ?? 2;
   v.react = m.spin ? 'spin' : low ? 'low' : m.h === 'high' ? 'high' : 'mid'; v.side = -v.side || 1; v.rise = 0;
@@ -166,6 +167,12 @@ function fence(o, r) {
   if (px < pz) { const sx = Math.sign(o.x) || 1; o.x = sx * (c.hx + r); v = -o.vx * sx; if (v > 0) o.vx += sx * v * 1.3; } else { o.z = c.z0 - r; v = o.vz; if (v > 0) o.vz -= v * 1.3; } return Math.max(0, v);
 }
 
+// Inside Out gets its owner out of a string and out of a hold
+function flipOut(s, u) {
+  if (!u.alive || u.def.b !== 'flip' || u.buf.s <= 0 || s.phase !== 'fight' || s.meter[u.team] < 2) return false; u.buf.s = 0;
+  if (u.heldBy !== -1) { const h = s.units[u.heldBy]; release(s, h); endAct(s, h); u.y = Math.max(0, u.y); } u.stun = u.dizzy = u.down = u.rise = 0; u.launched = false; u.pose = null; special(s, u, 'flip'); return true;
+}
+
 // ---- one toy ----
 function stepUnit(s, u) {
   const dt = DT, b = u.buf, v = foe(s, u);
@@ -178,6 +185,7 @@ function stepUnit(s, u) {
     u.vy -= G * dt; u.y += u.vy * dt; if ((u.fallen -= dt) <= 0) { u.fallen = 0; damage(s, null, u, Math.min(28, u.hp - 1)); enter(s, u, 0, 2.5); } return;
   }
   if (u.heldBy !== -1) { // struggle: every press counts, and a grab in time slips a throw
+    if (flipOut(s, u)) return;
     if (b.g > 0) u.tech = true;
     for (const k in b) if (b[k] > .2) { b[k] = 0; u.esc += .13; emit(s, 'wiggle', { u: u.id }); } return;
   }
@@ -190,7 +198,7 @@ function stepUnit(s, u) {
   if (u.last && u.dizzy <= 0 && u.ground && u.down <= 0 && s.phase === 'finish') u.dizzy = 9;
 
   // a flip out of anything, for those who can pay
-  if (u.alive && u.kind === 'octopus' && b.s > 0 && s.phase === 'fight' && (u.stun > 0 || u.launched || u.dizzy > 0) && s.meter[u.team] >= 2) { b.s = 0; u.stun = u.dizzy = u.down = 0; u.launched = false; special(s, u, 'flip'); }
+  if (u.stun > 0 || u.launched || u.dizzy > 0) flipOut(s, u);
 
   if (u.alive && fight) {
     u.guard = u.block && (can(u) || u.bstun > 0) && s.phase === 'fight'; u.guardT = u.guard ? u.guardT + dt : u.brain.dull ? .2 : 0;

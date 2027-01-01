@@ -1,5 +1,6 @@
 // Every joint is a spring. A pose only says where a joint would like to be, so nothing ever snaps:
 // arms overshoot, ears trail behind, bellies wobble after a landing.
+// Runs for six toys every frame, so poses are written straight into the target array and nothing is allocated.
 import * as THREE from '../vendor/three.module.min.js';
 
 const CH = ['ry', 'rx', 'rz', 'px', 'py', 'pz', 'bx', 'by', 'bz', 'hx', 'hy', 'hz', 'alx', 'aly', 'alz', 'arx', 'ary', 'arz', 'flx', 'frx', 'flz', 'frz',
@@ -9,8 +10,11 @@ const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 // key(t, t0,v0, t1,v1, ...) piecewise smooth value
-const key = (t, ...k) => { if (t <= k[0]) return k[1]; for (let i = 2; i < k.length; i += 2) if (t < k[i]) return k[i - 1] + (k[i + 1] - k[i - 1]) * ease((t - k[i - 2]) / (k[i] - k[i - 2])); return k[k.length - 1]; };
+const leg = (t, a, A, b, B) => A + (B - A) * ease((t - a) / (b - a));
+const key = (t, a, A, b, B, c, C, d, D, e, E) => t <= a ? A : t < b ? leg(t, a, A, b, B) : c === undefined ? B : t < c ? leg(t, b, B, c, C) : d === undefined ? C : t < d ? leg(t, c, C, d, D) : e === undefined ? D : t < e ? leg(t, d, D, e, E) : E;
 
+const wave = (t, i) => sin(t * 2.4 + i * 1.1) * .16;
+const ARMS = [['armL', 'alx', 'aly', 'alz'], ['armR', 'arx', 'ary', 'arz']], EARS = [['earL', 'tipL', 1], ['earR', 'tipR', -1]], NOSE = ['nose1', 'nose2', 'nose3'], TENT = ['t0', 't1', 't2', 't3'];
 const V = new THREE.Vector3();
 class Spring2 { constructor(k, c) { this.k = k; this.c = c; this.x = 0; this.z = 0; this.vx = 0; this.vz = 0; }
   step(dt, tx, tz) { this.vx += ((tx - this.x) * this.k - this.vx * this.c) * dt; this.vz += ((tz - this.z) * this.k - this.vz * this.c) * dt; this.x += this.vx * dt; this.z += this.vz * dt; } }
@@ -28,7 +32,7 @@ export class Animator {
     this.time += dt; const T = this.t; T.fill(0); T[ID.eyes] = 1; this.stiff = 230; this.damp = 21;
     this.pose(m, T, dt);
     if (m.act !== 'spin' && this.spinY) { this.x[ID.ry] += this.spinY; this.spinY = 0; }
-    for (const i of [ID.ry, ID.rx]) { while (this.x[i] - T[i] > PI) this.x[i] -= 2 * PI; while (this.x[i] - T[i] < -PI) this.x[i] += 2 * PI; }
+    for (let i = ID.ry; i <= ID.rx; i++) { while (this.x[i] - T[i] > PI) this.x[i] -= 2 * PI; while (this.x[i] - T[i] < -PI) this.x[i] += 2 * PI; }
     const { x, v } = this, k = this.stiff, c = this.damp;
     for (let s = 0; s < steps; s++) {
       for (let i = 0; i < N; i++) { v[i] += ((T[i] - x[i]) * k - v[i] * c) * h; x[i] += v[i] * h; }
@@ -48,67 +52,97 @@ export class Animator {
     this.apply(m);
   }
   pose(m, T, dt) {
-    const S = this.p.S, g = S.gait, t = this.time, set = (o) => { for (const k in o) T[ID[k]] = o[k]; }, add = (o) => { for (const k in o) T[ID[k]] += o[k]; };
+    const S = this.p.S, g = S.gait, t = this.time;
     // standing: breathe, bounce like a boxer when fighting
     const br = sin(t * 2.6), oct = g === 'glide';
-    set({ alx: -.55, arx: -.75, alz: .22, arz: -.22, flx: -.75, frx: -.85, bx: .04 + br * .02, hx: -br * .03, hy: sin(t * .7) * .12, py: 0, brow: -.18, puff: br * .012 });
-    if (oct) { const w = i => sin(t * 2.4 + i * 1.1) * .16; set({ alx: w(0), arx: w(1), alz: .15 + w(2) * .5, arz: -.15 + w(3) * .5, flx: 0, frx: 0, flz: .3 + w(4), frz: -.3 + w(5), llx: w(1) * .5, lrx: w(3) * .5 }); }
-    if (m.calm) { set({ alx: 0, arx: 0, flx: -.12, frx: -.12, alz: .08 + br * .03, arz: -.08 - br * .03, brow: .12 }); if (oct) set({ flz: .2, frz: -.2 }); }
-    const sp = m.speed, run = clamp(sp / 3.2);
+    (T[ID.alx] = -.55, T[ID.arx] = -.75, T[ID.alz] = .22, T[ID.arz] = -.22, T[ID.flx] = -.75, T[ID.frx] = -.85, T[ID.bx] = .04 + br * .02, T[ID.hx] = -br * .03, T[ID.hy] = sin(t * .7) * .12, T[ID.py] = 0, T[ID.brow] = -.18, T[ID.puff] = br * .012);
+    if (oct) { (T[ID.alx] = wave(t, 0), T[ID.arx] = wave(t, 1), T[ID.alz] = .15 + wave(t, 2) * .5, T[ID.arz] = -.15 + wave(t, 3) * .5, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.flz] = .3 + wave(t, 4), T[ID.frz] = -.3 + wave(t, 5), T[ID.llx] = wave(t, 1) * .5, T[ID.lrx] = wave(t, 3) * .5); }
+    else if (!m.calm) (T[ID.by] = .34, T[ID.hy] = -.3, T[ID.alx] = -1.05 + br * .05, T[ID.arx] = -1.2 - br * .05, T[ID.alz] = .1, T[ID.arz] = -.12, T[ID.flx] = -1.25, T[ID.frx] = -1.35, T[ID.bx] = .12, T[ID.llx] = -.22, T[ID.lrx] = .24, T[ID.py] = Math.abs(sin(t * 4.2)) * .035);
+    if (m.calm) { (T[ID.alx] = 0, T[ID.arx] = 0, T[ID.flx] = -.12, T[ID.frx] = -.12, T[ID.alz] = .08 + br * .03, T[ID.arz] = -.08 - br * .03, T[ID.brow] = .12, T[ID.by] = 0, T[ID.hy] = sin(t * .7) * .12, T[ID.llx] = 0, T[ID.lrx] = 0, T[ID.py] = 0); if (oct) (T[ID.flz] = .2, T[ID.frz] = -.2); }
+    if (m.tired) (T[ID.bx] = .5 + sin(t * 9) * .06, T[ID.hx] = .2, T[ID.alx] = -.2, T[ID.arx] = -.2, T[ID.flx] = -.2, T[ID.frx] = -.2, T[ID.brow] = .4, T[ID.puff] = sin(t * 9) * .05);
+    const sp = m.speed, run = clamp(sp / 3.2), dir = m.ahead ?? 1; // dir: 1 forwards, -1 backwards
     if (m.ground && run > .06 && m.state === 'free') {
-      const rate = g === 'hop' ? 1.75 : g === 'waddle' ? 2.5 : g === 'stomp' ? 1.9 : 2.1; this.phase += sp * dt * rate; const p = this.phase, s = sin(p), c = cos(p);
-      if (g === 'hop') add({ llx: -s * .95 * run, lrx: -s * .95 * run, py: Math.max(0, sin(p + .6)) * .28 * run, bx: .22 * run + s * .1, hx: -.16 * run - s * .08, alx: -.2 - s * .5, arx: -.2 - s * .5 });
-      else if (oct) { add({ py: Math.abs(s) * .1 * run, bx: .2 * run, hx: -.12 * run, llx: s * .5 * run, lrx: -s * .5 * run, alz: s * .3, arz: s * .3, rz: c * .05 }); }
-      else { const w = g === 'waddle' ? .24 : g === 'stomp' ? .1 : .07; add({ llx: s * .95 * run, lrx: -s * .95 * run, py: Math.abs(c) * .085 * run, rz: s * w * run, bx: .2 * run, hx: -.14 * run, by: s * .2 * run, hy: -s * .16 * run, alx: -s * .7 * run + .3 * run, arx: s * .7 * run + .3 * run }); if (g === 'waddle') add({ alz: .75 * run, arz: -.35 * run, alx: .4, }); }
+      const rate = g === 'hop' ? 1.75 : g === 'waddle' ? 2.5 : g === 'stomp' ? 1.9 : 2.1; this.phase += sp * dt * rate * (dir < -.3 ? -1 : 1); const p = this.phase, s = sin(p), c = cos(p);
+      if (g === 'hop') (T[ID.llx] += -s * .95 * run, T[ID.lrx] += -s * .95 * run, T[ID.py] += Math.max(0, sin(p + .6)) * .28 * run, T[ID.bx] += .22 * run * dir + s * .1, T[ID.hx] += -.16 * run - s * .08, T[ID.alx] += -.2 - s * .5, T[ID.arx] += -.2 - s * .5);
+      else if (oct) { (T[ID.py] += Math.abs(s) * .1 * run, T[ID.bx] += .2 * run * dir, T[ID.hx] += -.12 * run, T[ID.llx] += s * .5 * run, T[ID.lrx] += -s * .5 * run, T[ID.alz] += s * .3, T[ID.arz] += s * .3, T[ID.rz] += c * .05); }
+      else { const w = g === 'waddle' ? .24 : g === 'stomp' ? .1 : .07; (T[ID.llx] += s * .95 * run, T[ID.lrx] += -s * .95 * run, T[ID.py] += Math.abs(c) * .085 * run, T[ID.rz] += s * w * run, T[ID.bx] += .2 * run * dir, T[ID.hx] += -.14 * run, T[ID.by] += s * .2 * run, T[ID.hy] += -s * .16 * run, T[ID.alx] += -s * .7 * run + .3 * run, T[ID.arx] += s * .7 * run + .3 * run); if (g === 'waddle') (T[ID.alz] += .75 * run, T[ID.arz] += -.35 * run, T[ID.alx] += .4); }
     }
-    if (m.cheer) { const j = Math.abs(sin(t * 7 + this.phase)); set({ alx: -2.7 + sin(t * 14) * .25, arx: -2.7 - sin(t * 14) * .25, alz: .35, arz: -.35, flx: 0, frx: 0, py: j * .35, brow: .3, hx: -.2, llz: .15, lrz: -.15 }); if (oct) set({ alx: 0, arx: 0, alz: 1.2, arz: -1.2, flz: .6 + sin(t * 14) * .4, frz: -.6 - sin(t * 14) * .4 }); this.sq += (j - .5) * .01; return; }
-    if (m.state === 'air') set({ alx: -.4, arx: -.4, alz: 1.5 + sin(t * 22) * .3, arz: -1.5 - sin(t * 22 + 1) * .3, llx: -.5 + sin(t * 17) * .3, lrx: .3 - sin(t * 17) * .3, brow: .4 });
-    if (m.state === 'tumble') { set({ rx: -1.45, piv: 1, py: m.ground ? -.3 : 0, alx: -.6, arx: -.6, alz: 1.7 + sin(t * 19) * .4, arz: -1.7 - sin(t * 19 + 1) * .4, llx: -.6 + sin(t * 15) * .4, lrx: -.6 - sin(t * 15) * .4, hx: .3, brow: .55 }); }
-    if (m.state === 'stun') { this.damp = 14; set({ hz: sin(t * 8) * .38, hx: .2 + cos(t * 8) * .2, bz: sin(t * 8 + .6) * .14, alx: .1, arx: .1, alz: .15, arz: -.15, flx: 0, frx: 0, brow: .5, eyes: .55 }); }
-    if (m.state === 'stuck') { this.stiff = 600; this.damp = 40; set({ alx: 0, arx: 0, alz: 1.9, arz: -1.9, llz: .7, lrz: -.7, flx: 0, frx: 0, brow: .6 }); }
-    if (m.state === 'held') { set({ alx: -.5 + sin(t * 24) * .5, arx: -.5 + cos(t * 24) * .5, alz: 1.2, arz: -1.2, llx: sin(t * 21) * .7, lrx: -sin(t * 21) * .7, brow: .6, hz: sin(t * 13) * .15, flx: 0, frx: 0 }); }
-    if (m.state === 'claw') { set({ alx: sin(t * 20) * .8, arx: -sin(t * 20) * .8, alz: 2, arz: -2, llx: sin(t * 17) * .8, lrx: -sin(t * 17) * .8, brow: .6, hy: sin(t * 6) * .5, flx: 0, frx: 0, rz: sin(t * 9) * .12 + (m.wig || 0) * sin(t * 34) * .3 }); }
-    if (m.state === 'out') { this.stiff = 90; this.damp = 13; set({ rx: -1.5, piv: 1, py: -.44, alx: 0, arx: 0, alz: 1.35, arz: -1.35, flx: 0, frx: 0, llz: .4, lrz: -.4, hz: .3, hx: 0, brow: 0, eyes: .001 }); return; }
-    if (m.act) this.act(m, T, set, dt);
+    if (m.cheer) { const j = Math.abs(sin(t * 7 + this.phase)); (T[ID.alx] = -2.7 + sin(t * 14) * .25, T[ID.arx] = -2.7 - sin(t * 14) * .25, T[ID.alz] = .35, T[ID.arz] = -.35, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.py] = j * .35, T[ID.brow] = .3, T[ID.hx] = -.2, T[ID.llz] = .15, T[ID.lrz] = -.15); if (oct) (T[ID.alx] = 0, T[ID.arx] = 0, T[ID.alz] = 1.2, T[ID.arz] = -1.2, T[ID.flz] = .6 + sin(t * 14) * .4, T[ID.frz] = -.6 - sin(t * 14) * .4); this.sq += (j - .5) * .01; return; }
+    if (m.state === 'air') (T[ID.alx] = -.4, T[ID.arx] = -.4, T[ID.alz] = 1.5 + sin(t * 22) * .3, T[ID.arz] = -1.5 - sin(t * 22 + 1) * .3, T[ID.llx] = -.5 + sin(t * 17) * .3, T[ID.lrx] = .3 - sin(t * 17) * .3, T[ID.brow] = .4);
+    if (m.state === 'tumble') { (T[ID.rx] = -1.45, T[ID.piv] = 1, T[ID.py] = m.ground ? -.3 : 0, T[ID.alx] = -.6, T[ID.arx] = -.6, T[ID.alz] = 1.7 + sin(t * 19) * .4, T[ID.arz] = -1.7 - sin(t * 19 + 1) * .4, T[ID.llx] = -.6 + sin(t * 15) * .4, T[ID.lrx] = -.6 - sin(t * 15) * .4, T[ID.hx] = .3, T[ID.brow] = .55); }
+    if (m.state === 'stun') { this.damp = 14; (T[ID.hz] = sin(t * 8) * .38, T[ID.hx] = .2 + cos(t * 8) * .2, T[ID.bz] = sin(t * 8 + .6) * .14, T[ID.alx] = .1, T[ID.arx] = .1, T[ID.alz] = .15, T[ID.arz] = -.15, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.brow] = .5, T[ID.eyes] = .55); }
+    if (m.state === 'stuck') { this.stiff = 600; this.damp = 40; (T[ID.alx] = 0, T[ID.arx] = 0, T[ID.alz] = 1.9, T[ID.arz] = -1.9, T[ID.llz] = .7, T[ID.lrz] = -.7, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.brow] = .6, T[ID.by] = 0); }
+    if (m.state === 'guard') { this.stiff = 700; this.damp = 40; const j = m.jolt * 1.2; (T[ID.by] = .25, T[ID.alx] = -1.75 + j * .3, T[ID.arx] = -1.85 + j * .3, T[ID.aly] = -.5, T[ID.ary] = .5, T[ID.alz] = 0, T[ID.arz] = 0, T[ID.flx] = -1.15, T[ID.frx] = -1.05, T[ID.bx] = .3 - j * .5, T[ID.hx] = .3, T[ID.hy] = -.2, T[ID.py] = -.07, T[ID.llx] = -.3 - j * .3, T[ID.lrx] = .3, T[ID.brow] = -.5, T[ID.tuck] = g === 'glide' ? .1 : .16); if (oct) (T[ID.aly] = -1.2, T[ID.ary] = 1.2, T[ID.flz] = .3, T[ID.frz] = -.3); if (this.p.kind === 'turtle') T[ID.tuck] = .35; }
+    if (m.state === 'reel') { // knocked about: the body folds round the place that was hit
+      this.stiff = 520; this.damp = 24; const k = Math.min(1, m.jolt * 1.6 + .25), d = m.side || 1;
+      if (m.react === 'high') (T[ID.hx] = -.75 * k, T[ID.hy] = d * .7 * k, T[ID.hz] = d * .3 * k, T[ID.bx] = -.42 * k, T[ID.by] = d * .5 * k, T[ID.alx] = -.3, T[ID.arx] = -.3, T[ID.alz] = .7 * k, T[ID.arz] = -.7 * k, T[ID.flx] = -.3, T[ID.frx] = -.3, T[ID.brow] = .5, T[ID.eyes] = .7, T[ID.llx] = -.3 * k);
+      else if (m.react === 'low') (T[ID.bx] = .5 * k, T[ID.hx] = .3, T[ID.bz] = d * .3 * k, T[ID.lrx] = .8 * k, T[ID.llx] = -.2, T[ID.alx] = -.9, T[ID.arx] = -.9, T[ID.alz] = .6, T[ID.arz] = -.6, T[ID.brow] = .5, T[ID.py] = -.06);
+      else if (m.react === 'spin') (T[ID.ry] = d * 3.1 * (1 - k), T[ID.hx] = -.5 * k, T[ID.bx] = -.3 * k, T[ID.alz] = 1.3, T[ID.arz] = -1.3, T[ID.alx] = 0, T[ID.arx] = 0, T[ID.brow] = .5, T[ID.eyes] = .6);
+      else (T[ID.bx] = .95 * k, T[ID.hx] = .45 * k, T[ID.pz] = -.12 * k, T[ID.alx] = -1.1, T[ID.arx] = -1.1, T[ID.alz] = .3, T[ID.arz] = -.3, T[ID.flx] = -.2, T[ID.frx] = -.2, T[ID.brow] = .55, T[ID.eyes] = .8, T[ID.py] = .05 * k);
+    }
+    if (m.state === 'lie') { this.stiff = 260; this.damp = 22; (T[ID.rx] = -1.52, T[ID.piv] = 1, T[ID.py] = -.4, T[ID.by] = 0, T[ID.hy] = sin(t * 3) * .25, T[ID.alx] = -.15, T[ID.arx] = -.15, T[ID.alz] = 1.25, T[ID.arz] = -1.25, T[ID.flx] = -.2, T[ID.frx] = -.2, T[ID.llx] = -.25, T[ID.lrx] = -.1, T[ID.llz] = .3, T[ID.lrz] = -.3, T[ID.hx] = .1, T[ID.brow] = .5, T[ID.eyes] = .5); }
+    if (m.state === 'rise') { this.stiff = 420; this.damp = 32; (T[ID.rx] = -.35, T[ID.piv] = 1, T[ID.py] = -.22, T[ID.by] = .4, T[ID.bx] = .75, T[ID.hx] = -.2, T[ID.alx] = -.4, T[ID.arx] = .5, T[ID.llx] = -1.3, T[ID.lrx] = .4, T[ID.flx] = -.1, T[ID.frx] = -.1, T[ID.brow] = -.3); }
+    if (m.state === 'mounted') { this.stiff = 480; this.damp = 26; const j = m.jolt; (T[ID.rx] = -1.52, T[ID.piv] = 1, T[ID.py] = -.42, T[ID.by] = 0, T[ID.hy] = sin(t * 15) * .3, T[ID.hx] = .1 - j * .6, T[ID.alx] = -1.5 + sin(t * 19) * .5, T[ID.arx] = -1.5 - sin(t * 19) * .5, T[ID.aly] = -.4, T[ID.ary] = .4, T[ID.flx] = -.7, T[ID.frx] = -.7, T[ID.alz] = .3, T[ID.arz] = -.3, T[ID.llx] = -.4 + sin(t * 17) * .4, T[ID.lrx] = -.4 - sin(t * 17) * .4, T[ID.brow] = .55, T[ID.eyes] = .8); }
+    if (m.state === 'fly') { this.stiff = 300; this.damp = 22; this.spinY = 0; (T[ID.rx] = -1.2, T[ID.piv] = 1, T[ID.py] = 0, T[ID.by] = sin(t * 11) * .6, T[ID.alz] = 1.7 + sin(t * 23) * .4, T[ID.arz] = -1.7 - sin(t * 23) * .4, T[ID.llx] = sin(t * 19) * .7, T[ID.lrx] = -sin(t * 19) * .7, T[ID.brow] = .6); }
+    if (m.state === 'drop') { this.stiff = 420; this.damp = 30; (T[ID.bx] = .2, T[ID.by] = 0, T[ID.alx] = -.3, T[ID.arx] = -2.6, T[ID.alz] = .9, T[ID.arz] = -.3, T[ID.flx] = -.1, T[ID.frx] = 0, T[ID.llx] = -1.1, T[ID.lrx] = .5, T[ID.brow] = -.5); }
+    if (m.state === 'held') { (T[ID.alx] = -.5 + sin(t * 24) * .5, T[ID.arx] = -.5 + cos(t * 24) * .5, T[ID.alz] = 1.2, T[ID.arz] = -1.2, T[ID.llx] = sin(t * 21) * .7, T[ID.lrx] = -sin(t * 21) * .7, T[ID.brow] = .6, T[ID.hz] = sin(t * 13) * .15, T[ID.flx] = 0, T[ID.frx] = 0); }
+    if (m.state === 'dizzy') { this.damp = 15; (T[ID.hz] = sin(t * 5) * .5, T[ID.hx] = .15 + cos(t * 5) * .28, T[ID.bz] = sin(t * 5 + .7) * .22, T[ID.bx] = cos(t * 5 + .7) * .14, T[ID.px] = sin(t * 5) * .06, T[ID.alx] = .15, T[ID.arx] = .15, T[ID.alz] = .3 + sin(t * 5) * .2, T[ID.arz] = -.3 + sin(t * 5) * .2, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.llx] = sin(t * 5) * .2, T[ID.lrx] = -sin(t * 5) * .2, T[ID.brow] = .6, T[ID.eyes] = .45); }
+    if (m.state === 'lifted') { this.stiff = 420; this.damp = 30; (T[ID.rx] = -1.5, T[ID.piv] = 1, T[ID.py] = -.35, T[ID.alx] = -.3 + sin(t * 20) * .5, T[ID.arx] = -.3 - sin(t * 20) * .5, T[ID.alz] = 1.6, T[ID.arz] = -1.6, T[ID.llx] = sin(t * 18) * .6, T[ID.lrx] = -sin(t * 18) * .6, T[ID.hx] = .3, T[ID.brow] = .6, T[ID.flx] = 0, T[ID.frx] = 0); }
+    if (m.state === 'claw') { (T[ID.alx] = sin(t * 20) * .8, T[ID.arx] = -sin(t * 20) * .8, T[ID.alz] = 2, T[ID.arz] = -2, T[ID.llx] = sin(t * 17) * .8, T[ID.lrx] = -sin(t * 17) * .8, T[ID.brow] = .6, T[ID.hy] = sin(t * 6) * .5, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.rz] = sin(t * 9) * .12 + (m.wig || 0) * sin(t * 34) * .3); }
+    if (m.state === 'out') { this.stiff = 90; this.damp = 13; (T[ID.rx] = -1.5, T[ID.piv] = 1, T[ID.py] = -.44, T[ID.alx] = 0, T[ID.arx] = 0, T[ID.alz] = 1.35, T[ID.arz] = -1.35, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.llz] = .4, T[ID.lrz] = -.4, T[ID.hz] = .3, T[ID.hx] = 0, T[ID.brow] = 0, T[ID.eyes] = .001); return; }
+    if (m.coin && !m.act) (T[ID.alx] = -2.85, T[ID.arx] = -2.85, T[ID.alz] = .25, T[ID.arz] = -.25, T[ID.flx] = -.1, T[ID.frx] = -.1), oct && (T[ID.alx] = 0, T[ID.arx] = 0, T[ID.alz] = 2.2, T[ID.arz] = -2.2, T[ID.flz] = .5, T[ID.frz] = -.5);
+    if (m.act) this.act(m, T, dt);
   }
-  act(m, T, set, dt) {
-    const q = m.at, s = m.t, st = this.p.S.style, oct = st === 'slap'; this.stiff = 950; this.damp = 44; set({ brow: -.45 });
-    const right = m.act === 'jab2';
+  act(m, T, dt) {
+    const q = m.at, s = m.t, st = this.p.S.style, oct = st === 'slap'; this.stiff = 950; this.damp = 44; (T[ID.brow] = -.45);
+    // w: -1 wound up, 1 fully out. Toys without useful fists lead with the head; the octopus slaps; the penguin has a fish.
+    const w = m.w, up = Math.max(0, -w), dn = Math.max(0, w), butt = st === 'butt', big = butt || this.p.kind === 'penguin' ? .5 : .3;
     switch (m.act) {
-      case 'jab1': case 'jab2': {
-        const w = key(q, 0, 0, .22, -.6, .42, 1, .62, .85, 1, 0), d = right ? 1 : -1; // d: which side leads
-        if (st === 'kick') { const L = right ? 'llx' : 'lrx'; set({ [L]: -1.75 * Math.max(0, w) + .5 * Math.max(0, -w), bx: -.35 * Math.max(0, w), py: .1 * Math.max(0, w), by: d * .35 * w, alz: .8, arz: -.8, gk: .4 * Math.max(0, w), pz: .1 * w }); }
-        else if (st === 'butt') set({ gh: .14 * Math.max(0, w), pz: .22 * w, bx: .85 * w, hx: .35 * w, by: d * .3 * w, alx: .5 * w - .5, arx: .5 * w - .5, nx: -1.1 * w, jaw: .3 * Math.max(0, -w) });
-        else if (oct) { set({ by: -d * 1.05 * w, bx: .2 * w, pz: .15 * w }); right ? set({ alx: -.7 * w, aly: -1.3 * w, flz: .1, gl: .7 * Math.max(0, w) }) : set({ ary: 1.3 * w, arx: -.7 * w, frz: -.1, gr: .7 * Math.max(0, w) }); }
-        else { const arm = right ? ['alx', 'flx', 'alz'] : ['arx', 'frx', 'arz']; set({ by: -d * .65 * w, hy: d * .4 * w, bx: .2 * w, [arm[0]]: w > 0 ? -1.75 * w : -.2 - w, [arm[1]]: w > 0 ? -.1 : -1.6, [arm[2]]: 0, pz: .24 * w, [right ? 'gl' : 'gr']: .55 * Math.max(0, w) }); }
+      case 'jab': case 'cross': { const R = m.act === 'cross', d = R ? 1 : -1;
+        if (butt) (T[ID.gh] = .16 * dn, T[ID.pz] = .26 * w, T[ID.bx] = .85 * w, T[ID.hx] = .35 * w - .1, T[ID.by] = d * .3 * w, T[ID.alx] = .5 * w - .5, T[ID.arx] = .5 * w - .5, T[ID.nx] = -1.2 * w, T[ID.jaw] = .3 * up, T[ID.llx] = -.4 * dn, T[ID.lrx] = .5 * dn);
+        else if (oct) { (T[ID.by] = d * 1.05 * w, T[ID.bx] = .2 * w, T[ID.pz] = .2 * w); R ? (T[ID.ary] = 1.3 * w, T[ID.arx] = -.7 * w, T[ID.frz] = -.1, T[ID.gr] = .8 * dn) : (T[ID.alx] = -.7 * w, T[ID.aly] = -1.3 * w, T[ID.flz] = .1, T[ID.gl] = .8 * dn); }
+        else (T[ID.by] = d * .75 * w, T[ID.hy] = -d * .45 * w, T[ID.bx] = .18 * w, T[ID.pz] = .26 * w, T[ID.llx] = -.45 * dn, T[ID.lrx] = .5 * dn, T[ID.alx] = R ? -.9 : w > 0 ? -1.7 * w : -.5, T[ID.flx] = R ? -1.3 : w > 0 ? -.05 : -1.7, T[ID.arx] = R ? w > 0 ? -1.7 * w : -.4 : -1, T[ID.frx] = R ? w > 0 ? -.05 : -1.7 : -1.4, T[ID.alz] = 0, T[ID.arz] = 0, T[ID.gl] = R ? 0 : .5 * dn, T[ID.gr] = R ? .6 * dn : 0);
         break; }
-      case 'heavy': {
-        const w = key(q, 0, 0, .3, -1, .48, 1, .68, .9, 1, 0), up = Math.max(0, -w), dn = Math.max(0, w);
-        if (st === 'kick') set({ ry: key(q, .12, 0, .6, PI * 2), lrx: -.4 * dn, lrz: -1.5 * dn, gk: .5 * dn, py: .25 * dn, bz: .3 * dn, alz: 1.2, arz: -1.2 });
-        else if (st === 'butt') set({ bx: -.55 * up + .95 * dn, hx: -.5 * up + .5 * dn, py: .25 * dn * (1 - q), nx: 1.2 * up - 1.5 * dn, jaw: .7 * up, alx: .7, arx: .7, alz: .6, arz: -.6, gh: .22 * dn, pz: .3 * dn });
-        else if (oct) set({ gl: .9 * dn, gr: .9 * dn, pz: .2 * dn, aly: 1.2 * up - 1.6 * dn, ary: -1.2 * up + 1.6 * dn, bx: -.3 * up + .3 * dn, py: .15 * dn });
-        else if (st === 'fish') set({ arx: -2.9 * up - .9 * dn, by: .5 * up - .8 * dn, bx: -.2 * up + .4 * dn, frx: -.2, arz: -.2, py: .2 * up });
-        else set({ alx: -2.9 * up - 1.05 * dn, arx: -2.9 * up - 1.05 * dn, flx: -.3 * up, frx: -.3 * up, bx: -.35 * up + .6 * dn, hx: -.2 * up + .1 * dn, py: .22 * up, gl: .6 * dn, gr: .6 * dn, pz: .2 * dn });
+      case 'hook': case 'backfist': { const B = m.act === 'backfist'; this.stiff = 800;
+        if (butt) (T[ID.ry] = B ? key(q, .1, 0, .5, PI * 2) : 0, T[ID.by] = -.9 * up + .9 * dn, T[ID.bx] = .35, T[ID.bz] = .3 * w, T[ID.hy] = -.8 * up + .9 * dn, T[ID.nx] = -1 * dn, T[ID.gh] = .22 * dn, T[ID.pz] = .24 * dn, T[ID.alz] = .8, T[ID.arz] = -.8);
+        else (T[ID.ry] = B ? key(q, .06, 0, .46, PI * 2) : 0, T[ID.by] = -.95 * up + 1.15 * dn, T[ID.bx] = .12, T[ID.hy] = -.5 * dn, T[ID.arx] = oct ? 0 : -1.5, T[ID.ary] = B ? -.6 : .9 * dn - .7 * up, T[ID.arz] = oct ? -.2 : -.5 * up, T[ID.frx] = oct ? 0 : -.7, T[ID.gr] = .75 * dn, T[ID.alx] = -1.1, T[ID.flx] = -1.4, T[ID.pz] = .2 * dn, T[ID.lrx] = .5 * dn, T[ID.llx] = -.35);
         break; }
-      case 'dodge': { const r = key(q, 0, 0, 1, PI * 2); this.stiff = 1500; this.damp = 75; set({ rx: r, piv: 1, py: -.12, tuck: sin(q * PI) * .5, llx: -1.2, lrx: -1.2, alx: -1.2, arx: -1.2 }); break; }
-      case 'hug': m.hold ? set({ alx: -1.45, arx: -1.45, aly: -.55, ary: .55, alz: 0, arz: 0, flx: -.3, frx: -.3, bx: -.12 - .12 * sin(s * 21), hx: .15, brow: -.6, rz: sin(s * 9) * .08 })
-        : q < .3 ? set({ alx: -1.5, arx: -1.5, alz: .9, arz: -.9, flx: 0, frx: 0, bx: .25 }) : set({ alx: -2.2, arx: -2.2, bx: .5, flx: 0, frx: 0, brow: 0 }); break;
-      case 'flop': m.ground ? (s < .3 ? set({ bx: .5, llx: -.7, lrx: -.7, py: -.12, alx: .8, arx: .8 }) : set({ rx: 1.4, piv: 1, py: -.26, alx: -.2, arx: -.2, alz: 1.6, arz: -1.6, hx: -.6, llz: .4, lrz: -.4 }))
-        : set({ rx: key(s, .25, -.2, .75, 1.4), piv: 1, py: 0, alx: -.3, arx: -.3, alz: 1.7, arz: -1.7, llz: .5, lrz: -.5, hx: -.5, brow: .2 }); break;
-      case 'dropkick': s < .17 ? set({ bx: .45, llx: -.9, lrx: -.9, py: -.12 }) : s < .62 && !m.ground ? set({ rx: -1.35, piv: 1, py: .1, llx: -.35, lrx: -.35, alx: .3, arx: .3, alz: .9, arz: -.9, hx: .7, gk: .45 }) : set({ rx: key(s, .6, -1.2, .95, 0), piv: 1, py: 0 }); break;
-      case 'headhop': set({ llx: -.9, lrx: -.9, bx: .3, alz: 1.4, arz: -1.4, brow: .1 }); break;
-      case 'yank': { const w = s < .2 ? -1 : 1; set({ bx: w < 0 ? -.4 : .35, hx: w < 0 ? -.5 : -.12, nx: w < 0 ? 1.1 : -1, alx: .4, arx: .4, alz: .5, arz: -.5 }); if (m.got) set({ bx: -.3, hx: -.25 }); break; }
-      case 'stampede': { const p = s * 26; s < .32 ? set({ bx: .55, hx: .2, llx: sin(s * 40) * .6, nx: .7, py: -.05 }) : set({ bx: .7, hx: -.35, llx: sin(p) * 1.2, lrx: -sin(p) * 1.2, py: Math.abs(cos(p)) * .1, alx: 1, arx: 1, nx: -1.3, rz: sin(p) * .06 }); break; }
-      case 'shellup': set({ tuck: s < 1.55 ? 1 : 0, bx: .12, py: -.05, eyes: .3 }); break;
-      case 'spin': s < .28 ? set({ tuck: .8, rx: -1.2, py: -.1, piv: 1 }) : (this.spinY += dt * 24, set({ tuck: 1, rx: -1.57, py: -.12, piv: 1, eyes: .3 })); break;
-      case 'chomp': m.hold ? set({ jaw: .25, hy: sin(s * 21) * .75, by: sin(s * 21) * .4, bx: .1, hx: -.1, brow: -.6, ty: -sin(s * 21) * .8, alz: .6, arz: -.6 }) : set({ jaw: s < .3 ? .95 : .1, hx: s < .16 ? -.5 : .1, bx: s < .16 ? -.2 : .5, alx: -1, arx: -1 }); break;
-      case 'tail': { this.stiff = 900; this.damp = 48; set({ ry: key(s, 0, 0, .18, -.7, .5, PI * 2, .72, PI * 2), bx: .35, tx: .1, ty: key(s, 0, 0, .18, .5, .4, -.7, .72, 0), alz: .9, arz: -.9 }); break; }
-      case 'slapstorm': { const p = s * 24; set({ aly: -1.1 + sin(p) * .9, ary: 1.1 + sin(p) * .9, alx: -.3, arx: -.3, flz: -.2, frz: .2, gl: .6, gr: .6, by: sin(p) * .45, bx: .25, hy: -sin(p) * .3 }); break; }
-      case 'flip': set({ rx: key(q, 0, 0, .9, -PI * 2), piv: 1, py: .2 * sin(q * PI), alz: 1.4, arz: -1.4 }); this.stiff = 1100; this.damp = 60; break;
-      case 'fish': set({ arx: key(s, 0, -.6, .2, .9, .3, .9, .42, -2.4, .75, -1), arz: key(s, 0, -.2, .2, -1.1, .42, .2), by: key(s, 0, 0, .22, -.9, .42, .9, .75, 0), bx: key(s, 0, 0, .22, .25, .42, -.25, .75, 0), frx: 0, py: key(s, .3, 0, .42, .15, .7, 0), alz: .9 }); break;
-      case 'slide': s < .16 ? set({ bx: -.3, alx: -2.4, arx: -2.4, py: .1 }) : set({ rx: 1.42, piv: 1, py: -.24, hx: -.85, alx: .9, arx: .9, alz: 1, arz: -1, llx: .3, lrx: .3, rz: sin(s * 11) * .08 }); break;
-      case 'pitch': set({ arx: key(s, 0, -.5, .2, 1.4, .24, 1.4, .34, -2.1, .6, -.6), frx: key(s, 0, -.8, .2, -1.6, .34, 0), by: key(s, 0, 0, .2, -.95, .34, .8, .6, 0), alx: -1.4, llx: key(s, 0, 0, .18, -1, .32, 0), bx: key(s, .2, -.15, .34, .45, .6, 0), arz: -.3 }); break;
-      case 'restuff': { const p = s * 18; set({ alx: -1.35 + sin(p) * .4, arx: -1.35 - sin(p) * .4, aly: -.35, ary: .35, alz: 0, arz: 0, flx: 0, frx: 0, bx: .35, brow: .2, hx: .1 }); break; }
+      case 'upper': case 'upper2': this.stiff = 760;
+        if (butt) (T[ID.py] = -.2 * up + .22 * dn, T[ID.bx] = .8 * up - .55 * dn, T[ID.hx] = .5 * up - .75 * dn, T[ID.nx] = -.8 * up + 1.6 * dn, T[ID.gh] = .2 * dn, T[ID.pz] = .2 * dn, T[ID.alx] = .4, T[ID.arx] = .4, T[ID.llx] = -.6 * up, T[ID.lrx] = .4);
+        else (T[ID.py] = -.22 * up + .24 * dn, T[ID.bx] = .7 * up - .25 * dn, T[ID.by] = -.8 * up + .7 * dn, T[ID.hx] = -.4 * dn, T[ID.arx] = oct ? -.9 * dn : .9 * up - 2.7 * dn, T[ID.frx] = oct ? 0 : -.9 * up - .3 * dn, T[ID.arz] = oct ? -1.6 * dn : -.1, T[ID.frz] = oct ? -1 * dn : 0, T[ID.gr] = .7 * dn, T[ID.alx] = -.6, T[ID.flx] = -1.3, T[ID.pz] = .18 * dn, T[ID.llx] = -.7 * up - .2, T[ID.lrx] = .4); break;
+      case 'kick': (T[ID.bx] = .1 * up - .5 * dn, T[ID.by] = .5 * up - .55 * dn, T[ID.hy] = .4 * dn, T[ID.lrx] = .6 * up - 1.65 * dn, T[ID.lrz] = .1, T[ID.gk] = big * dn, T[ID.llx] = .1 * dn, T[ID.py] = .08 * dn, T[ID.pz] = .22 * dn, T[ID.alx] = -.5, T[ID.arx] = .4 * dn - .8, T[ID.alz] = .7, T[ID.arz] = -.6, T[ID.nx] = .5 * dn); break;
+      case 'shin': (T[ID.bx] = .3, T[ID.by] = .5 * up - .7 * dn, T[ID.lrx] = .7 * up - .75 * dn, T[ID.lrz] = .35 * dn, T[ID.gk] = big * dn, T[ID.pz] = .16 * dn, T[ID.py] = -.05, T[ID.alx] = -1, T[ID.arx] = -.6, T[ID.alz] = .5, T[ID.arz] = -.6); break;
+      case 'round': case 'spinkick': this.stiff = 780; (T[ID.ry] = m.act === 'spinkick' ? key(q, .05, 0, .5, PI * 2) : key(q, .1, 0, .32, .9, .5, -.6, .85, 0), T[ID.bz] = .55 * dn, T[ID.bx] = -.15 * dn + .2 * up, T[ID.lrx] = .5 * up - 1.1 * dn, T[ID.lrz] = -.95 * dn, T[ID.gk] = (big + .15) * dn, T[ID.py] = .16 * dn, T[ID.pz] = .22 * dn, T[ID.alz] = 1.1, T[ID.arz] = -1.1, T[ID.alx] = -.3, T[ID.arx] = -.3, T[ID.hz] = -.35 * dn); break;
+      case 'upperkick': this.stiff = 700; (T[ID.bx] = .5 * up - .8 * dn, T[ID.lrx] = .8 * up - 2.7 * dn, T[ID.gk] = .7 * dn, T[ID.py] = -.15 * up + .3 * dn, T[ID.alx] = .4, T[ID.arx] = .4, T[ID.alz] = .9, T[ID.arz] = -.9, T[ID.hx] = -.4 * dn); break;
+      case 'sweep': this.stiff = 700; (T[ID.py] = -.3, T[ID.bx] = .75, T[ID.hx] = -.4, T[ID.ry] = key(q, .22, 0, .55, -PI * 2), T[ID.lrz] = -1.25 * dn - .3, T[ID.lrx] = -.35 * dn, T[ID.llx] = -.9, T[ID.gk] = (big + .1) * dn, T[ID.alx] = -.3, T[ID.arx] = .5, T[ID.alz] = .7, T[ID.arz] = -.9, T[ID.tuck] = butt ? .15 : 0); break;
+      case 'superman': (T[ID.rx] = .75 * dn, T[ID.piv] = dn, T[ID.py] = .06 * dn, T[ID.bx] = .25, T[ID.by] = -.7 * up + .75 * dn, T[ID.arx] = oct ? 0 : .7 * up - 2.3 * dn, T[ID.frx] = -.9 * up, T[ID.ary] = oct ? 1.3 * dn : 0, T[ID.gr] = .7 * dn, T[ID.alx] = .5 * dn - .8, T[ID.llx] = .9 * dn, T[ID.lrx] = -.5 * up + .5 * dn, T[ID.hx] = -.6 * dn, T[ID.gh] = butt ? .2 * dn : 0, T[ID.nx] = -1.4 * dn); break;
+      case 'flykick': (T[ID.rx] = -.55 * dn, T[ID.piv] = dn, T[ID.py] = .05, T[ID.bx] = -.1, T[ID.by] = -.5 * dn, T[ID.lrx] = -.9 * up - 1.05 * dn, T[ID.llx] = -.9 * up + .2 * dn - .7, T[ID.gk] = (big + .2) * dn, T[ID.alz] = 1, T[ID.arz] = -1, T[ID.alx] = .3, T[ID.arx] = .3, T[ID.hx] = .4 * dn); break;
+      case 'elbow': (T[ID.bx] = -.3 * up + .95 * dn, T[ID.py] = -.18 * dn, T[ID.arx] = -2.8 * up - .9 * dn, T[ID.frx] = -1.9, T[ID.alx] = -1.8 * up - .5 * dn, T[ID.gr] = .5 * dn, T[ID.llx] = -.8 * dn, T[ID.lrx] = .5 * dn, T[ID.hx] = .2); break;
+      case 'windup': (T[ID.by] = -1.35, T[ID.arx] = 1.2, T[ID.arz] = -1, T[ID.bx] = -.2, T[ID.llx] = -1.1, T[ID.alx] = -1.4, T[ID.py] = .06, T[ID.hy] = 1); break;
+      case 'grab': (T[ID.bx] = .1 * up + .42 * dn, T[ID.by] = 0, T[ID.alx] = -1.45, T[ID.arx] = -1.45, T[ID.alz] = 1 * up, T[ID.arz] = -1 * up, T[ID.aly] = -.35 * dn, T[ID.ary] = .35 * dn, T[ID.flx] = -.1, T[ID.frx] = -.1, T[ID.pz] = .25 * dn, T[ID.llx] = -.5 * dn, T[ID.lrx] = .4, T[ID.gl] = .25 * dn, T[ID.gr] = .25 * dn, T[ID.jaw] = .4); break;
+      case 'slam': s < .62 ? ((T[ID.alx] = -2.95, T[ID.arx] = -2.95, T[ID.alz] = .18, T[ID.arz] = -.18, T[ID.flx] = -.1, T[ID.frx] = -.1, T[ID.by] = 0, T[ID.hx] = -.2, T[ID.bx] = s < .3 ? .3 : -.15, T[ID.py] = s < .22 ? -.15 : .05, T[ID.brow] = -.6), oct && (T[ID.alx] = 0, T[ID.arx] = 0, T[ID.alz] = 2.2, T[ID.arz] = -2.2, T[ID.flz] = .5, T[ID.frz] = -.5)) : (T[ID.alx] = -.9, T[ID.arx] = -.9, T[ID.bx] = .95, T[ID.by] = 0, T[ID.hx] = 0, T[ID.py] = -.12, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.llx] = -.5, T[ID.lrx] = .4); break;
+      case 'suplex': s < .26 ? (T[ID.alx] = -1.4, T[ID.arx] = -1.4, T[ID.aly] = -.4, T[ID.ary] = .4, T[ID.bx] = .4, T[ID.by] = 0, T[ID.py] = -.18) : (T[ID.rx] = key(s, .26, 0, .64, -1.15, .95, -.9, 1.15, 0), T[ID.piv] = .4, T[ID.bx] = -.75, T[ID.hx] = -.5, T[ID.by] = 0, T[ID.alx] = -2.2, T[ID.arx] = -2.2, T[ID.aly] = -.3, T[ID.ary] = .3, T[ID.llx] = .1, T[ID.lrx] = .1, T[ID.py] = -.05); break;
+      case 'mount': { const p = m.pound; m.pull >= 0 ? (T[ID.py] = -.1, T[ID.bx] = m.pull < .4 ? .85 : -.5, T[ID.hx] = m.pull < .4 ? .2 : -.4, T[ID.alx] = m.pull < .4 ? -1.1 : -2.2, T[ID.arx] = m.pull < .4 ? -1.1 : -2.2, T[ID.llx] = -1.25, T[ID.lrx] = -1.25, T[ID.llz] = .55, T[ID.lrz] = -.55, T[ID.by] = 0, T[ID.flx] = -.2, T[ID.frx] = -.2, T[ID.gl] = .3, T[ID.gr] = .3) : (T[ID.py] = -.12, T[ID.llx] = -1.25, T[ID.lrx] = -1.25, T[ID.llz] = .55, T[ID.lrz] = -.55, T[ID.bx] = p < .09 ? -.1 : p < .2 ? .75 : .3, T[ID.by] = (m.side > 0 ? 1 : -1) * (p < .09 ? -.5 : p < .2 ? .5 : 0), T[ID.alx] = m.side > 0 ? -1.3 : p < .09 ? -2.9 : p < .2 ? -.9 : -1.6, T[ID.arx] = m.side > 0 ? p < .09 ? -2.9 : p < .2 ? -.9 : -1.6 : -1.3, T[ID.flx] = -.5, T[ID.frx] = -.5, T[ID.gl] = m.side > 0 ? 0 : .5, T[ID.gr] = m.side > 0 ? .5 : 0, T[ID.jaw] = butt ? .3 : 0); break; }
+      case 'whirl': (T[ID.by] = m.lean * -.8, T[ID.bz] = m.lean * -.4, T[ID.bx] = .15, T[ID.alx] = -1.6, T[ID.arx] = -1.6, T[ID.aly] = -m.lean * .8, T[ID.ary] = -m.lean * .8, T[ID.nx] = -1.2, T[ID.py] = -.05, T[ID.llz] = .25, T[ID.lrz] = -.25, T[ID.brow] = -.6); break;
+      case 'dodge': { const r = key(q, 0, 0, 1, PI * 2); this.stiff = 1500; this.damp = 75; (T[ID.rx] = r, T[ID.piv] = 1, T[ID.py] = -.12, T[ID.tuck] = sin(q * PI) * .5, T[ID.llx] = -1.2, T[ID.lrx] = -1.2, T[ID.alx] = -1.2, T[ID.arx] = -1.2); break; }
+      case 'hug': m.hold ? (T[ID.alx] = -1.45, T[ID.arx] = -1.45, T[ID.aly] = -.55, T[ID.ary] = .55, T[ID.alz] = 0, T[ID.arz] = 0, T[ID.flx] = -.3, T[ID.frx] = -.3, T[ID.bx] = -.12 - .12 * sin(s * 21), T[ID.hx] = .15, T[ID.brow] = -.6, T[ID.rz] = sin(s * 9) * .08)
+        : q < .3 ? (T[ID.alx] = -1.5, T[ID.arx] = -1.5, T[ID.alz] = .9, T[ID.arz] = -.9, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.bx] = .25) : (T[ID.alx] = -2.2, T[ID.arx] = -2.2, T[ID.bx] = .5, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.brow] = 0); break;
+      case 'flop': m.ground ? (s < .3 ? (T[ID.bx] = .5, T[ID.llx] = -.7, T[ID.lrx] = -.7, T[ID.py] = -.12, T[ID.alx] = .8, T[ID.arx] = .8) : (T[ID.rx] = 1.4, T[ID.piv] = 1, T[ID.py] = -.26, T[ID.alx] = -.2, T[ID.arx] = -.2, T[ID.alz] = 1.6, T[ID.arz] = -1.6, T[ID.hx] = -.6, T[ID.llz] = .4, T[ID.lrz] = -.4))
+        : (T[ID.rx] = key(s, .25, -.2, .75, 1.4), T[ID.piv] = 1, T[ID.py] = 0, T[ID.alx] = -.3, T[ID.arx] = -.3, T[ID.alz] = 1.7, T[ID.arz] = -1.7, T[ID.llz] = .5, T[ID.lrz] = -.5, T[ID.hx] = -.5, T[ID.brow] = .2); break;
+      case 'dropkick': s < .17 ? (T[ID.bx] = .45, T[ID.llx] = -.9, T[ID.lrx] = -.9, T[ID.py] = -.12) : s < .62 && !m.ground ? (T[ID.rx] = -1.35, T[ID.piv] = 1, T[ID.py] = .1, T[ID.llx] = -.35, T[ID.lrx] = -.35, T[ID.alx] = .3, T[ID.arx] = .3, T[ID.alz] = .9, T[ID.arz] = -.9, T[ID.hx] = .7, T[ID.gk] = .45) : (T[ID.rx] = key(s, .6, -1.2, .95, 0), T[ID.piv] = 1, T[ID.py] = 0); break;
+      case 'headhop': (T[ID.llx] = -.9, T[ID.lrx] = -.9, T[ID.bx] = .3, T[ID.alz] = 1.4, T[ID.arz] = -1.4, T[ID.brow] = .1); break;
+      case 'yank': { const w = s < .2 ? -1 : 1; (T[ID.bx] = w < 0 ? -.4 : .35, T[ID.hx] = w < 0 ? -.5 : -.12, T[ID.nx] = w < 0 ? 1.1 : -1, T[ID.alx] = .4, T[ID.arx] = .4, T[ID.alz] = .5, T[ID.arz] = -.5); if (m.got) (T[ID.bx] = -.3, T[ID.hx] = -.25); break; }
+      case 'stampede': { const p = s * 26; s < .32 ? (T[ID.bx] = .55, T[ID.hx] = .2, T[ID.llx] = sin(s * 40) * .6, T[ID.nx] = .7, T[ID.py] = -.05) : (T[ID.bx] = .7, T[ID.hx] = -.35, T[ID.llx] = sin(p) * 1.2, T[ID.lrx] = -sin(p) * 1.2, T[ID.py] = Math.abs(cos(p)) * .1, T[ID.alx] = 1, T[ID.arx] = 1, T[ID.nx] = -1.3, T[ID.rz] = sin(p) * .06); break; }
+      case 'shellup': (T[ID.tuck] = s < 1.55 ? 1 : 0, T[ID.bx] = .12, T[ID.py] = -.05, T[ID.eyes] = .3); break;
+      case 'spin': s < .28 ? (T[ID.tuck] = .8, T[ID.rx] = -1.2, T[ID.py] = -.1, T[ID.piv] = 1) : (this.spinY += dt * 24, (T[ID.tuck] = 1, T[ID.rx] = -1.57, T[ID.py] = -.12, T[ID.piv] = 1, T[ID.eyes] = .3)); break;
+      case 'chomp': m.hold ? (T[ID.jaw] = .25, T[ID.hy] = sin(s * 21) * .75, T[ID.by] = sin(s * 21) * .4, T[ID.bx] = .1, T[ID.hx] = -.1, T[ID.brow] = -.6, T[ID.ty] = -sin(s * 21) * .8, T[ID.alz] = .6, T[ID.arz] = -.6) : (T[ID.jaw] = s < .3 ? .95 : .1, T[ID.hx] = s < .16 ? -.5 : .1, T[ID.bx] = s < .16 ? -.2 : .5, T[ID.alx] = -1, T[ID.arx] = -1); break;
+      case 'tail': { this.stiff = 900; this.damp = 48; (T[ID.ry] = key(s, 0, 0, .18, -.7, .5, PI * 2, .72, PI * 2), T[ID.bx] = .35, T[ID.tx] = .1, T[ID.ty] = key(s, 0, 0, .18, .5, .4, -.7, .72, 0), T[ID.alz] = .9, T[ID.arz] = -.9); break; }
+      case 'slapstorm': { const p = s * 24; (T[ID.aly] = -1.1 + sin(p) * .9, T[ID.ary] = 1.1 + sin(p) * .9, T[ID.alx] = -.3, T[ID.arx] = -.3, T[ID.flz] = -.2, T[ID.frz] = .2, T[ID.gl] = .6, T[ID.gr] = .6, T[ID.by] = sin(p) * .45, T[ID.bx] = .25, T[ID.hy] = -sin(p) * .3); break; }
+      case 'flip': (T[ID.rx] = key(q, 0, 0, .9, -PI * 2), T[ID.piv] = 1, T[ID.py] = .2 * sin(q * PI), T[ID.alz] = 1.4, T[ID.arz] = -1.4); this.stiff = 1100; this.damp = 60; break;
+      case 'fish': (T[ID.arx] = key(s, 0, -.6, .2, .9, .3, .9, .42, -2.4, .75, -1), T[ID.arz] = key(s, 0, -.2, .2, -1.1, .42, .2), T[ID.by] = key(s, 0, 0, .22, -.9, .42, .9, .75, 0), T[ID.bx] = key(s, 0, 0, .22, .25, .42, -.25, .75, 0), T[ID.frx] = 0, T[ID.py] = key(s, .3, 0, .42, .15, .7, 0), T[ID.alz] = .9); break;
+      case 'slide': s < .16 ? (T[ID.bx] = -.3, T[ID.alx] = -2.4, T[ID.arx] = -2.4, T[ID.py] = .1) : (T[ID.rx] = 1.42, T[ID.piv] = 1, T[ID.py] = -.24, T[ID.hx] = -.85, T[ID.alx] = .9, T[ID.arx] = .9, T[ID.alz] = 1, T[ID.arz] = -1, T[ID.llx] = .3, T[ID.lrx] = .3, T[ID.rz] = sin(s * 11) * .08); break;
+      case 'pitch': (T[ID.arx] = key(s, 0, -.5, .2, 1.4, .24, 1.4, .34, -2.1, .6, -.6), T[ID.frx] = key(s, 0, -.8, .2, -1.6, .34, 0), T[ID.by] = key(s, 0, 0, .2, -.95, .34, .8, .6, 0), T[ID.alx] = -1.4, T[ID.llx] = key(s, 0, 0, .18, -1, .32, 0), T[ID.bx] = key(s, .2, -.15, .34, .45, .6, 0), T[ID.arz] = -.3); break;
+      case 'restuff': { const p = s * 18; (T[ID.alx] = -1.35 + sin(p) * .4, T[ID.arx] = -1.35 - sin(p) * .4, T[ID.aly] = -.35, T[ID.ary] = .35, T[ID.alz] = 0, T[ID.arz] = 0, T[ID.flx] = 0, T[ID.frx] = 0, T[ID.bx] = .35, T[ID.brow] = .2, T[ID.hx] = .1); break; }
     }
   }
   apply(m) {
@@ -122,15 +156,15 @@ export class Animator {
     b.head.rotation.set(g('hx'), g('hy'), g('hz'), 'YXZ');
     const tuck = clamp(g('tuck')), lim = 1 - tuck * .82;
     b.head.position.copy(r.head).multiplyScalar(1 - tuck * .45); b.head.scale.setScalar(1 - tuck * (this.p.kind === 'turtle' ? .72 : .1) + g('gh'));
-    const lp = [['armL', 'alx', 'aly', 'alz'], ['armR', 'arx', 'ary', 'arz']]; for (const [n, i, j, k] of lp) { b[n].rotation.set(g(i), g(j), g(k), 'ZXY'); b[n].scale.setScalar(lim); }
+    for (let q = 0; q < 2; q++) { const L = ARMS[q], n = L[0], i = L[1], j = L[2], k = L[3]; b[n].rotation.set(g(i), g(j), g(k), 'ZXY'); b[n].scale.setScalar(lim); }
     b.foreL.rotation.set(g('flx'), 0, g('flz')); b.foreR.rotation.set(g('frx'), 0, g('frz'));
     b.legL.rotation.set(g('llx'), 0, g('llz')); b.legR.rotation.set(g('lrx'), 0, g('lrz')); b.legL.scale.setScalar(lim); b.legR.scale.setScalar(lim * (1 + g('gk'))); b.foreL.scale.setScalar(1 + g('gl')); b.foreR.scale.setScalar(1 + g('gr'));
-    if (b.earL) for (const [n, t, s] of [['earL', 'tipL', 1], ['earR', 'tipR', -1]]) { b[n].rotation.set(this.ear.x * .8, b.tipL ? 0 : this.ear.z * .3 + s * this.ear.x * .5, -this.ear.z * .7 + (b.tipL ? 0 : s * this.lift * .25)); if (b[t]) b[t].rotation.set(this.tip.x * .9, 0, -this.tip.z * .9 - s * .12); }
+    if (b.earL) for (let q = 0; q < 2; q++) { const n = EARS[q][0], t = EARS[q][1], s = EARS[q][2]; b[n].rotation.set(this.ear.x * .8, b.tipL ? 0 : this.ear.z * .3 + s * this.ear.x * .5, -this.ear.z * .7 + (b.tipL ? 0 : s * this.lift * .25)); if (b[t]) b[t].rotation.set(this.tip.x * .9, 0, -this.tip.z * .9 - s * .12); }
     if (b.tail) { b.tail.rotation.set(this.tail.x * .7 + g('tx'), this.tail.z + g('ty'), 0); if (b.tail2) b.tail2.rotation.set(this.tail.x * .9, this.tail.z * 1.2 + g('ty') * .8, 0); }
-    if (b.t0) for (let i = 0; i < 4; i++) { const w = this.time * 2.4 + i * 1.7, k = clamp(m.speed / 4); b['t' + i].rotation.set(sin(w + this.phase) * (.08 + .4 * k) + this.lift * .6, sin(w * .8) * .15, (i % 2 ? -1 : 1) * (this.lift * .5 + (m.act === 'flip' ? 1 : 0))); }
+    if (b.t0) for (let i = 0; i < 4; i++) { const w = this.time * 2.4 + i * 1.7, k = clamp(m.speed / 4); b[TENT[i]].rotation.set(sin(w + this.phase) * (.08 + .4 * k) + this.lift * .6, sin(w * .8) * .15, (i % 2 ? -1 : 1) * (this.lift * .5 + (m.act === 'flip' ? 1 : 0))); }
     if (b.nose1) {
       const w = sin(this.time * 2.2) * .1 + this.ear.x * .4, n = g('nx');
-      for (const k of ['nose1', 'nose2', 'nose3']) { b[k].position.copy(r[k]); b[k].rotation.set(n * .55 + w, this.ear.z * .3, 0); }
+      for (let i = 0; i < 3; i++) { const k = NOSE[i]; b[k].position.copy(r[k]); b[k].rotation.set(n * .55 + w, this.ear.z * .3, 0); }
       this.reach += ((m.len || 0) - this.reach) * .6;
       if (this.reach > .3) { b.nose1.rotation.set(-.9, 0, 0); b.nose2.rotation.set(0, 0, 0); b.nose3.rotation.set(0, 0, 0); const d = this.reach / this.p.S.scale; const len = Math.hypot(r.nose2.y, r.nose2.z), dir = d * .5; b.nose2.position.set(0, r.nose2.y / len * dir, r.nose2.z / len * dir); b.nose3.position.set(0, r.nose3.y / len * dir * .3, r.nose3.z / len * dir + dir * .45); }
     }

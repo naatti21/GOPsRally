@@ -1,90 +1,68 @@
-// Computer players. `skill` 0..1 sets how fast they react, how often they dodge and how well they time skills.
-import { DT, press, dist, foes, able, ARENA, wrap } from './sim.js';
-import { ACTS, wounded } from './skills.js';
+// The computer's hands: it presses the same buttons as a player and sees the same things, a little late.
+import { MOVES } from './moves.js';
+import { SKILLS } from './toys.js';
+import { dist, foe, press, can, lying, canTag, tag, ARENA, BARS } from './sim.js';
 
-const WINDUP = { hug: 1, flop: 1, dropkick: 1, stampede: 1, chomp: 1, tail: 1, fish: 1, slide: 1, spin: 1, heavy: 1, yank: 1 };
-const go = (u, dx, dz, k = 1) => { const n = Math.hypot(dx, dz) || 1; u.mx = dx / n * k; u.mz = dz / n * k; };
+const LONG = { dropkick: 6, yank: 5.6, stampede: 7, spin: 7, slide: 6, pitch: 11, flop: 5.5, headhop: 5 };
+const STRINGS = [['p', 'p', 'p'], ['p', 'p', 'k'], ['p', 'k', 'p'], ['k', 'k'], ['k', 'p'], ['p', 'p'], ['p', 'k', 'k']];
+
+// walk: f towards the opponent (minus is away), side round it
+let tx = 0, tz = 0;
+function go(u, f, side) { u.mx = tx * f - tz * side; u.mz = tz * f + tx * side; const n = Math.hypot(u.mx, u.mz); if (n > 1) { u.mx /= n; u.mz /= n; } }
 
 export function think(s, u) {
-  const A = u.ai, k = s.skill[u.team], R = s.rand; A.t -= DT;
-  if (u.heldBy === 'claw') { if (R() < (1.6 + k * 3.2) * DT) press(u, 'atk'); return; }
-  if (A.t > 0) { steer(s, u); return; }
-  A.t = .3 - k * .2 + R() * .1;
-  const F = foes(s, u); if (!F.length) { u.mx = u.mz = 0; return; }
+  const B = u.brain, k = s.skill[u.team], v = foe(s, u), R = s.rand, dt = 1 / 60, d = dist(u, v);
+  if (B.off === 'led') return; // practice moves it
+  if (B.off) { u.mx = u.mz = 0; return; }
+  tx = (v.x - u.x) / (d || 1); tz = (v.z - u.z) / (d || 1);
+  if (s.phase === 'finish') { go(u, d > 1.8 ? 1 : 0, 0); B.fin = (B.fin ?? .9 + R() * 1.5) - dt; if (B.fin < 0) { B.fin = 9; press(u, R() < .35 + k * .6 ? 's' : 'p'); } return; }
+  if (!v.alive || v.away || v.entering || v.fallen) { go(u, d < 4 ? -.6 : 0, .4); u.block = false; return; }
+  // held or sat upon: struggle
+  if (u.heldBy !== -1) { B.t -= dt; if (B.t <= 0) { const h = s.units[u.heldBy].act; press(u, h?.tech && h.t < .2 && R() < k * .55 ? 'g' : 'p'); B.t = .32 - k * .17 + R() * .1; } return; }
+  // on top: pound, then pull
+  if (u.act?.id === 'mount') { B.t -= dt; if (B.t <= 0 && u.hold !== -1) { press(u, v.esc > .55 && u.act.hits > 1 || u.gas < 20 ? 'g' : 'p'); B.t = .3 + (1 - k) * .3 * R(); } return; }
 
-  // pick a target: near, weak, and not already swarmed
-  let best = null, bs = 1e9;
-  for (const v of F) {
-    let c = dist(u, v) + v.hp / v.max * (1 + k * 2.5) + (v.id === A.target ? -1.2 : 0);
-    if (v.heldBy !== -1 || v.y > 2) c += 5;
-    if (v.brace) c += 3 * k; if (v.down > 0) c += 1.5;
-    for (const m of s.units) if (m !== u && m.team === u.team && m.alive && m.ai.target === v.id) c += 1.1;
-    if (c < bs) { bs = c; best = v; }
-  }
-  A.target = best.id; A.mode = 'fight';
-  A.side = A.side && R() < .9 ? A.side : R() < .5 ? -1 : 1;
+  // see a strike start, and answer it after a human moment
+  const a = v.act; if (a && a !== B.seen && !MOVES[a.id].free) { B.seen = a; const M = B.mem ??= {}, known = Math.min(1, (M[a.id] || 0) / 2.5); for (const q in M) M[q] *= .86; M[a.id] = (M[a.id] || 0) + 1; const sure = .14 + k * .5 + known * (.12 + k * .34); B.ans = R() < sure && d < 4.2 ? (MOVES[a.id].h === 'low' || a.id === 'grab' || a.id === 'hug' || a.id === 'chomp' ? R() < .25 + k * .4 + known * .25 ? a.id === 'grab' && R() < .55 ? 'p' : 'd' : '' : R() < .16 ? 'd' : 'b') : ''; B.ansT = .19 - k * .13 + R() * .05; }
+  if (B.ans && (B.ansT -= dt) <= 0) { if (B.ans === 'p') { go(u, 0, 0); press(u, 'p'); B.str = STRINGS[R() * 3 | 0]; B.at = 1; } else if (B.ans === 'b') { B.block = .34 + R() * .3; B.dull = R() > .04 + k * .16; } else { const q = R() < .5 ? 1 : -1; go(u, -.3, q); press(u, 'd'); B.t = Math.max(B.t, .1); } B.ans = ''; }
+  // getting up with somebody waiting: keep the guard up
+  if (u.rise > 0 && d < 2.6) { if (!B.up) { B.up = true; if (R() < .1 + k * .75) { B.block = .5 + R() * .35; B.dull = true; } } } else if (u.rise <= 0) B.up = false;
+  if (B.block > 0) { B.block -= dt; if (u.bstun > 0 && R() < .3 + k * .7) B.block = Math.max(B.block, .16 + k * .1); if (a && a.t > (a.wind || 0) + a.live && !MOVES[a.id].chain) B.block = Math.min(B.block, .1 - k * .08); u.block = true; go(u, -.2, 0); if (B.block <= 0) { u.block = false; if (R() < .3 + k * .5) { B.t = 0; } } return; } u.block = false;
 
-  // get out from under the claw
-  const c = s.claw; A.flee = null;
-  if ((c.mode === 'lock' || c.mode === 'drop' || c.mode === 'seek' && c.t > 1.4) && Math.hypot(u.x - c.x, u.z - c.z) < 1.9 && R() < .25 + k * .65) { A.flee = c; if (c.mode === 'lock' && R() < k * .5) press(u, 'dodge'); }
-  // roll away from a big move aimed at us
-  for (const v of F) if (v.act && WINDUP[v.act.id] && v.act.t < .3 && dist(u, v) < 3.4 && Math.abs(wrap(Math.atan2(u.x - v.x, u.z - v.z) - v.yaw)) < .6 && u.cdDodge <= 0 && R() < k * .38) {
-    const side = R() < .5 ? 1 : -1; go(u, Math.cos(v.yaw) * side, -Math.sin(v.yaw) * side); press(u, 'dodge'); A.t = .3; return;
-  }
-  // hurt: go for loose stuffing that is closer than the enemy
-  if (u.hp < u.max * .6 && s.fluff.length && R() < .4 + k * .5) {
-    let fb = null, fd = 4.5; for (const f of s.fluff) { const d = Math.hypot(f.x - u.x, f.z - u.z); if (d < fd && Math.abs(f.x) < 8 && !(Math.abs(f.x) < ARENA.chute.hx + .4 && f.z > ARENA.chute.z0 - .4)) { fd = d; fb = f; } }
-    if (fb) { A.mode = 'fluff'; A.fx = fb.x; A.fz = fb.z; }
-  }
-  if (able(u) || u.kind === 'octopus') {
-    const want = R() < .35 + k * .6;
-    if (want && u.cdB <= 0 && worth(s, u, u.def.b, best, k, F)) press(u, 'b');
-    else if (want && u.cdA <= 0 && worth(s, u, u.def.a, best, k, F)) press(u, 'a');
-  }
-  steer(s, u);
-}
+  // run the string on while it lands
+  if (u.act) { const w = u.act; if (B.str && B.at < B.str.length && w.t > w.wind && (w.res === 'hit' || w.res === 'block' && R() < .06 || !w.hit && R() < .02)) { if (R() < .1 + k * .35) press(u, B.str[B.at++]); } if (w.res === 'hit' && s.meter[u.team] >= 1 && !B.saved && R() < .012 + k * .03) { press(u, 's'); u.mx = u.mz = 0; } return; }
 
-function steer(s, u) {
-  const A = u.ai, v = s.units[A.target]; if (!v) return;
-  const k = s.skill[u.team];
-  if (A.flee) { go(u, u.x - A.flee.x || .1, u.z - A.flee.z || .1); if (s.claw.mode === 'grab' || s.claw.mode === 'idle') A.flee = null; return; }
-  if (A.mode === 'fluff') { go(u, A.fx - u.x, A.fz - u.z); if (Math.hypot(A.fx - u.x, A.fz - u.z) < .3) A.mode = 'fight'; return; }
-  let dx = v.x - u.x, dz = v.z - u.z; const d = Math.hypot(dx, dz), gap = d - v.r - u.r;
-  // walk round the chute, never into its fence
-  const ch = ARENA.chute;
-  if (Math.abs(u.x) < ch.hx + 1.6 && u.z > ch.z0 - 1.2 && Math.sign(u.x) !== Math.sign(v.x)) { go(u, dx * .5, -1.5); return; }
-  if (v.brace > 0 && k > .3 && gap < 1.2) { go(u, -dz * A.side - dx * .4, dx * A.side - dz * .4, .6); return; }
-  // throwers aim for the chute
-  if (u.hold !== -1) { const cx = -u.x, cz = 4.8 - u.z, cd = Math.hypot(cx, cz); if (cd < 5.5 && s.rand() < k) go(u, cx, cz); else go(u, Math.sign(u.x) || 1, 0); return; }
-  const shy = u.kind === 'monkey' && v.hp > 25 && u.hp < u.max * .8 ? 3.2 : 0;
-  if (shy && gap < shy) { go(u, -dx + dz * A.side * .8, -dz - dx * A.side * .8, .9); if (gap < .7) press(u, 'atk'); return; }
-  if (gap > .45) { const w = gap > 1.6 ? .35 : 0; go(u, dx - dz * A.side * w, dz + dx * A.side * w); }
-  else if (u.cool > 0) { u.cool -= DT; go(u, -dz * A.side - dx * .3, dx * A.side - dz * .3, .55); }
-  else u.mx = u.mz = 0;
-  if (gap < .8 && v.invuln <= 0 && !(u.cool > 0)) {
-    press(u, 'atk');
-    if (u.act?.id === 'heavy') u.cool = (1 - k) * 1.1 + s.rand() * .25;
-  }
-}
+  // tired or badly torn: change places
+  B.tagT = (B.tagT ?? 1) - dt; if (B.tagT <= 0) { B.tagT = .7; if (u.hp < u.max * (.22 + k * .16) || u.loose > 32 && R() < .3) { let m = null; for (const o of s.units) if (o.team === u.team && o.alive && o.away && o.hp > (m ? m.hp : u.hp + 25)) m = o; if (m && d > 2 && R() < .2 + k * .5 && canTag(s, u.team, m.id)) { tag(s, u.team, m.id); return; } } }
 
-function worth(s, u, id, v, k, F) {
-  const d = dist(u, v), up = v.invuln <= 0 && v.down <= 0, crowd = r => F.filter(f => dist(u, f) < r + f.r && f.down <= 0).length;
-  switch (id) {
-    case 'hug': case 'chomp': return d < 2.6 && up && !v.brace;
-    case 'flop': return crowd(3.2) >= 2 || d > 2.4 && d < 4.8 && v.stun > 0 || crowd(3) >= 1 && F.length < 3;
-    case 'dropkick': return d > 1.2 && d < 5 && up && !v.brace;
-    case 'headhop': return d < 5.5 && (F.length > 1 || v.hp < 20);
-    case 'yank': return d > 2.4 && d < 6.2 && up;
-    case 'stampede': return d > 1.8 && d < 6.5 && up;
-    case 'shellup': return u.hp < u.max * .85 && F.some(f => dist(u, f) < 2.6 && (f.act || f.ai.target === u.id));
-    case 'spin': return d < 5.5 && !v.brace;
-    case 'tail': return crowd(2.1) >= (s.rand() < .5 ? 2 : 1);
-    case 'slapstorm': return d < 2.2 && up && !v.brace;
-    case 'flip': return u.stun > .25 || u.heldBy !== -1 || d < 3 && u.hp < u.max * .7;
-    case 'fish': return d < 2.4 && up && !v.brace;
-    case 'slide': return d > 1.5 && d < 7;
-    case 'pitch': return d > 1.8 && d < 11 && !v.brace && v.down <= 0;
-    case 'restuff': { const p = wounded(s, u); return !!p && p.hp < p.max * (.45 + .2 * k); }
+  B.t -= dt; B.side = (B.side ?? 1); if (R() < dt * .7) B.side = -B.side;
+  const edge = Math.abs(u.x) > ARENA.x - 2.4 || Math.abs(u.z) > ARENA.z - 2.6;
+  // juggle, or jump on a chance
+  const open = v.launched && v.y > .3 || v.stun > .2 || v.dizzy > .3 || v.stuck > 0 || v.act && v.act.t > v.act.wind + .12 && v.act.dur - v.act.t > .16;
+  if (can(u) && open && R() < .04 + k * k * .5 && v.inv <= 0) {
+    if (v.launched && d < 2.3 && v.vy < 3) { go(u, 1, 0); B.str = STRINGS[R() < .5 ? 0 : 1]; press(u, 'p'); B.at = 1; B.t = .4; return; }
+    if (d < 2.4) { if (v.dizzy > .5 && s.meter[u.team] >= 2 && R() < .5) { const back = SKILLS[u.def.b].cost <= s.meter[u.team] && u.def.b !== 'restuff' && R() < .5; go(u, back ? -1 : 0, 0); press(u, 's'); } else if (v.stun > .4 || v.dizzy > .4) { go(u, -1, 0); press(u, 'p'); } else go(u, 0, 0), press(u, R() < .6 ? 'p' : 'k'); B.str = STRINGS[R() * STRINGS.length | 0]; B.at = 1; B.t = .5; return; }
+    go(u, 1, 0); return;
   }
-  return true;
+  if (lying(v) && d < 2.6 && v.down > .25 && can(u) && R() < .02 + k * .09) { go(u, 1, 0); if (d < 1.9) press(u, u.gas > 35 && R() < .55 ? 'g' : 'p'); return; }
+
+  if (B.t <= 0) { // choose what to do next
+    B.t = .12 + (1 - k) * (.3 + .8 * R()) + R() * .25; B.str = null; const r = R(), full = s.meter[u.team], tired = u.gas < 26 || u.winded > 0;
+    B.mode = tired ? 'back' : 'in';
+    if (tired) return;
+    const A = LONG[u.def.a], Z = LONG[u.def.b];
+    if (full >= 2 && u.def.b === 'restuff' && u.hp < u.max * .6 && d > 4) { go(u, -1, 0); press(u, 's'); return; }
+    if (full >= 1 && A && d > 2.4 && d < A && r < .12 + k * .24) { go(u, 0, 0); press(u, 's'); return; }
+    if (full >= 2 && Z && d > 2 && d < Z && r < .3 + k * .2 && r > .12) { go(u, -1, 0); press(u, 's'); return; }
+    if (full >= 1 && d < 2 && !A && r < .1 + k * .2) { go(u, 0, 0); press(u, 's'); return; }
+    if (full >= 2.6 && d < 2.2 && u.def.b === 'flip' && u.fury <= 0) { go(u, -1, 0); press(u, 's'); return; }
+    if (d > 2.9 && d < 5 && r > .72 - k * .1) { go(u, 1, 0); press(u, R() < .5 ? 'p' : 'k'); return; }
+    if (d < 2.1) {
+      B.str = STRINGS[R() * STRINGS.length | 0]; B.at = 1; const q = R();
+      if (v.guard || q < .24) { q < .07 + k * .03 && !v.guard ? (go(u, -1, 0), press(u, 'k')) : (go(u, R() < .4 ? -1 : 1, 0), press(u, 'g')); B.str = null; }
+      else if (q < .34) { go(u, -1, 0); press(u, R() < .5 ? 'p' : 'k'); B.str = null; } else if (q < .84) { go(u, 0, 0); press(u, B.str[0]); } else B.mode = 'back';
+      return;
+    }
+  }
+  const want = B.mode === 'back' ? 3.8 : 1.6; go(u, d > want + .2 ? (edge && B.mode === 'back' ? .2 : 1) : d < want - .5 ? -.7 : 0, B.side * (d < 5 ? .55 : .15));
 }

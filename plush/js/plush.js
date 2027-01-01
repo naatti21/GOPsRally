@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { SHAPES } from './shapes.js';
 
 let CELL = .052;
-export const shared = { uShells: { value: 10 } };
+export const shared = { uShells: { value: 10 }, uSolid: { value: 0 } };
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 function blob(b, x, y, z) {
   const p = b.p;
@@ -171,7 +171,7 @@ function plushMaterial(U, shell) {
       float torn=smoothstep(.0,.12,uTorn-vn(position*5.1+4.));
       transformed+=normal*uLen*mix(aFur,1.45,torn)*vL+uBlow*vL*vL*uLen;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uTorn,uHit; uniform vec3 uRim; varying vec3 vRest; varying float vL; varying float vF; ${NOISE}`)
+      uniform float uTorn,uHit,uSolid; uniform vec3 uRim; varying vec3 vRest; varying float vL; varying float vF; ${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float torn=smoothstep(.0,.05,uTorn-vn(vRest*5.1+4.));
       float seam=abs(vRest.x); float groove=smoothstep(.035,.004,seam)*(1.-torn);
@@ -181,14 +181,18 @@ function plushMaterial(U, shell) {
       #ifdef SHELL
         vec3 q=mat3(.80,.36,-.48,-.60,.48,-.64,0.,.80,.60)*vRest*54.+sin(vRest.yzx*21.)*1.1+sin(vRest.zxy*47.)*.35; vec3 cell=floor(q); float h=h13(cell);
         vec3 off=vec3(h13(cell+7.),h13(cell+13.),h13(cell+29.))-.5;
+        float tuft=vn(vRest*vec3(30.,17.,30.)+sin(vRest.zxy*9.));
         float d=length(fract(q)-.5-off*.35);
         float tall=(.45+.55*h)*(1.-groove*.9)*(.75+.25*tone);
         float w=mix(.62,.2,vL/tall);
         float fw=max(fwidth(d),.02);
         float far=smoothstep(.28,.85,length(fwidth(vRest))*54.);
-        float a=mix(smoothstep(w+fw,w-fw,d)*step(vL,tall),1.-vL*.85,far);
-        if(a<.12)discard;
-        diffuseColor.a=a;
+        float a=mix(smoothstep(w+fw,w-fw,d)*step(vL,tall),1.-smoothstep(.0,.2,vL-.22-.55*tuft),far);
+        if(a<mix(.12,.5,uSolid))discard;
+        diffuseColor.a=max(a,uSolid);
+      #endif
+      #ifdef SHELL
+        diffuseColor.rgb*=mix(1.,.66+.6*tuft,far*.85);
       #endif
       diffuseColor.rgb*=mix(.55,1.06,pow(vL,.7));
       float dash=step(.5,fract((vRest.y+vRest.z*.6)*13.));
